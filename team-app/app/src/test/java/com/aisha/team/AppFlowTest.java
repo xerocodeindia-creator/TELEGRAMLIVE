@@ -73,6 +73,7 @@ public class AppFlowTest {
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) out.addAll(texts(((ViewGroup) v).getChildAt(i)));
         return out;
     }
+    private static String dump(View root) { StringBuilder b = new StringBuilder(); for (TextView t : texts(root)) b.append(" | ").append(t.getText()); return b.toString(); }
     private static TextView findText(View root, String startsWith) {
         for (TextView t : texts(root)) if (t.getText().toString().startsWith(startsWith)) return t;
         return null;
@@ -383,7 +384,7 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         int ravi = rowNames(lv).indexOf("Ravi");
         View row = lv.getAdapter().getView(ravi, null, lv);
-        assertNotNull("pending app tags", findText(row, "⏳ Choice · ⏳ Angel"));
+        assertNotNull("pending app tags" + dump(row), findText(row, "⏳ Choice · ⏳ Angel"));
         assertNotNull("last message", findText(row, "UPI: ravi@ybl"));
         c.pause().stop().destroy();
         // Chat: Done → Choice → Yes. Angel is still pending, so the user stays open (not locked, chat not closed).
@@ -408,7 +409,7 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv2.getAdapter().getCount() > 0);
         assertTrue("still in Activate", rowNames(lv2).contains("Ravi"));
         View row2 = lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2);
-        assertNotNull(findText(row2, "✅ Choice · ⏳ Angel"));
+        waitFor("row shows Choice done, Angel pending", () -> findText(lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2), "✅ Choice · ⏳ Angel") != null);
         c2.pause().stop().destroy();
     }
 
@@ -449,7 +450,7 @@ public class AppFlowTest {
         findText(lroot, "Payment").performClick();
         assertEquals(List.of("Ravi"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull(findText(row, BuildConfig.IS_AAROHI ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
+        assertNotNull(dump(row), findText(row, BuildConfig.IS_AAROHI ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
         if (BuildConfig.IS_AAROHI) assertNotNull("last message still on the row", findText(row, "UPI: ravi@ybl"));
         c.pause().stop().destroy();
     }
