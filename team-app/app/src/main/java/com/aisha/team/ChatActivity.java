@@ -39,6 +39,7 @@ public class ChatActivity extends Activity {
     private static final int PICK = 7;
     private static final int PICK_PAYMENT = 8;
     private String tradeCampaign = "";
+    private String trades = ""; // Ashish Team (2 Dec 2026): app → pending / payment_sent / done (JSON)
     private JSONObject paymentTemplate; // campaign chosen for the current "Payment bheja"
     /** Name of the "no status yet" list: Ashish Team calls it Activate (bonus users), Team Dhruv Trade Qualified. */
     static final String LIST = BuildConfig.TEAM_ADMIN ? "Activate" : "Trade Qualified";
@@ -68,6 +69,7 @@ public class ChatActivity extends Activity {
         tradeBy = getIntent().getStringExtra("tradeBy"); if (tradeBy == null) tradeBy = "";
         tradeAt = getIntent().getLongExtra("tradeAt", 0);
         tradeCampaign = getIntent().getStringExtra("tradeCampaign"); if (tradeCampaign == null) tradeCampaign = "";
+        trades = getIntent().getStringExtra("trades"); if (trades == null) trades = "";
         int p = Ui.dp(this, 12);
 
         LinearLayout root = new LinearLayout(this);
@@ -170,9 +172,15 @@ public class ChatActivity extends Activity {
         LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1);
         cell.rightMargin = Ui.dp(this, 6);
         LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(0, -2, 1);
+        String tags = BuildConfig.IS_AAROHI ? Ui.tradeTags(trades) : "";
+        if (!tags.isEmpty()) {
+            TextView tg = Ui.text(this, tags, 13, 0xFFF2B84B, true);
+            tg.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 4));
+            actions.addView(tg);
+        }
         if (tradeStatus.isEmpty()) {
             row.addView(actionButton("💰 Payment", 0xFFB7791F, this::startPayment), cell);
-            row.addView(actionButton("✅ Done", Ui.GREEN, () -> confirmStatus("done")), cell);
+            row.addView(actionButton("✅ Done", Ui.GREEN, this::startDone), cell);
             row.addView(actionButton("🚫 Not int", 0xFFB84A4A, () -> confirmStatus("not_interested")), last);
         } else {
             String label = Ui.statusLabel(tradeStatus, tradeCampaign) + (tradeBy.isEmpty() ? "" : " · " + tradeBy) + (tradeAt > 0 ? " · " + Ui.listTime(tradeAt) : "");
@@ -180,7 +188,7 @@ public class ChatActivity extends Activity {
             st.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 6));
             actions.addView(st);
             if (tradeStatus.equals("payment_sent")) {
-                row.addView(actionButton("✅ Done", Ui.GREEN, () -> confirmStatus("done")), cell);
+                row.addView(actionButton("✅ Done", Ui.GREEN, this::startDone), cell);
                 row.addView(actionButton("🚫 Not int", 0xFFB84A4A, () -> confirmStatus("not_interested")), cell);
                 row.addView(actionButton(BuildConfig.TEAM_ADMIN ? "↩ Activate" : "↩ TQ", Ui.OUT, () -> confirmStatus("")), last);
             } else if (tradeStatus.equals("done") && Api.isMember(this)) {
@@ -193,6 +201,19 @@ public class ChatActivity extends Activity {
         actions.addView(row);
     }
 
+    /** Done: Ashish Team asks which app the trade was done in (2 Dec 2026); Team Dhruv as before. */
+    private void startDone() {
+        if (!BuildConfig.IS_AAROHI) { confirmStatus("done"); return; }
+        String[] keys = { "choice", "angel", "hdfc", "others" };
+        String[] labels = { "Choice", "Angel", "HDFC", "Others" };
+        new AlertDialog.Builder(this).setTitle("✅ Trade done in which app?")
+            .setItems(labels, (d, w) -> new AlertDialog.Builder(this)
+                .setMessage("Is " + name + "'s " + labels[w] + " trade done?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Yes", (d2, w2) -> saveStatus("done", keys[w])).show())
+            .show();
+    }
+
     /** "Payment bheja": choose the campaign (if more than one), then the payment screenshot. */
     private void startPayment() {
         Api.get(this, "/api/trade-templates", new Api.Done<JSONObject>() {
@@ -202,7 +223,7 @@ public class ChatActivity extends Activity {
                 if (arr.length() == 1) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
                 String[] names = new String[arr.length()];
                 for (int i = 0; i < arr.length(); i++) names[i] = arr.optJSONObject(i).optString("name");
-                new AlertDialog.Builder(ChatActivity.this).setTitle(Ui.t("Which campaign?", "Kaunsa campaign?")).setItems(names, (d, w) -> pickPaymentScreenshot(arr.optJSONObject(w))).show();
+                new AlertDialog.Builder(ChatActivity.this).setTitle(BuildConfig.IS_AAROHI ? "💰 Payment for which app?" : Ui.t("Which campaign?", "Kaunsa campaign?")).setItems(names, (d, w) -> pickPaymentScreenshot(arr.optJSONObject(w))).show();
             }
             public void fail(Exception e) {
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
@@ -250,6 +271,7 @@ public class ChatActivity extends Activity {
                 public void ok(JSONObject j) {
                     actions.setAlpha(1f);
                     tradeStatus = "payment_sent"; tradeCampaign = j.optString("campaign"); tradeBy = j.optString("by"); tradeAt = Ui.parse(j.optString("at"));
+                    if (j.optJSONObject("trades") != null) trades = j.optJSONObject("trades").toString();
                     Api.needFresh = true;
                     Api.lastSent.put(chatId, new Object[]{ System.currentTimeMillis(), "💰 Payment screenshot" });
                     renderActions();
@@ -278,18 +300,28 @@ public class ChatActivity extends Activity {
         new AlertDialog.Builder(this).setMessage(msg).setNegativeButton("Cancel", null).setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> saveStatus(status)).show();
     }
 
-    private void saveStatus(String status) {
+    private void saveStatus(String status) { saveStatus(status, ""); }
+
+    private void saveStatus(String status, String app) {
         actions.setAlpha(0.5f);
         try {
-            Api.post(this, "/api/trade-status", new JSONObject().put("chatId", chatId).put("status", status).put("by", Api.memberName(this)), new Api.Done<JSONObject>() {
+            JSONObject body = new JSONObject().put("chatId", chatId).put("status", status).put("by", Api.memberName(this));
+            if (!app.isEmpty()) body.put("app", app);
+            Api.post(this, "/api/trade-status", body, new Api.Done<JSONObject>() {
                 public void ok(JSONObject j) {
                     actions.setAlpha(1f);
-                    tradeStatus = status; tradeBy = j.optString("by"); tradeAt = Ui.parse(j.optString("at"));
+                    // The server decides the overall status: Done in one app keeps the user open if another app is still pending.
+                    String fin = j.has("status") ? j.optString("status") : status;
+                    tradeStatus = fin; tradeBy = j.optString("by"); tradeAt = Ui.parse(j.optString("at"));
+                    if (j.has("campaign")) tradeCampaign = j.optString("campaign");
+                    if (j.optJSONObject("trades") != null) trades = j.optJSONObject("trades").toString();
                     Api.needFresh = true;
-                    renderActions();
                     if (status.isEmpty()) tradeCampaign = "";
-                    Toast.makeText(ChatActivity.this, status.equals("done") ? Ui.t("Moved to Trade Done ✓", "Trade Done mein daal diya ✓") : status.equals("not_interested") ? Ui.t("Moved to Not Interested ✓", "Not Interested mein daal diya ✓") : Ui.t("Back in ", "Wapas ") + LIST + Ui.t(" ✓", " mein ✓"), Toast.LENGTH_SHORT).show();
-                    if (status.equals("done") && Api.isMember(ChatActivity.this)) finish(); // Done chats are locked for members
+                    renderActions();
+                    String toast = status.equals("done") && !fin.equals("done") ? "✅ " + Ui.appName(app) + " done ✓ — another app trade is still open, user stays in the list"
+                        : status.equals("done") ? Ui.t("Moved to Trade Done ✓", "Trade Done mein daal diya ✓") : status.equals("not_interested") ? Ui.t("Moved to Not Interested ✓", "Not Interested mein daal diya ✓") : Ui.t("Back in ", "Wapas ") + LIST + Ui.t(" ✓", " mein ✓");
+                    Toast.makeText(ChatActivity.this, toast, Toast.LENGTH_SHORT).show();
+                    if (fin.equals("done") && Api.isMember(ChatActivity.this)) finish(); // Done chats are locked for members
                 }
                 public void fail(Exception e) {
                     actions.setAlpha(1f);

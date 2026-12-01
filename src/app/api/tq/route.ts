@@ -6,6 +6,7 @@ import { warmAdmin } from "@/lib/admin-data";
 import { n8nConfig, readRows, listRows, type Row } from "@/lib/n8n";
 import { toMillis, mapMessage } from "@/lib/mappers";
 import { IS_AISHA } from "@/lib/brand";
+import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
 
@@ -122,7 +123,7 @@ export async function GET(req: Request) {
     const byChat = new Map<string, ReturnType<typeof mapMessage>[]>();
     for (const id of tqIds) byChat.set(id, (rawByChat.get(id) || []).map(mapMessage));
     const msgCount = [...byChat.values()].reduce((n, l) => n + l.length, 0);
-    type TqUser = { id: string; name: string; phone: string; apps: string[]; bonus: string; tradeStatus: string; tradeStatusAt: string; tradeStatusBy: string; tradeCampaign: string; last: { text: string; direction: string; time: string } | null; lastTime: number; unread: number; assignedTo: string; locked?: boolean };
+    type TqUser = { id: string; name: string; phone: string; apps: string[]; bonus: string; tradeStatus: string; tradeStatusAt: string; tradeStatusBy: string; tradeCampaign: string; trades?: Record<string, string>; last: { text: string; direction: string; time: string } | null; lastTime: number; unread: number; assignedTo: string; locked?: boolean };
     const users: TqUser[] = [];
     for (const r of clientRows as Row[]) {
       const id = String(r.client_id || "");
@@ -152,6 +153,8 @@ export async function GET(req: Request) {
         tradeStatusAt: String(r.trade_status_at || ""),
         tradeStatusBy: String(r.trade_status_by || ""),
         tradeCampaign: String(r.trade_campaign || ""),
+        // Ashish Team (2 Dec 2026): app → pending / payment_sent / done, shown as tags on the list row.
+        ...(TRADE_APPS_ON ? { trades: parseTrades(r.trade_apps) } : {}),
         last: last ? { text: last.text || (last.fileId ? "📷 Photo" : ""), direction: last.direction, time: last.time } : null,
         lastTime: last ? toMillis(last.time) : toMillis(r.updatedAt),
         unread,

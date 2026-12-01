@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA, TEAM_ADMIN_CHAT } from "@/lib/brand";
-import { n8nConfig, sendTelegram, readRows, logAdminMessage, type Row } from "@/lib/n8n";
+import { n8nConfig, sendTelegram, readRows, logAdminMessage, upsertByClientId, findByColumn, type Row } from "@/lib/n8n";
+import { TRADE_APPS_ON, APP_NAME, normApp, parseTrades, tradesJson, withPending } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -73,7 +74,31 @@ async function clientsByPhones(phones: string[]): Promise<Map<string, Row>> {
   return out;
 }
 
-async function customStep(step: string, phones: string[], text: string, by: string) {
+// Ashish Team (2 Dec 2026): the admin says which app the trade is for (Choice / Angel / HDFC / Others).
+// Users who really got the message get that app as "pending" (tag on the list row). A user whose earlier
+// trade was Done comes back to Activate, because a new app trade is now open for him.
+async function tagUsers(ids: string[], app: string, by: string) {
+  if (!TRADE_APPS_ON || !app || !ids.length) return 0;
+  const { tables } = n8nConfig();
+  let n = 0;
+  for (let i = 0; i < ids.length; i += 5) {
+    await Promise.all(ids.slice(i, i + 5).map(async id => {
+      try {
+        const row = await findByColumn(tables.clients, "client_id", id);
+        if (!row) return;
+        const before = parseTrades(row.trade_apps);
+        const after = withPending(before, app);
+        if (after === before) return;
+        const reopen = String(row.trade_status || "") === "done" ? { trade_status: "", trade_status_at: new Date().toISOString(), trade_status_by: by, trade_campaign: app } : {};
+        await upsertByClientId(tables.clients, id, { trade_apps: tradesJson(after), ...reopen });
+        n++;
+      } catch (e) { console.log(`[admin-bonus] tag ${id} ${app} failed: ${e instanceof Error ? e.message : e}`); }
+    }));
+  }
+  return n;
+}
+
+async function customStep(step: string, phones: string[], text: string, by: string, app = "") {
   if (!text.trim()) throw new Error("Write the message first");
   if (text.length > 3500) throw new Error("Message is too long (max 3500 characters)");
   if (step === "test") { await sendTelegram(ADMIN_CHAT, text); return NextResponse.json({ ok: true, sent: 1 }, { headers: privateJsonHeaders }); }
@@ -83,17 +108,18 @@ async function customStep(step: string, phones: string[], text: string, by: stri
   if (step === "dry") return NextResponse.json({ parsed: phones.length, willSend: list.length, notFound, skipped: [], list: list.map(x => ({ name: x.name, last4: x.last4 })) }, { headers: privateJsonHeaders });
   const t0 = Date.now();
   waitUntil((async () => {
-    let sent = 0; const failed: string[] = [];
+    let sent = 0; const failed: string[] = []; const sentIds: string[] = [];
     for (let i = 0; i < list.length; i += 5) {
       await Promise.all(list.slice(i, i + 5).map(async u => {
         try {
           const r: any = await sendTelegram(u.id, text);
-          sent++;
+          sent++; sentIds.push(u.id);
           await logAdminMessage(u.id, text, String(r?.message_id || r?.result?.message_id || ""), "manual_admin", "custom_message").catch(() => undefined);
         } catch { failed.push(u.name + " .." + u.last4); }
       }));
     }
-    const msg = `✅ Custom message from the app — ${by}\nNumbers: ${phones.length}\nSent: ${sent}\nFailed: ${failed.length}${failed.length ? "\nFailed: " + failed.slice(0, 15).join(", ") : ""}${notFound.length ? "\nNot in bot: " + notFound.length : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
+    const tagged = await tagUsers(sentIds, app, by);
+    const msg = `✅ Custom message from the app — ${by}${app ? " (" + APP_NAME[app] + " trade)" : ""}\nNumbers: ${phones.length}\nSent: ${sent}\nFailed: ${failed.length}${app ? "\nTagged " + APP_NAME[app] + ": " + tagged : ""}${failed.length ? "\nFailed: " + failed.slice(0, 15).join(", ") : ""}${notFound.length ? "\nNot in bot: " + notFound.length : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
     console.log(`[admin-bonus] custom sent=${sent} failed=${failed.length} ${Date.now() - t0} ms`);
     await sendTelegram(ADMIN_CHAT, msg).catch(() => undefined);
   })());
@@ -109,12 +135,13 @@ export async function POST(req: Request) {
   // "resend": also send to users who already got this campaign (Ashish Team + Team Dhruv, 1 Dec 2026).
   // Aisha's "Bonus Campaign - Split" already reads body.resend (step1 only; follow-up never skips bonus users).
   const resend = b.resend === true;
+  const app = TRADE_APPS_ON ? normApp(b.app) : "";
   const step = ["dry", "test", "send"].includes(b.step) ? b.step : "dry";
   if (step !== "test" && !phones.length) return jsonError("No valid 10-digit number found");
   if (phones.length > 1000) return jsonError("Up to 1000 numbers at a time");
   const t0 = Date.now();
   try {
-    if (mode === "custom") return await customStep(step, phones, String(b.text || ""), s.name || "Admin");
+    if (mode === "custom") return await customStep(step, phones, String(b.text || ""), s.name || "Admin", app);
     if (step === "dry") {
       const j = await callCampaign({ phones, mode, dryRun: true, resend });
       console.log(`[admin-bonus] dry ${mode} in=${phones.length} send=${j.will_send ?? j.would_send} ${Date.now() - t0} ms`);
@@ -141,8 +168,12 @@ export async function POST(req: Request) {
     waitUntil((async () => {
       let msg: string;
       try {
+        // Who will really get it (same rules) — needed only to put the app tag on those users afterwards.
+        const plan = app ? await callCampaign({ phones, mode, dryRun: true, resend }).catch(() => null) : null;
         const j = await callCampaign({ phones, mode, dryRun: false, resend });
-        msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) from the app — ${by}${resend ? " (incl. already sent)" : ""}\nNumbers: ${phones.length}\nSent: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
+        const failedIds = new Set(((j.failed || []) as any[]).map(f => String(f.client_id || f.chatId || "")));
+        const tagged = plan ? await tagUsers(((plan.list || []) as any[]).map(x => String(x.client_id || "")).filter(id => /^\d+$/.test(id) && !failedIds.has(id)), app, by) : 0;
+        msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) from the app — ${by}${resend ? " (incl. already sent)" : ""}${app ? " · " + APP_NAME[app] + " trade" : ""}\nNumbers: ${phones.length}\nSent: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${app ? "\nTagged " + APP_NAME[app] + ": " + tagged : ""}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
         console.log(`[admin-bonus] send ${mode} in=${phones.length} sent=${j.sent_count} failed=${j.failed_count} ${Date.now() - t0} ms`);
       } catch (e) {
         msg = `⚠️ Bonus campaign from the app failed (${by}): ${e instanceof Error ? e.message : "error"}`;

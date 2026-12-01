@@ -1,0 +1,42 @@
+import { IS_AISHA } from "@/lib/brand";
+
+// Ashish Team (2 Dec 2026, Aarohi only): one user can need trades in more than one app.
+// client_progress.trade_apps keeps a small JSON map  app -> "pending" | "payment_sent" | "done",
+// e.g. {"choice":"done","angel":"pending"}. trade_status stays the user's overall status (tabs, lock, reports):
+// it becomes "done" only when no app is still pending / payment sent. Team Dhruv (Aisha) does not use this.
+export const TRADE_APPS_ON = !IS_AISHA;
+export const TRADE_APPS = ["choice", "angel", "hdfc", "others"] as const;
+export const PAY_APPS = ["choice", "angel", "hdfc"];
+export const APP_NAME: Record<string, string> = { choice: "Choice", angel: "Angel", hdfc: "HDFC", others: "Others" };
+const STATES = new Set(["pending", "payment_sent", "done"]);
+export type TradeMap = Record<string, string>;
+
+export function normApp(v: unknown): string {
+  const s = String(v ?? "").trim().toLowerCase();
+  return (TRADE_APPS as readonly string[]).includes(s) ? s : "";
+}
+
+export function parseTrades(v: unknown): TradeMap {
+  const out: TradeMap = {};
+  try {
+    const o = JSON.parse(String(v || "{}"));
+    if (o && typeof o === "object" && !Array.isArray(o)) for (const k of TRADE_APPS) if (STATES.has(String(o[k]))) out[k] = String(o[k]);
+  } catch {}
+  return out;
+}
+
+export const tradesJson = (m: TradeMap) => JSON.stringify(m);
+
+/** Apps still open (pending first is not important: payment_sent wins). */
+export function overall(m: TradeMap, lastApp: string): { status: string; campaign: string } {
+  const open = Object.keys(m).filter(k => m[k] !== "done");
+  if (!open.length) return { status: "done", campaign: lastApp };
+  const paid = open.find(k => m[k] === "payment_sent");
+  return paid ? { status: "payment_sent", campaign: paid } : { status: "", campaign: open[0] };
+}
+
+/** Bonus / custom message sent for an app: mark it pending unless it is already paid or done. */
+export function withPending(m: TradeMap, app: string): TradeMap {
+  if (!app || m[app] === "done" || m[app] === "payment_sent") return m;
+  return { ...m, [app]: "pending" };
+}

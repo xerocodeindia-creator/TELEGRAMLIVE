@@ -38,6 +38,7 @@ class FakeServer {
     final List<JSONObject> statusCalls = Collections.synchronizedList(new ArrayList<>());
     final List<JSONObject> paymentCalls = Collections.synchronizedList(new ArrayList<>());
     final Map<String, String> tradeCampaign = Collections.synchronizedMap(new LinkedHashMap<>());
+    final Map<String, JSONObject> trades = Collections.synchronizedMap(new LinkedHashMap<>()); // Ashish Team per-app trades
     static final String CHOICE_MSG = "Search Share name\n(Idea)\nAND 1st wala select kriye...\nThen quantity 1\nSelect - Market price \nDelivery mein tick krke buy kriye then screenshot bhjeye!! ☺️";
     final Map<String, String> tradeStatus = Collections.synchronizedMap(new LinkedHashMap<>());
     final Map<String, String> tradeBy = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -63,6 +64,7 @@ class FakeServer {
         u.put("id", id).put("name", name).put("phone", "+9190000" + id).put("apps", new JSONArray(apps.isEmpty() ? new String[0] : apps.split(","))).put("bonus", bonus)
             .put("tradeStatus", tradeStatus.get(id)).put("tradeStatusAt", tradeStatus.get(id).isEmpty() ? "" : iso(now)).put("tradeStatusBy", tradeBy.getOrDefault(id, "")).put("tradeCampaign", tradeCampaign.getOrDefault(id, ""))
             .put("last", new JSONObject().put("text", lastText).put("direction", dir).put("time", iso(last))).put("lastTime", last).put("unread", unread);
+        if (trades.containsKey(id)) u.put("trades", trades.get(id));
         return u;
     }
 
@@ -142,14 +144,24 @@ class FakeServer {
                     tradeStatus.put(b.getString("chatId"), "payment_sent");
                     tradeBy.put(b.getString("chatId"), b.optString("by"));
                     tradeCampaign.put(b.getString("chatId"), b.optString("template"));
-                    return send(200, new JSONObject().put("ok", true).put("status", "payment_sent").put("at", iso(now)).put("by", b.optString("by")).put("campaign", b.optString("template")).put("textSent", true));
+                    JSONObject tm = trades.computeIfAbsent(b.getString("chatId"), k -> new JSONObject()); tm.put(b.optString("template"), "payment_sent");
+                    return send(200, new JSONObject().put("trades", tm).put("ok", true).put("status", "payment_sent").put("at", iso(now)).put("by", b.optString("by")).put("campaign", b.optString("template")).put("textSent", true));
                 }
                 case "/api/trade-status": {
                     JSONObject b = new JSONObject(body);
                     statusCalls.add(b);
-                    tradeStatus.put(b.getString("chatId"), b.getString("status"));
-                    tradeBy.put(b.getString("chatId"), b.optString("by"));
-                    return send(200, new JSONObject().put("ok", true).put("status", b.getString("status")).put("at", iso(now)).put("by", b.optString("by")));
+                    String id = b.getString("chatId"), st = b.getString("status"), app = b.optString("app");
+                    JSONObject res = new JSONObject().put("ok", true);
+                    if (!app.isEmpty() && st.equals("done")) {
+                        // Same rule as the server: Done in one app keeps the user open while another app is pending / paid.
+                        JSONObject tm = trades.computeIfAbsent(id, k -> new JSONObject()); tm.put(app, "done");
+                        String fin = "done";
+                        for (java.util.Iterator<String> it = tm.keys(); it.hasNext();) { String v = tm.getString(it.next()); if (!v.equals("done")) fin = v.equals("payment_sent") || fin.equals("payment_sent") ? "payment_sent" : ""; }
+                        st = fin; res.put("trades", tm).put("campaign", app);
+                    }
+                    tradeStatus.put(id, st);
+                    tradeBy.put(id, b.optString("by"));
+                    return send(200, res.put("status", st).put("at", iso(now)).put("by", b.optString("by")));
                 }
                 case "/api/telegram-file": {
                     // 2x2 PNG

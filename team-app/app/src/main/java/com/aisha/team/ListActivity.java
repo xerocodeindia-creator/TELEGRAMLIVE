@@ -28,7 +28,7 @@ import java.util.Locale;
 
 /** Trade Qualified users (same list as the dashboard filter), unread first. */
 public class ListActivity extends Activity {
-    static class User { String id, name, phone, apps, bonus, preview, tradeStatus, tradeBy, tradeCampaign; long lastTime, tradeAt; int unread; boolean lastIn, locked; String assignedTo = ""; }
+    static class User { String id, name, phone, apps, bonus, preview, tradeStatus, tradeBy, tradeCampaign, trades = "", tradeTags = ""; long lastTime, tradeAt; int unread; boolean lastIn, locked; String assignedTo = ""; }
 
     private final List<User> all = new ArrayList<>();
     private final List<User> shown = new ArrayList<>();
@@ -161,7 +161,7 @@ public class ListActivity extends Activity {
             if (u.locked) { Toast.makeText(this, Ui.t("🔒 Trade done — this chat is closed", "🔒 Trade Done — ye chat band hai"), Toast.LENGTH_SHORT).show(); return; }
             Intent i = new Intent(this, ChatActivity.class);
             i.putExtra("id", u.id); i.putExtra("name", u.name); i.putExtra("phone", u.phone); i.putExtra("apps", u.apps);
-            i.putExtra("tradeStatus", u.tradeStatus); i.putExtra("tradeBy", u.tradeBy); i.putExtra("tradeAt", u.tradeAt); i.putExtra("tradeCampaign", u.tradeCampaign);
+            i.putExtra("tradeStatus", u.tradeStatus); i.putExtra("tradeBy", u.tradeBy); i.putExtra("tradeAt", u.tradeAt); i.putExtra("tradeCampaign", u.tradeCampaign); i.putExtra("trades", u.trades);
             startActivity(i);
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -229,6 +229,9 @@ public class ListActivity extends Activity {
                     u.tradeStatus = o.optString("tradeStatus");
                     u.tradeBy = o.optString("tradeStatusBy");
                     u.tradeCampaign = o.optString("tradeCampaign");
+                    JSONObject tr = o.optJSONObject("trades");
+                    u.trades = tr == null ? "" : tr.toString();
+                    u.tradeTags = Ui.tradeTags(u.trades);
                     u.tradeAt = Ui.parse(o.optString("tradeStatusAt"));
                     u.locked = o.optBoolean("locked") && Api.isMember(this);
                     u.assignedTo = o.optString("assignedTo");
@@ -442,7 +445,17 @@ public class ListActivity extends Activity {
             h.name.setText(u.name);
             h.time.setText(Ui.listTime(u.lastTime));
             h.time.setTextColor(u.unread > 0 ? Ui.GREEN : Ui.MUTED);
-            if (u.locked) h.preview.setText("🔒 " + Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "") + " · chat band");
+            if (BuildConfig.IS_AAROHI) {
+                // Ashish Team (2 Dec 2026): last message always visible; app trade tags + status on their own line.
+                h.preview.setText(u.locked ? "🔒 Chat closed" : u.preview);
+                String st = u.tradeTags;
+                if (u.tradeStatus != null && !u.tradeStatus.isEmpty()) {
+                    String who = (u.tradeBy.isEmpty() ? "" : " · " + u.tradeBy) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "");
+                    st = st.isEmpty() ? Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + who : st + who;
+                }
+                h.trade.setText(st);
+                h.trade.setVisibility(st.isEmpty() ? View.GONE : View.VISIBLE);
+            } else if (u.locked) h.preview.setText("🔒 " + Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "") + " · chat band");
             else if (u.tradeStatus != null && !u.tradeStatus.isEmpty())
                 h.preview.setText(Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeBy.isEmpty() ? "" : " · " + u.tradeBy) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : ""));
             else h.preview.setText(u.preview);
@@ -457,7 +470,7 @@ public class ListActivity extends Activity {
     }
 
     private class Holder {
-        TextView avatar, name, time, preview, tags, badge;
+        TextView avatar, name, time, preview, tags, badge, trade;
         View build() {
             int p = Ui.dp(ListActivity.this, 12);
             LinearLayout row = new LinearLayout(ListActivity.this);
@@ -489,7 +502,8 @@ public class ListActivity extends Activity {
             line2.addView(preview, new LinearLayout.LayoutParams(0, -2, 1));
             line2.addView(badge);
             tags = Ui.text(ListActivity.this, "", 12, Ui.ACCENT, false);
-            body.addView(line1); body.addView(line2); body.addView(tags);
+            trade = Ui.text(ListActivity.this, "", 12, 0xFFF2B84B, true); trade.setSingleLine(true); trade.setEllipsize(TextUtils.TruncateAt.END); trade.setVisibility(View.GONE);
+            body.addView(line1); body.addView(line2); body.addView(trade); body.addView(tags);
             row.addView(body, new LinearLayout.LayoutParams(0, -2, 1));
             FrameLayout wrap = new FrameLayout(ListActivity.this);
             wrap.addView(row);

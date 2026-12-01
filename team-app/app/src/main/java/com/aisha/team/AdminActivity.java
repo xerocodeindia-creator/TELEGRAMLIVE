@@ -439,6 +439,10 @@ public class AdminActivity extends Activity {
     private String bonusMode = "step1";
     private String customText = "";
     private boolean resend = false;
+    // Ashish Team (2 Dec 2026): which app trade this message is for → tag on the user's row ("" = no tag).
+    static final String[] TRADE_APP_KEYS = { "", "choice", "angel", "hdfc", "others" };
+    static final String[] TRADE_APP_LABELS = { "No tag", "Choice", "Angel", "HDFC", "Others" };
+    private int tradeApp = 0;
 
     private void bonusDialog(String prefill) {
         LinearLayout box = new LinearLayout(this);
@@ -477,6 +481,16 @@ public class AdminActivity extends Activity {
             rg.setOnCheckedChangeListener((g, id) -> sync.run());
             sync.run();
         }
+        android.widget.Spinner appPick = new android.widget.Spinner(this);
+        if (BuildConfig.IS_AAROHI) {
+            TextView lab = Ui.text(this, "Trade for which app? (tag on the user)", 13, Ui.MUTED, true);
+            lab.setPadding(0, dp(10), 0, 0);
+            box.addView(lab);
+            android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, TRADE_APP_LABELS);
+            appPick.setAdapter(ad);
+            appPick.setSelection(tradeApp);
+            box.addView(appPick, new LinearLayout.LayoutParams(-1, -2));
+        }
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this).setTitle(Ui.t("📣 Send message", "📣 Bonus message")).setView(sv)
@@ -486,6 +500,7 @@ public class AdminActivity extends Activity {
                 bonusMode = id == 2 ? "followup" : id == 3 ? "custom" : "step1";
                 customText = msg.getText().toString();
                 resend = again.isChecked();
+                if (BuildConfig.IS_AAROHI) tradeApp = Math.max(0, appPick.getSelectedItemPosition());
                 if (bonusMode.equals("custom") && customText.trim().isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); bonusDialog(et.getText().toString()); return; }
                 bonusDry(et.getText().toString());
             }).show();
@@ -493,7 +508,10 @@ public class AdminActivity extends Activity {
 
     private JSONObject bonusBody(String numbers, String step) {
         JSONObject o = json("numbers", numbers, "mode", bonusMode, "step", step);
-        try { if (bonusMode.equals("custom")) o.put("text", customText); else if (resend) o.put("resend", true); } catch (Exception ignored) { }
+        try {
+            if (bonusMode.equals("custom")) o.put("text", customText); else if (resend) o.put("resend", true);
+            if (BuildConfig.IS_AAROHI && tradeApp > 0 && !step.equals("test")) o.put("app", TRADE_APP_KEYS[tradeApp]);
+        } catch (Exception ignored) { }
         return o;
     }
 
@@ -507,6 +525,7 @@ public class AdminActivity extends Activity {
                 boolean en = BuildConfig.V2;
                 StringBuilder sb = new StringBuilder();
                 if (bonusMode.equals("custom")) sb.append("Message:\n").append(customText.trim()).append("\n\n");
+                if (BuildConfig.IS_AAROHI) sb.append(tradeApp > 0 ? "🏷 Tag: " + TRADE_APP_LABELS[tradeApp] + " trade pending\n" : "🏷 No app tag\n");
                 sb.append(en ? "Pasted: " : "Paste kiye: ").append(j.optInt("parsed")).append(" numbers\n");
                 sb.append(en ? "✅ Will get it: " : "✅ Jayega: ").append(will).append("\n");
                 sb.append("⏭ Skip: ").append(sk == null ? 0 : sk.length()).append("\n");

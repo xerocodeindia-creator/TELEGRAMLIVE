@@ -4,6 +4,7 @@ import { n8nConfig, findByColumn, upsertByClientId, sendTelegram, sendTelegramPh
 import { TRADE_TEMPLATES } from "@/lib/trade-templates";
 import { waitUntil } from "@vercel/functions";
 import { logTradeEvent } from "@/lib/trade-history";
+import { TRADE_APPS_ON, parseTrades, tradesJson, type TradeMap } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -47,13 +48,17 @@ export async function POST(req: Request) {
 
   const at = new Date().toISOString();
   let saved = false;
+  // Ashish Team (2 Dec 2026): remember which app this payment was for (trade_apps map).
+  let trades: TradeMap | null = null;
+  const appCol: Record<string, string> = {};
+  if (TRADE_APPS_ON) { trades = { ...parseTrades(row.trade_apps), [template.key]: "payment_sent" }; appCol.trade_apps = tradesJson(trades); }
   try {
-    await upsertByClientId(cfg.tables.clients, chatId, { trade_status: "payment_sent", trade_status_at: at, trade_status_by: by, trade_campaign: template.key, ...extra });
+    await upsertByClientId(cfg.tables.clients, chatId, { trade_status: "payment_sent", trade_status_at: at, trade_status_by: by, trade_campaign: template.key, ...extra, ...appCol });
     saved = true;
   } catch {}
   if (saved) bg.push(logTradeEvent(chatId, String(row.first_name || ""), "payment_sent", template.key, by, at));
   bg.push(pauseAfterHumanReply(chatId).catch(() => undefined));
   waitUntil(Promise.all(bg));
   console.log(`[trade-payment] ${chatId} campaign=${template.key} by "${by}" photo=ok text=${textSent ? "ok" : "FAILED " + textError} saved=${saved}`);
-  return NextResponse.json({ ok: true, status: "payment_sent", at, by, campaign: template.key, textSent, textError, saved }, { headers: privateJsonHeaders });
+  return NextResponse.json({ ok: true, status: "payment_sent", at, by, campaign: template.key, textSent, textError, saved, ...(trades ? { trades } : {}) }, { headers: privateJsonHeaders });
 }

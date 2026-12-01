@@ -70,9 +70,29 @@ final class Ui {
         return fmt("d MMM", t);
     }
 
+    /** Ashish Team (2 Dec 2026): per-app trade tags, e.g. "⏳ Angel · 💰 Choice · ✅ HDFC" ("" when none). */
+    static String tradeTags(String tradesJson) {
+        if (tradesJson == null || tradesJson.isEmpty() || tradesJson.equals("{}")) return "";
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(tradesJson);
+            StringBuilder sb = new StringBuilder();
+            for (String k : new String[]{ "choice", "angel", "hdfc", "others" }) {
+                String st = o.optString(k);
+                if (st.isEmpty()) continue;
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(st.equals("done") ? "✅ " : st.equals("payment_sent") ? "💰 " : "⏳ ").append(appName(k));
+            }
+            return sb.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    static String appName(String key) {
+        switch (key) { case "choice": return "Choice"; case "angel": return "Angel"; case "hdfc": return "HDFC"; case "others": return "Others"; default: return key.isEmpty() ? key : Character.toUpperCase(key.charAt(0)) + key.substring(1); }
+    }
+
     static String statusLabel(String status, String campaign) {
         switch (status) {
-            case "payment_sent": return t("💰 Payment sent", "💰 Payment bheja") + (campaign == null || campaign.isEmpty() ? "" : " · " + Character.toUpperCase(campaign.charAt(0)) + campaign.substring(1));
+            case "payment_sent": return t("💰 Payment sent", "💰 Payment bheja") + (campaign == null || campaign.isEmpty() ? "" : " · " + appName(campaign));
             case "done": return "✅ Trade done";
             case "not_interested": return "🚫 Not interested";
             default: return "";
