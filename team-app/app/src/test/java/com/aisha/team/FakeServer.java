@@ -39,6 +39,8 @@ class FakeServer {
     final List<JSONObject> paymentCalls = Collections.synchronizedList(new ArrayList<>());
     final Map<String, String> tradeCampaign = Collections.synchronizedMap(new LinkedHashMap<>());
     final Map<String, JSONObject> trades = Collections.synchronizedMap(new LinkedHashMap<>()); // Ashish Team per-app trades
+    final List<JSONObject> messageSaves = Collections.synchronizedList(new ArrayList<>());
+    final Map<String, String> CUSTOM_DEFAULTS = Collections.synchronizedMap(new LinkedHashMap<>());
     static final String CHOICE_MSG = "Search Share name\n(Idea)\nAND 1st wala select kriye...\nThen quantity 1\nSelect - Market price \nDelivery mein tick krke buy kriye then screenshot bhjeye!! ☺️";
     final Map<String, String> tradeStatus = Collections.synchronizedMap(new LinkedHashMap<>());
     final Map<String, String> tradeBy = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -136,6 +138,12 @@ class FakeServer {
                 case "/api/admin/assign": assignCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("changed", 30).put("failed", 0).put("counts", new JSONObject().put("Rahul", 15).put("Ashu", 15)));
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/send-photo": sentPhotos.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
+                case "/api/admin/trade-messages": {
+                    if (ex.getMethod().equals("POST")) { JSONObject b = new JSONObject(body); messageSaves.add(b); CUSTOM_DEFAULTS.put(b.getString("app"), b.getString("message")); }
+                    JSONArray ts = new JSONArray();
+                    for (String k : new String[]{"choice", "angel", "hdfc", "others"}) ts.put(new JSONObject().put("key", k).put("name", Ui.appName(k)).put("message", CUSTOM_DEFAULTS.getOrDefault(k, CHOICE_MSG)));
+                    return send(200, new JSONObject().put("ok", true).put("templates", ts));
+                }
                 case "/api/trade-templates":
                     return send(200, new JSONObject().put("templates", new JSONArray().put(new JSONObject().put("key", "choice").put("name", "Choice").put("message", CHOICE_MSG))));
                 case "/api/trade-payment": {

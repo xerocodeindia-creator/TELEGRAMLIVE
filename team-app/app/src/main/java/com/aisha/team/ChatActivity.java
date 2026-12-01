@@ -41,6 +41,7 @@ public class ChatActivity extends Activity {
     private String tradeCampaign = "";
     private String trades = ""; // Ashish Team (2 Dec 2026): app → pending / payment_sent / done (JSON)
     private JSONObject paymentTemplate; // campaign chosen for the current "Payment bheja"
+    private boolean paymentCustom; // Ashish Team: "✍ Custom message" instead of the app's default message
     /** Name of the "no status yet" list: Ashish Team calls it Activate (bonus users), Team Dhruv Trade Qualified. */
     static final String LIST = BuildConfig.TEAM_ADMIN ? "Activate" : "Trade Qualified";
 
@@ -220,10 +221,22 @@ public class ChatActivity extends Activity {
             public void ok(JSONObject j) {
                 JSONArray arr = j.optJSONArray("templates");
                 if (arr == null || arr.length() == 0) { Toast.makeText(ChatActivity.this, Ui.t("No campaign message is set", "Koi campaign message set nahi hai"), Toast.LENGTH_LONG).show(); return; }
-                if (arr.length() == 1) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
+                paymentCustom = false;
+                if (arr.length() == 1 && !BuildConfig.IS_AAROHI) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
                 String[] names = new String[arr.length()];
                 for (int i = 0; i < arr.length(); i++) names[i] = arr.optJSONObject(i).optString("name");
-                new AlertDialog.Builder(ChatActivity.this).setTitle(BuildConfig.IS_AAROHI ? "💰 Payment for which app?" : Ui.t("Which campaign?", "Kaunsa campaign?")).setItems(names, (d, w) -> pickPaymentScreenshot(arr.optJSONObject(w))).show();
+                if (BuildConfig.IS_AAROHI) {
+                    // Choice / Angel / HDFC / Others + "✍ Custom message" (then: for which app?)
+                    String[] items = java.util.Arrays.copyOf(names, names.length + 1);
+                    items[names.length] = "✍ Custom message";
+                    new AlertDialog.Builder(ChatActivity.this).setTitle("💰 Payment for which app?").setItems(items, (d, w) -> {
+                        if (w < names.length) { pickPaymentScreenshot(arr.optJSONObject(w)); return; }
+                        new AlertDialog.Builder(ChatActivity.this).setTitle("✍ Custom message — for which app?")
+                            .setItems(names, (d2, w2) -> { paymentCustom = true; pickPaymentScreenshot(arr.optJSONObject(w2)); }).show();
+                    }).show();
+                    return;
+                }
+                new AlertDialog.Builder(ChatActivity.this).setTitle(Ui.t("Which campaign?", "Kaunsa campaign?")).setItems(names, (d, w) -> pickPaymentScreenshot(arr.optJSONObject(w))).show();
             }
             public void fail(Exception e) {
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
@@ -252,22 +265,36 @@ public class ChatActivity extends Activity {
         TextView note = Ui.text(this, Ui.t("This message will also go after the screenshot:", "Screenshot ke baad ye message bhi jayega:"), 13, Ui.MUTED, true);
         note.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         box.addView(note);
-        box.addView(Ui.text(this, t.optString("message"), 14, Ui.TEXT, false));
+        EditText own = null;
+        if (paymentCustom) {
+            note.setText("Write the message that goes after the screenshot:");
+            own = new EditText(this);
+            own.setHint("Your message");
+            own.setMinLines(3);
+            own.setGravity(Gravity.TOP);
+            box.addView(own, new LinearLayout.LayoutParams(-1, -2));
+        } else box.addView(Ui.text(this, t.optString("message"), 14, Ui.TEXT, false));
+        final EditText ownText = own;
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this)
             .setTitle(Ui.t("💰 Send payment — ", "💰 Payment bhejo — ") + name + " (" + t.optString("name") + ")")
             .setView(sv)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton(Ui.t("Send", "Bhejo"), (d, w) -> sendPayment(t, b64))
+            .setPositiveButton(Ui.t("Send", "Bhejo"), (d, w) -> {
+                if (ownText != null && ownText.getText().toString().trim().isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); confirmPayment(preview, b64); return; }
+                sendPayment(t, b64, ownText == null ? "" : ownText.getText().toString().trim());
+            })
             .show();
     }
 
-    private void sendPayment(JSONObject t, String b64) {
+    private void sendPayment(JSONObject t, String b64, String customText) {
         actions.setAlpha(0.5f);
         addPending("💰 Payment screenshot + " + t.optString("name") + Ui.t(" message sending…", " message bhej rahe…"));
         try {
-            Api.post(this, "/api/trade-payment", new JSONObject().put("chatId", chatId).put("template", t.optString("key")).put("imageBase64", b64).put("mimeType", "image/jpeg").put("by", Api.memberName(this)), new Api.Done<JSONObject>() {
+            JSONObject pb = new JSONObject().put("chatId", chatId).put("template", t.optString("key")).put("imageBase64", b64).put("mimeType", "image/jpeg").put("by", Api.memberName(this));
+            if (!customText.isEmpty()) pb.put("text", customText);
+            Api.post(this, "/api/trade-payment", pb, new Api.Done<JSONObject>() {
                 public void ok(JSONObject j) {
                     actions.setAlpha(1f);
                     tradeStatus = "payment_sent"; tradeCampaign = j.optString("campaign"); tradeBy = j.optString("by"); tradeAt = Ui.parse(j.optString("at"));

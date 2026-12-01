@@ -447,14 +447,17 @@ public class ListActivity extends Activity {
             h.time.setTextColor(u.unread > 0 ? Ui.GREEN : Ui.MUTED);
             if (BuildConfig.IS_AAROHI) {
                 // Ashish Team (2 Dec 2026): last message always visible; app trade tags + status on their own line.
+                // Only what this user's message / trade is for — no app list, no reply status (2 Dec 2026, admin: keep it simple).
                 h.preview.setText(u.locked ? "🔒 Chat closed" : u.preview);
                 String st = u.tradeTags;
-                if (u.tradeStatus != null && !u.tradeStatus.isEmpty()) {
-                    String who = (u.tradeBy.isEmpty() ? "" : " · " + u.tradeBy) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "");
-                    st = st.isEmpty() ? Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + who : st + who;
-                }
+                String who = (u.tradeBy.isEmpty() ? "" : " · " + u.tradeBy) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "");
+                if ("not_interested".equals(u.tradeStatus)) st = "🚫 Not interested" + who;
+                else if ("done".equals(u.tradeStatus)) st = (st.isEmpty() ? "✅ Trade done" + (u.tradeCampaign.isEmpty() ? "" : " · " + Ui.appName(u.tradeCampaign)) : st) + who;
+                else if ("payment_sent".equals(u.tradeStatus)) st = (st.isEmpty() ? Ui.statusLabel(u.tradeStatus, u.tradeCampaign) : st) + who;
+                if (Api.isMaster(ListActivity.this) && !u.assignedTo.isEmpty()) st = (st.isEmpty() ? "" : st + " · ") + "👤 " + u.assignedTo;
                 h.trade.setText(st);
                 h.trade.setVisibility(st.isEmpty() ? View.GONE : View.VISIBLE);
+                h.tags.setVisibility(View.GONE);
             } else if (u.locked) h.preview.setText("🔒 " + Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "") + " · chat band");
             else if (u.tradeStatus != null && !u.tradeStatus.isEmpty())
                 h.preview.setText(Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeBy.isEmpty() ? "" : " · " + u.tradeBy) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : ""));

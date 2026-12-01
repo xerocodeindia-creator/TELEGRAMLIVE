@@ -198,6 +198,14 @@ public class AdminActivity extends Activity {
         bonus.setOnClickListener(v -> bonusDialog(""));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.topMargin = dp(8);
         body.addView(bonus, blp);
+        if (BuildConfig.IS_AAROHI) {
+            // 2 Dec 2026: the message that goes after the payment screenshot — one per app, changed here.
+            TextView pm = pill("⚙️ Payment messages (Choice / Angel / HDFC / Others)", Ui.OUT);
+            pm.setGravity(Gravity.CENTER);
+            pm.setOnClickListener(v -> paymentMessages());
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2); plp.topMargin = dp(8);
+            body.addView(pm, plp);
+        }
 
         section("Team members");
         JSONArray ms = j.optJSONArray("members");
@@ -595,6 +603,46 @@ public class AdminActivity extends Activity {
             }
             public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, Ui.t("Not sent: ", "Nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
+    }
+
+    // ---------- Payment messages per app (Ashish Team, 2 Dec 2026) ----------
+    private void paymentMessages() {
+        Api.get(this, "/api/admin/trade-messages", new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) {
+                JSONArray arr = j.optJSONArray("templates");
+                if (arr == null || arr.length() == 0) { Toast.makeText(AdminActivity.this, "No apps found", Toast.LENGTH_LONG).show(); return; }
+                String[] names = new String[arr.length()];
+                for (int i = 0; i < arr.length(); i++) names[i] = arr.optJSONObject(i).optString("name");
+                new AlertDialog.Builder(AdminActivity.this).setTitle("⚙️ Change the payment message for")
+                    .setItems(names, (d, w) -> editPaymentMessage(arr.optJSONObject(w))).show();
+            }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Could not load: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    private void editPaymentMessage(JSONObject t) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(Ui.text(this, "This message goes to the user after the payment screenshot (" + t.optString("name") + "):", 13, Ui.MUTED, true));
+        EditText et = new EditText(this);
+        et.setMinLines(4);
+        et.setMaxLines(10);
+        et.setGravity(Gravity.TOP);
+        et.setText(t.optString("message"));
+        box.addView(et, new LinearLayout.LayoutParams(-1, -2));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new AlertDialog.Builder(this).setTitle("💰 " + t.optString("name") + " payment message").setView(sv)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", (d, w) -> {
+                String msg = et.getText().toString().trim();
+                if (msg.isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); editPaymentMessage(t); return; }
+                Api.post(this, "/api/admin/trade-messages", json("app", t.optString("key"), "message", msg), new Api.Done<JSONObject>() {
+                    public void ok(JSONObject j) { Toast.makeText(AdminActivity.this, t.optString("name") + " message saved ✓", Toast.LENGTH_SHORT).show(); }
+                    public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+                });
+            }).show();
     }
 
     private Api.Done<JSONObject> done(String msg) {

@@ -386,6 +386,7 @@ public class AppFlowTest {
         View row = lv.getAdapter().getView(ravi, null, lv);
         assertNotNull("pending app tags" + dump(row), findText(row, "⏳ Choice · ⏳ Angel"));
         assertNotNull("last message", findText(row, "UPI: ravi@ybl"));
+        for (TextView t : texts(row)) if (t.getText().toString().contains("Reply") || t.getText().toString().startsWith("Choice")) assertEquals("no app list / reply status on the row: " + t.getText(), View.GONE, t.getVisibility());
         c.pause().stop().destroy();
         // Chat: Done → Choice → Yes. Angel is still pending, so the user stays open (not locked, chat not closed).
         Intent in = new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "").putExtra("trades", server.trades.get("111").toString());
@@ -420,6 +421,13 @@ public class AppFlowTest {
         ChatActivity chat = cc.get();
         View root = chat.getWindow().getDecorView();
         findText(root, "💰 Payment").performClick();
+        if (BuildConfig.IS_AAROHI) {
+            // "💰 Payment for which app?" → Choice (the list also has "✍ Custom message")
+            waitFor("app picker", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
+            AlertDialog ap = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+            assertEquals("✍ Custom message", ap.getListView().getAdapter().getItem(ap.getListView().getAdapter().getCount() - 1).toString());
+            ap.getListView().performItemClick(null, 0, 0);
+        }
         waitFor("templates loaded + picker opened", () -> server.log.contains("GET /api/trade-templates") && shadowOf(chat).peekNextStartedActivity() != null);
         Intent picker = shadowOf(chat).getNextStartedActivity();
         assertEquals(Intent.ACTION_CHOOSER, picker.getAction());
@@ -453,6 +461,62 @@ public class AppFlowTest {
         assertNotNull(dump(row), findText(row, BuildConfig.IS_AAROHI ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
         if (BuildConfig.IS_AAROHI) assertNotNull("last message still on the row" + dump(row), findText(row, "You: 💰 Payment screenshot"));
         c.pause().stop().destroy();
+    }
+
+    @Test public void aarohi_payment_customMessage_andAdminPaymentMessages() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        loginSession("Rahul");
+        Intent in = new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "");
+        ActivityController<ChatActivity> cc = Robolectric.buildActivity(ChatActivity.class, in).setup();
+        ChatActivity chat = cc.get();
+        View root = chat.getWindow().getDecorView();
+        findText(root, "💰 Payment").performClick();
+        waitFor("app picker", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
+        AlertDialog ap = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        ap.getListView().performItemClick(null, ap.getListView().getAdapter().getCount() - 1, 0); // ✍ Custom message
+        shadowOf(Looper.getMainLooper()).idle();
+        AlertDialog which = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        assertNotSame(ap, which);
+        which.getListView().performItemClick(null, 0, 0); // for Choice
+        waitFor("picker opened", () -> shadowOf(chat).peekNextStartedActivity() != null);
+        shadowOf(chat).getNextStartedActivity();
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(60, 40, android.graphics.Bitmap.Config.ARGB_8888);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        final byte[] bytes = out.toByteArray();
+        Uri uri = Uri.parse("content://test/payment2.png");
+        shadowOf(chat.getContentResolver()).registerInputStreamSupplier(uri, () -> new ByteArrayInputStream(bytes));
+        chat.onActivityResult(8, android.app.Activity.RESULT_OK, new Intent().setData(uri));
+        waitFor("confirm with a message box", () -> ShadowAlertDialog.getLatestDialog() != which && ShadowAlertDialog.getLatestDialog().isShowing());
+        AlertDialog cd = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        EditText own = null; for (TextView t : texts(cd.getWindow().getDecorView())) if (t instanceof EditText) own = (EditText) t;
+        assertNotNull("custom message box", own);
+        own.setText("Bhai Reliance 1 share lo");
+        cd.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        waitFor("payment sent", () -> server.paymentCalls.size() == 1);
+        assertEquals("Bhai Reliance 1 share lo", server.paymentCalls.get(0).getString("text"));
+        assertEquals("choice", server.paymentCalls.get(0).getString("template"));
+        cc.pause().stop().destroy();
+
+        // Admin → ⚙️ Payment messages → Angel → change → Save
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
+        ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
+        View ar = ac.get().getWindow().getDecorView();
+        waitFor("admin loaded", () -> findText(ar, "⚙️ Payment messages") != null);
+        findText(ar, "⚙️ Payment messages").performClick();
+        waitFor("app list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing() && findText(ShadowAlertDialog.getLatestDialog().getWindow().getDecorView(), "⚙️") != null);
+        AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        l.getListView().performItemClick(null, 1, 1); // Angel
+        shadowOf(Looper.getMainLooper()).idle();
+        AlertDialog ed = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        EditText box = null; for (TextView t : texts(ed.getWindow().getDecorView())) if (t instanceof EditText) box = (EditText) t;
+        assertTrue("current message filled in", box.getText().toString().startsWith("Search Share name"));
+        box.setText("Angel app kholo, Idea search karo, 1 share Delivery mein lo");
+        ed.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        waitFor("saved", () -> server.messageSaves.size() == 1);
+        assertEquals("angel", server.messageSaves.get(0).getString("app"));
+        assertEquals("Angel app kholo, Idea search karo, 1 share Delivery mein lo", server.messageSaves.get(0).getString("message"));
+        ac.pause().stop().destroy();
     }
 
     @Test public void dateFilter_defaultIsThisMonth() throws Exception {

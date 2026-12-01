@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession } from "@/lib/auth";
 import { n8nConfig, findByColumn, upsertByClientId, sendTelegram, sendTelegramPhoto, logAdminMessage, logAdminPhoto, pauseAfterHumanReply } from "@/lib/n8n";
-import { TRADE_TEMPLATES } from "@/lib/trade-templates";
+import { getTemplates } from "@/lib/trade-templates";
 import { waitUntil } from "@vercel/functions";
 import { logTradeEvent } from "@/lib/trade-history";
 import { TRADE_APPS_ON, parseTrades, tradesJson, type TradeMap } from "@/lib/trade-apps";
@@ -20,7 +20,11 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const chatId = String(body.chatId || "").trim();
   const by = String(body.by || "").replace(/\s+/g, " ").trim().slice(0, 40);
-  const template = TRADE_TEMPLATES.find(t => t.key === String(body.template || ""));
+  const base = (await getTemplates()).find(t => t.key === String(body.template || ""));
+  // Ashish Team (2 Dec 2026): "✍ Custom message" — the member's own text goes instead of the app's default message.
+  const custom = TRADE_APPS_ON ? String(body.text || "").trim() : "";
+  if (custom.length > 3500) return jsonError("Message is too long (max 3500 characters)");
+  const template = base && custom ? { ...base, message: custom } : base;
   const imageBase64 = String(body.imageBase64 || "").replace(/^data:[^,]*,/, "");
   const mimeType = /^image\/(jpeg|png|webp)$/.test(String(body.mimeType || "")) ? String(body.mimeType) : "image/jpeg";
   if (!/^\d{1,24}$/.test(chatId)) return jsonError("Invalid Telegram chat ID");
