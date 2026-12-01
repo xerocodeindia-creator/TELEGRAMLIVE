@@ -132,7 +132,7 @@ public final class Api {
                     if (e.getKey() == null || !e.getKey().equalsIgnoreCase("Set-Cookie")) continue;
                     for (String v : e.getValue()) if (v.startsWith(COOKIE_NAME + "=")) token = v.substring(COOKIE_NAME.length() + 1).split(";")[0];
                 }
-                if (token.isEmpty()) throw new Exception("Login cookie nahi mila");
+                if (token.isEmpty()) throw new Exception(Ui.t("Login failed (no session)", "Login cookie nahi mila"));
                 String role = "member";
                 try { role = new JSONObject(new String(readAll(h.getInputStream()), StandardCharsets.UTF_8)).optString("role", "member"); } catch (Exception ignored) { }
                 prefs(c).edit().putString("cookie", token).putString("role", role).putInt("auth_v", AUTH_V).remove("tq_cache").apply();
@@ -163,7 +163,7 @@ public final class Api {
         Bitmap hit = IMAGES.get(key);
         if (hit != null) { done.ok(hit); return; }
         Long failedAt = failedImages.get(key);
-        if (failedAt != null && System.currentTimeMillis() - failedAt < 60000) { done.fail(new Exception("Image abhi load nahi hui")); return; }
+        if (failedAt != null && System.currentTimeMillis() - failedAt < 60000) { done.fail(new Exception(Ui.t("Image not loaded yet", "Image abhi load nahi hui"))); return; }
         // The same photo asked for again while it is still downloading: wait for that download (no duplicate requests).
         synchronized (loadingImages) {
             List<Done<Bitmap>> waiting = loadingImages.get(key);

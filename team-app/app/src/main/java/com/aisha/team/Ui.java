@@ -36,6 +36,9 @@ final class Ui {
         return t;
     }
 
+    /** Ashish Team (Aarohi) is in English since v2.0 (1 Dec 2026); Team Dhruv keeps its Hinglish text. */
+    static String t(String en, String hi) { return BuildConfig.IS_AAROHI ? en : hi; }
+
     static int avatarColor(String id) { long h = 0; for (char ch : id.toCharArray()) h = (h * 31 + ch) & 0xffffffffL; return AVATARS[(int) (h % AVATARS.length)]; }
 
     static String initials(String name) {
@@ -63,13 +66,13 @@ final class Ui {
         if (t == 0) return "";
         long now = System.currentTimeMillis();
         if (day(t).equals(day(now))) return time(t);
-        if (day(t).equals(day(now - 86400000L))) return "Kal";
+        if (day(t).equals(day(now - 86400000L))) return t("Yesterday", "Kal");
         return fmt("d MMM", t);
     }
 
     static String statusLabel(String status, String campaign) {
         switch (status) {
-            case "payment_sent": return "💰 Payment bheja" + (campaign == null || campaign.isEmpty() ? "" : " · " + Character.toUpperCase(campaign.charAt(0)) + campaign.substring(1));
+            case "payment_sent": return t("💰 Payment sent", "💰 Payment bheja") + (campaign == null || campaign.isEmpty() ? "" : " · " + Character.toUpperCase(campaign.charAt(0)) + campaign.substring(1));
             case "done": return "✅ Trade done";
             case "not_interested": return "🚫 Not interested";
             default: return "";
@@ -78,8 +81,8 @@ final class Ui {
 
     static String dayLabel(long t) {
         long now = System.currentTimeMillis();
-        if (day(t).equals(day(now))) return "Aaj";
-        if (day(t).equals(day(now - 86400000L))) return "Kal";
+        if (day(t).equals(day(now))) return t("Today", "Aaj");
+        if (day(t).equals(day(now - 86400000L))) return t("Yesterday", "Kal");
         return fmt("d MMM yyyy", t);
     }
 }

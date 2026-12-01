@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 const IST = 5.5 * 3600 * 1000;
 const istDay = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
 let cache: { at: number; body: unknown } | null = null;
+let inflight: Promise<unknown> | null = null;
 
 // Messages per Trade Qualified user (27 Nov 2026): the old version read every message of the last 72 h
 // (37k rows after the follow-ups started, 134 s cold) and the app gave up after 60 s, showing 0 users.
@@ -60,8 +61,10 @@ async function messagesForChats(tableId: string, chatIds: string[], paths: strin
 
 // Ashish Team roles (27 Nov 2026, Aarohi only): a team member sees only users given to him (plus not-yet-given ones);
 // users he marked Done are locked (no messages shown). Master / website see everything.
-async function viewFor(body: any, session: Session | null) {
+async function viewFor(body: any, session: Session | null, bonusOnly = false) {
   const role = session?.role || "web";
+  // Ashish Team app v2.0 (1 Dec 2026) asks only for bonus users (?bonusOnly=1): smaller answer, faster list.
+  if (bonusOnly && !IS_AISHA) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
   if (role !== "member") return { ...body, role, me: session ? { name: session.name } : null };
   const me = session!.name;
   const members = await listMembers().catch(() => []);
@@ -82,7 +85,15 @@ export async function GET(req: Request) {
   // Keep-warm ping also keeps the admin dashboard numbers ready (Ashish Team only).
   if (warmOnly) waitUntil(warmAdmin().catch(() => undefined));
   const session = warmOnly ? null : await getSession();
-  if (!warmOnly && !fresh && cache && Date.now() - cache.at < 3000) return NextResponse.json(await viewFor(cache.body, session), { headers: privateJsonHeaders });
+  const bonusOnly = url.searchParams.get("bonusOnly") === "1";
+  if (!warmOnly && !fresh && cache && Date.now() - cache.at < 3000) return NextResponse.json(await viewFor(cache.body, session, bonusOnly), { headers: privateJsonHeaders });
+  // Several phones poll every few seconds: requests that arrive while a load is running wait for it instead of starting another.
+  if (!warmOnly && !fresh && inflight) { const b = await inflight.catch(() => null); if (b) return NextResponse.json(await viewFor(b, session, bonusOnly), { headers: privateJsonHeaders }); }
+  let release: (b: unknown) => void = () => undefined;
+  const mine = new Promise<unknown>(res => { release = res; });
+  inflight = mine;
+  try { return await build(); } finally { release(cache?.body ?? null); if (inflight === mine) inflight = null; }
+  async function build() {
   const cfg = n8nConfig();
   const t0 = Date.now();
   const paths: string[] = [];
@@ -153,9 +164,10 @@ export async function GET(req: Request) {
     console.log(`[tq] ${Date.now() - t0} ms fresh=${fresh} clients=${clientRows.length} messages=${msgCount} users=${users.length} tq=${cnt("")} done=${cnt("done")} notint=${cnt("not_interested")} payment=${cnt("payment_sent")} ${paths.join(" ")}`);
     cache = { at: Date.now(), body };
     if (warmOnly) return NextResponse.json({ ok: true, users: users.length, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
-    return NextResponse.json(await viewFor(body, session), { headers: privateJsonHeaders });
+    return NextResponse.json(await viewFor(body, session, bonusOnly), { headers: privateJsonHeaders });
   } catch (error) {
     console.log(`[tq] ERROR after ${Date.now() - t0} ms: ${error instanceof Error ? error.message : String(error)}`);
     return NextResponse.json({ error: error instanceof Error ? error.message : "n8n error" }, { status: 502, headers: privateJsonHeaders });
+  }
   }
 }

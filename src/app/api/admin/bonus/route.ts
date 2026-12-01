@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA, TEAM_ADMIN_CHAT } from "@/lib/brand";
-import { n8nConfig, sendTelegram } from "@/lib/n8n";
+import { n8nConfig, sendTelegram, readRows, logAdminMessage, type Row } from "@/lib/n8n";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -48,7 +48,7 @@ function parseNumbers(text: string) {
 async function callCampaign(body: object) {
   const { baseUrl } = n8nConfig();
   const path = process.env.AAROHI_BONUS_WEBHOOK_PATH || "";
-  if (!baseUrl || !path) throw new Error("Bonus webhook server pe set nahi hai");
+  if (!baseUrl || !path) throw new Error(IS_AISHA ? "Bonus webhook server pe set nahi hai" : "Bonus webhook is not set on the server");
   const r = await fetch(`${baseUrl}/webhook/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
   const t = await r.text();
   let j: any = {};
@@ -57,19 +57,65 @@ async function callCampaign(body: object) {
   return Array.isArray(j) ? j[0] || {} : j;
 }
 
+// Ashish Team (1 Dec 2026): "Custom message" — the admin writes his own text and it goes to the pasted numbers
+// (no bonus rules, nobody skipped except numbers not found in the bot). Same steps: dry → test → send.
+async function clientsByPhones(phones: string[]): Promise<Map<string, Row>> {
+  const { tables } = n8nConfig();
+  const out = new Map<string, Row>();
+  for (let i = 0; i < phones.length; i += 40) {
+    const part = phones.slice(i, i + 40);
+    const rows = await readRows(tables.clients, { filter: { type: "or", filters: part.map(p => ({ columnName: "phone_number", condition: "like", value: "%" + p })) }, max: 2000 });
+    for (const r of rows) {
+      const p = String(r.phone_number || "").replace(/\D/g, "").slice(-10);
+      if (part.includes(p) && /^\d+$/.test(String(r.client_id || "")) && !out.has(p)) out.set(p, r);
+    }
+  }
+  return out;
+}
+
+async function customStep(step: string, phones: string[], text: string, by: string) {
+  if (!text.trim()) throw new Error("Write the message first");
+  if (text.length > 3500) throw new Error("Message is too long (max 3500 characters)");
+  if (step === "test") { await sendTelegram(ADMIN_CHAT, text); return NextResponse.json({ ok: true, sent: 1 }, { headers: privateJsonHeaders }); }
+  const found = await clientsByPhones(phones);
+  const list = phones.filter(p => found.has(p)).map(p => { const r = found.get(p)!; return { id: String(r.client_id), name: String(r.first_name || ""), last4: p.slice(-4) }; });
+  const notFound = phones.filter(p => !found.has(p));
+  if (step === "dry") return NextResponse.json({ parsed: phones.length, willSend: list.length, notFound, skipped: [], list: list.map(x => ({ name: x.name, last4: x.last4 })) }, { headers: privateJsonHeaders });
+  const t0 = Date.now();
+  waitUntil((async () => {
+    let sent = 0; const failed: string[] = [];
+    for (let i = 0; i < list.length; i += 5) {
+      await Promise.all(list.slice(i, i + 5).map(async u => {
+        try {
+          const r: any = await sendTelegram(u.id, text);
+          sent++;
+          await logAdminMessage(u.id, text, String(r?.message_id || r?.result?.message_id || ""), "manual_admin", "custom_message").catch(() => undefined);
+        } catch { failed.push(u.name + " .." + u.last4); }
+      }));
+    }
+    const msg = `✅ Custom message from the app — ${by}\nNumbers: ${phones.length}\nSent: ${sent}\nFailed: ${failed.length}${failed.length ? "\nFailed: " + failed.slice(0, 15).join(", ") : ""}${notFound.length ? "\nNot in bot: " + notFound.length : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
+    console.log(`[admin-bonus] custom sent=${sent} failed=${failed.length} ${Date.now() - t0} ms`);
+    await sendTelegram(ADMIN_CHAT, msg).catch(() => undefined);
+  })());
+  return NextResponse.json({ started: true, numbers: list.length }, { headers: privateJsonHeaders });
+}
+
 export async function POST(req: Request) {
   const s = await getSession();
-  if (!s || s.role !== "master") return jsonError("Sirf admin", 403);
+  if (!s || s.role !== "master") return jsonError(IS_AISHA ? "Sirf admin" : "Admin only", 403);
   const b = await req.json().catch(() => ({}));
   const phones = parseNumbers(String(b.numbers || ""));
-  const mode = b.mode === "followup" ? "followup" : "step1";
+  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" && !IS_AISHA ? "custom" : "step1";
+  // "resend": also send to users who already got this campaign (Ashish Team, 1 Dec 2026).
+  const resend = b.resend === true && !IS_AISHA;
   const step = ["dry", "test", "send"].includes(b.step) ? b.step : "dry";
-  if (step !== "test" && !phones.length) return jsonError("Koi sahi 10-digit number nahi mila");
-  if (phones.length > 1000) return jsonError("Ek baar mein 1000 tak numbers");
+  if (step !== "test" && !phones.length) return jsonError(IS_AISHA ? "Koi sahi 10-digit number nahi mila" : "No valid 10-digit number found");
+  if (phones.length > 1000) return jsonError(IS_AISHA ? "Ek baar mein 1000 tak numbers" : "Up to 1000 numbers at a time");
   const t0 = Date.now();
   try {
+    if (mode === "custom") return await customStep(step, phones, String(b.text || ""), s.name || "Admin");
     if (step === "dry") {
-      const j = await callCampaign({ phones, mode, dryRun: true });
+      const j = await callCampaign({ phones, mode, dryRun: true, resend });
       console.log(`[admin-bonus] dry ${mode} in=${phones.length} send=${j.will_send ?? j.would_send} ${Date.now() - t0} ms`);
       if (IS_AISHA) return NextResponse.json(fromAishaDry(j, phones.length), { headers: privateJsonHeaders });
       return NextResponse.json({
@@ -94,11 +140,11 @@ export async function POST(req: Request) {
     waitUntil((async () => {
       let msg: string;
       try {
-        const j = await callCampaign({ phones, mode, dryRun: false });
-        msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) app se — ${by}\nNumbers: ${phones.length}\nBheje: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
+        const j = await callCampaign({ phones, mode, dryRun: false, resend });
+        msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) ${IS_AISHA ? "app se" : "from the app"} — ${by}${resend ? " (incl. already sent)" : ""}\nNumbers: ${phones.length}\n${IS_AISHA ? "Bheje" : "Sent"}: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
         console.log(`[admin-bonus] send ${mode} in=${phones.length} sent=${j.sent_count} failed=${j.failed_count} ${Date.now() - t0} ms`);
       } catch (e) {
-        msg = `⚠️ Bonus campaign app se nahi chala (${by}): ${e instanceof Error ? e.message : "error"}`;
+        msg = IS_AISHA ? `⚠️ Bonus campaign app se nahi chala (${by}): ${e instanceof Error ? e.message : "error"}` : `⚠️ Bonus campaign from the app failed (${by}): ${e instanceof Error ? e.message : "error"}`;
         console.log(`[admin-bonus] send error ${msg}`);
       }
       await sendTelegram(ADMIN_CHAT, msg).catch(() => undefined);

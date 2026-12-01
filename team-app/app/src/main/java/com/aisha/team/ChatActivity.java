@@ -114,7 +114,7 @@ public class ChatActivity extends Activity {
         list.setAdapter(adapter);
         // Shown instead of a black screen until the chat history has arrived.
         android.widget.FrameLayout listBox = new android.widget.FrameLayout(this);
-        TextView empty = Ui.text(this, "Chat load ho rahi hai…", 15, Ui.MUTED, false);
+        TextView empty = Ui.text(this, Ui.t("Loading chat…", "Chat load ho rahi hai…"), 15, Ui.MUTED, false);
         empty.setGravity(Gravity.CENTER);
         listBox.addView(list, new android.widget.FrameLayout.LayoutParams(-1, -1));
         listBox.addView(empty, new android.widget.FrameLayout.LayoutParams(-1, -1));
@@ -127,10 +127,10 @@ public class ChatActivity extends Activity {
         bar.setBackgroundColor(Ui.CARD);
         TextView clip = Ui.text(this, "📎", 22, Ui.TEXT, false);
         clip.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-        clip.setOnClickListener(v -> { Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("image/*"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(Intent.createChooser(i, "Photo choose karo"), PICK); });
+        clip.setOnClickListener(v -> { Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("image/*"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(Intent.createChooser(i, Ui.t("Choose a photo", "Photo choose karo")), PICK); });
         bar.addView(clip);
         input = new EditText(this);
-        input.setHint("Message likho…");
+        input.setHint(Ui.t("Type a message…", "Message likho…"));
         input.setHintTextColor(Ui.MUTED);
         input.setTextColor(Ui.TEXT);
         input.setMaxLines(5);
@@ -185,9 +185,9 @@ public class ChatActivity extends Activity {
                 row.addView(actionButton(BuildConfig.TEAM_ADMIN ? "↩ Activate" : "↩ TQ", Ui.OUT, () -> confirmStatus("")), last);
             } else if (tradeStatus.equals("done") && Api.isMember(this)) {
                 // Ashish Team: Done is final for members — only the admin can move the user back.
-                row.addView(Ui.text(this, "🔒 Sirf admin wapas la sakta hai", 12, Ui.MUTED, false));
+                row.addView(Ui.text(this, Ui.t("🔒 Only the admin can move it back", "🔒 Sirf admin wapas la sakta hai"), 12, Ui.MUTED, false));
             } else {
-                row.addView(actionButton(BuildConfig.TEAM_ADMIN ? "↩ Wapas Activate mein" : "↩ Wapas TQ mein", Ui.OUT, () -> confirmStatus("")), new LinearLayout.LayoutParams(-1, -2));
+                row.addView(actionButton(BuildConfig.TEAM_ADMIN ? Ui.t("↩ Back to Activate", "↩ Wapas Activate mein") : "↩ Wapas TQ mein", Ui.OUT, () -> confirmStatus("")), new LinearLayout.LayoutParams(-1, -2));
             }
         }
         actions.addView(row);
@@ -198,22 +198,22 @@ public class ChatActivity extends Activity {
         Api.get(this, "/api/trade-templates", new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 JSONArray arr = j.optJSONArray("templates");
-                if (arr == null || arr.length() == 0) { Toast.makeText(ChatActivity.this, "Koi campaign message set nahi hai", Toast.LENGTH_LONG).show(); return; }
+                if (arr == null || arr.length() == 0) { Toast.makeText(ChatActivity.this, Ui.t("No campaign message is set", "Koi campaign message set nahi hai"), Toast.LENGTH_LONG).show(); return; }
                 if (arr.length() == 1) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
                 String[] names = new String[arr.length()];
                 for (int i = 0; i < arr.length(); i++) names[i] = arr.optJSONObject(i).optString("name");
-                new AlertDialog.Builder(ChatActivity.this).setTitle("Kaunsa campaign?").setItems(names, (d, w) -> pickPaymentScreenshot(arr.optJSONObject(w))).show();
+                new AlertDialog.Builder(ChatActivity.this).setTitle(Ui.t("Which campaign?", "Kaunsa campaign?")).setItems(names, (d, w) -> pickPaymentScreenshot(arr.optJSONObject(w))).show();
             }
             public void fail(Exception e) {
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
-                Toast.makeText(ChatActivity.this, "Campaign load nahi hua: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(ChatActivity.this, Ui.t("Could not load campaigns: ", "Campaign load nahi hua: ") + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
     }
 
     private void pickPaymentScreenshot(JSONObject template) {
         paymentTemplate = template;
-        Toast.makeText(this, "Payment ka screenshot chuno", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Ui.t("Choose the payment screenshot", "Payment ka screenshot chuno"), Toast.LENGTH_SHORT).show();
         Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("image/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(Intent.createChooser(i, "Payment screenshot"), PICK_PAYMENT);
     }
@@ -228,23 +228,23 @@ public class ChatActivity extends Activity {
         ImageView iv = new ImageView(this);
         iv.setImageBitmap(preview); iv.setAdjustViewBounds(true); iv.setMaxHeight(Ui.dp(this, 260));
         box.addView(iv);
-        TextView note = Ui.text(this, "Screenshot ke baad ye message bhi jayega:", 13, Ui.MUTED, true);
+        TextView note = Ui.text(this, Ui.t("This message will also go after the screenshot:", "Screenshot ke baad ye message bhi jayega:"), 13, Ui.MUTED, true);
         note.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         box.addView(note);
         box.addView(Ui.text(this, t.optString("message"), 14, Ui.TEXT, false));
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this)
-            .setTitle("💰 Payment bhejo — " + name + " (" + t.optString("name") + ")")
+            .setTitle(Ui.t("💰 Send payment — ", "💰 Payment bhejo — ") + name + " (" + t.optString("name") + ")")
             .setView(sv)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Bhejo", (d, w) -> sendPayment(t, b64))
+            .setPositiveButton(Ui.t("Send", "Bhejo"), (d, w) -> sendPayment(t, b64))
             .show();
     }
 
     private void sendPayment(JSONObject t, String b64) {
         actions.setAlpha(0.5f);
-        addPending("💰 Payment screenshot + " + t.optString("name") + " message bhej rahe…");
+        addPending("💰 Payment screenshot + " + t.optString("name") + Ui.t(" message sending…", " message bhej rahe…"));
         try {
             Api.post(this, "/api/trade-payment", new JSONObject().put("chatId", chatId).put("template", t.optString("key")).put("imageBase64", b64).put("mimeType", "image/jpeg").put("by", Api.memberName(this)), new Api.Done<JSONObject>() {
                 public void ok(JSONObject j) {
@@ -255,23 +255,27 @@ public class ChatActivity extends Activity {
                     renderActions();
                     markPhotoSent();
                     lastSig = -1; load();
-                    Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? "Payment bhej diya, user Payment tab mein ✓" : "Screenshot gaya, par message nahi gaya — chat se bhej do", Toast.LENGTH_LONG).show();
+                    Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? Ui.t("Payment sent, user moved to Payment ✓", "Payment bhej diya, user Payment tab mein ✓") : Ui.t("Screenshot sent, but the message failed — send it from the chat", "Screenshot gaya, par message nahi gaya — chat se bhej do"), Toast.LENGTH_LONG).show();
                 }
                 public void fail(Exception e) {
                     actions.setAlpha(1f);
                     if (!items.isEmpty()) { items.remove(items.size() - 1); adapter.notifyDataSetChanged(); }
                     if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
-                    Toast.makeText(ChatActivity.this, "Payment nahi gaya: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(ChatActivity.this, Ui.t("Payment not sent: ", "Payment nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         } catch (Exception ignored) { actions.setAlpha(1f); }
     }
 
     private void confirmStatus(String status) {
-        String msg = status.equals("done") ? name + " ka trade ho gaya? User " + LIST + " se hat kar Trade Done mein chala jayega."
-            : status.equals("not_interested") ? name + " trade mein interested nahi hai? User " + LIST + " se hat kar Not Interested mein chala jayega."
-            : name + " ko wapas " + LIST + " list mein daalein?";
-        new AlertDialog.Builder(this).setMessage(msg).setNegativeButton("Cancel", null).setPositiveButton("Haan", (d, w) -> saveStatus(status)).show();
+        String msg = BuildConfig.IS_AAROHI
+            ? (status.equals("done") ? "Is " + name + "'s trade done? The user moves from " + LIST + " to Trade Done."
+              : status.equals("not_interested") ? "Is " + name + " not interested in the trade? The user moves from " + LIST + " to Not Interested."
+              : "Move " + name + " back to the " + LIST + " list?")
+            : (status.equals("done") ? name + " ka trade ho gaya? User " + LIST + " se hat kar Trade Done mein chala jayega."
+              : status.equals("not_interested") ? name + " trade mein interested nahi hai? User " + LIST + " se hat kar Not Interested mein chala jayega."
+              : name + " ko wapas " + LIST + " list mein daalein?");
+        new AlertDialog.Builder(this).setMessage(msg).setNegativeButton("Cancel", null).setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> saveStatus(status)).show();
     }
 
     private void saveStatus(String status) {
@@ -284,13 +288,13 @@ public class ChatActivity extends Activity {
                     Api.needFresh = true;
                     renderActions();
                     if (status.isEmpty()) tradeCampaign = "";
-                    Toast.makeText(ChatActivity.this, status.equals("done") ? "Trade Done mein daal diya ✓" : status.equals("not_interested") ? "Not Interested mein daal diya ✓" : "Wapas " + LIST + " mein ✓", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(ChatActivity.this, status.equals("done") ? Ui.t("Moved to Trade Done ✓", "Trade Done mein daal diya ✓") : status.equals("not_interested") ? Ui.t("Moved to Not Interested ✓", "Not Interested mein daal diya ✓") : Ui.t("Back in ", "Wapas ") + LIST + Ui.t(" ✓", " mein ✓"), Toast.LENGTH_SHORT).show();
                     if (status.equals("done") && Api.isMember(ChatActivity.this)) finish(); // Done chats are locked for members
                 }
                 public void fail(Exception e) {
                     actions.setAlpha(1f);
                     if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
-                    Toast.makeText(ChatActivity.this, "Save nahi hua: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(ChatActivity.this, Ui.t("Not saved: ", "Save nahi hua: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         } catch (Exception ignored) { actions.setAlpha(1f); }
@@ -309,7 +313,7 @@ public class ChatActivity extends Activity {
                 loading = false;
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
                 String m = e.getMessage() == null ? "" : e.getMessage();
-                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Toast.makeText(ChatActivity.this, "🔒 " + m, Toast.LENGTH_LONG).show(); finish(); }
+                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.IS_AAROHI ? (m.startsWith("Trade Done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
             }
         });
     }
@@ -381,7 +385,7 @@ public class ChatActivity extends Activity {
                     for (int i = items.size() - 1; i >= 0; i--) { Msg m = items.get(i); if (m.pending && text.equals(m.text)) { items.remove(i); break; } }
                     adapter.notifyDataSetChanged();
                     if (input.getText().toString().trim().isEmpty()) input.setText(text);
-                    Toast.makeText(ChatActivity.this, "Message nahi gaya: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    Toast.makeText(ChatActivity.this, Ui.t("Message not sent: ", "Message nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         } catch (Exception ignored) { }
@@ -400,7 +404,7 @@ public class ChatActivity extends Activity {
                 int s = 1; while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= 1280) s *= 2;
                 BitmapFactory.Options o2 = new BitmapFactory.Options(); o2.inSampleSize = s;
                 Bitmap bmp; try (InputStream in = getContentResolver().openInputStream(uri)) { bmp = BitmapFactory.decodeStream(in, null, o2); }
-                if (bmp == null) throw new Exception("Image nahi khuli");
+                if (bmp == null) throw new Exception(Ui.t("Could not open the image", "Image nahi khuli"));
                 float k = Math.min(1f, 1280f / Math.max(bmp.getWidth(), bmp.getHeight()));
                 if (k < 1f) bmp = Bitmap.createScaledBitmap(bmp, Math.round(bmp.getWidth() * k), Math.round(bmp.getHeight() * k), true);
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -429,19 +433,19 @@ public class ChatActivity extends Activity {
         cap.setText(input.getText().toString().trim());
         box.addView(cap);
         new AlertDialog.Builder(this)
-            .setTitle("Photo bhejo — " + name)
+            .setTitle(Ui.t("Send photo — ", "Photo bhejo — ") + name)
             .setView(box)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Send", (d, w) -> {
                 String caption = cap.getText().toString().trim();
                 if (caption.equals(input.getText().toString().trim())) input.setText("");
-                addPending("📷 Photo bhej rahe…" + (caption.isEmpty() ? "" : "\n" + caption));
+                addPending(Ui.t("📷 Sending photo…", "📷 Photo bhej rahe…") + (caption.isEmpty() ? "" : "\n" + caption));
                 try {
                     Api.post(this, "/api/send-photo", new JSONObject().put("chatId", chatId).put("imageBase64", b64).put("mimeType", "image/jpeg").put("caption", caption), new Api.Done<JSONObject>() {
                         public void ok(JSONObject j) { Api.lastSent.put(chatId, new Object[]{ System.currentTimeMillis(), "📷 Photo" }); Api.needFresh = true; markPhotoSent(); lastSig = -1; load(); }
                         public void fail(Exception e) {
                             items.remove(items.size() - 1); adapter.notifyDataSetChanged();
-                            Toast.makeText(ChatActivity.this, "Photo nahi gayi: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            Toast.makeText(ChatActivity.this, Ui.t("Photo not sent: ", "Photo nahi gayi: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
                 } catch (Exception ignored) { }
@@ -454,7 +458,7 @@ public class ChatActivity extends Activity {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null) return;
         cm.setPrimaryClip(ClipData.newPlainText("message", s));
-        Toast.makeText(this, "Copy ho gaya ✅", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Ui.t("Copied ✅", "Copy ho gaya ✅"), Toast.LENGTH_SHORT).show();
     }
 
     private class Adapter extends BaseAdapter {
@@ -484,7 +488,7 @@ public class ChatActivity extends Activity {
             h.text.setText(m.text);
             Linkify.addLinks(h.text, Linkify.WEB_URLS);
             h.text.setMovementMethod(LinkMovementMethod.getInstance());
-            h.meta.setText(m.pending ? "bhej rahe…" : Ui.time(m.time));
+            h.meta.setText(m.pending ? Ui.t("sending…", "bhej rahe…") : Ui.time(m.time));
             { // Long-press copies the message (Team Dhruv + Ashish Team)
                 final String copyText = m.text;
                 View.OnLongClickListener copier = v -> { if (copyText.isEmpty()) return false; v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); copyToClipboard(copyText); return true; };

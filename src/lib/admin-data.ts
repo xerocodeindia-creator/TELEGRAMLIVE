@@ -1,7 +1,7 @@
 import { n8nConfig, readRows, type Row } from "@/lib/n8n";
 import { TRADE_HISTORY_TABLE } from "@/lib/trade-history";
 import { toMillis } from "@/lib/mappers";
-import { TEAM_APPS, OLD_TASK3_APP } from "@/lib/brand";
+import { TEAM_APPS, OLD_TASK3_APP, IS_AISHA } from "@/lib/brand";
 
 /** Aarohi: Task 3 was Bajaj unless the user's completed tasks say HDFC SKY (task_3_hdfc) or task_order is v3. */
 const col3Old = (c: Row) => !String(c.completed_tasks || "").includes("task_3_hdfc") && String(c.task_order || "") !== "v3";
@@ -15,11 +15,14 @@ export type Range = { from: string; to: string; label: string };
 export function rangeFor(key: string, from?: string, to?: string): Range {
   const today = istDay(Date.now());
   const ok = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
-  if (key === "custom" && ok(from) && ok(to)) return from! <= to! ? { from: from!, to: to!, label: `${from} se ${to}` } : { from: to!, to: from!, label: `${to} se ${from}` };
-  if (key === "yesterday") { const y = istDay(Date.now() - DAY); return { from: y, to: y, label: "Kal" }; }
-  if (key === "7d") return { from: istDay(Date.now() - 6 * DAY), to: today, label: "7 din" };
-  if (key === "month") return { from: today.slice(0, 8) + "01", to: today, label: "Is mahina" };
-  return { from: today, to: today, label: "Aaj" };
+  // Ashish Team (1 Dec 2026): labels in English. Team Dhruv keeps its Hinglish labels.
+  const L = (en: string, hi: string) => (IS_AISHA ? hi : en);
+  const to_ = L(" to ", " se ");
+  if (key === "custom" && ok(from) && ok(to)) return from! <= to! ? { from: from!, to: to!, label: `${from}${to_}${to}` } : { from: to!, to: from!, label: `${to}${to_}${from}` };
+  if (key === "yesterday") { const y = istDay(Date.now() - DAY); return { from: y, to: y, label: L("Yesterday", "Kal") }; }
+  if (key === "7d") return { from: istDay(Date.now() - 6 * DAY), to: today, label: L("Last 7 days", "7 din") };
+  if (key === "month") return { from: today.slice(0, 8) + "01", to: today, label: L("This month", "Is mahina") };
+  return { from: today, to: today, label: L("Today", "Aaj") };
 }
 
 const APPS = TEAM_APPS;
@@ -27,7 +30,7 @@ const APPS = TEAM_APPS;
 // Speed (28 Nov 2026): one shared data set covers every range button (this month + last 7 days), read in parallel
 // (one small query per day + per task/bonus column instead of ~14 pages one after another), kept 2 min, and refreshed
 // in the background (stale-while-revalidate + keep-warm ping), so Aaj / Kal / 7 din / Mahina open at once.
-type Data = { from: string; at: number; clients: Row[]; history: Row[] };
+type Data = { from: string; at: number; clients: Row[]; history: Row[]; bonusSent: Map<string, number> };
 let data: Data | null = null;
 let loadingP: Promise<Data> | null = null;
 
@@ -58,17 +61,35 @@ async function readClients(from: string): Promise<Row[]> {
   return [...byId.values()];
 }
 
+/** When each user first got the Bonus Ready message (n8n "Bonus Campaign - Log" rows, task_id bonus_campaign). 1 Dec 2026:
+ *  the admin bonus numbers follow the chosen date filter, so a bonus user counts on the day the message went out. */
+async function readBonusSent(): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const rows = await readRows(n8nConfig().tables.messages, {
+    filter: { type: "and", filters: [{ columnName: "task_id", condition: "eq", value: "bonus_campaign" }, { columnName: "direction", condition: "eq", value: "outbound" }] },
+    max: 20000,
+  }).catch(() => [] as Row[]);
+  for (const r of rows) {
+    if (String(r.send_status || "sent") !== "sent") continue;
+    const id = String(r.chat_id || r.user_id || "");
+    const t = toMillis(r.event_time) || toMillis(r.createdAt);
+    if (id && t && (!out.has(id) || t < out.get(id)!)) out.set(id, t);
+  }
+  return out;
+}
+
 async function readAll(from: string): Promise<Data> {
   const t0 = Date.now();
   const months = new Set<string>();
   for (let t = dayStartUtc(from); t <= Date.now(); t += DAY) months.add(istDay(t).slice(0, 7));
   const histFilter = { type: "or", filters: [...months].map(m => ({ columnName: "month", condition: "eq", value: m })) };
-  const [clients, history] = await Promise.all([
+  const [clients, history, bonusSent] = await Promise.all([
     readClients(from),
     readRows(TRADE_HISTORY_TABLE, { filter: histFilter, max: 20000 }).catch(() => [] as Row[]),
+    readBonusSent(),
   ]);
-  console.log(`[admin-data] read from ${from}: clients=${clients.length} history=${history.length} ${Date.now() - t0} ms`);
-  return { from, at: Date.now(), clients, history };
+  console.log(`[admin-data] read from ${from}: clients=${clients.length} history=${history.length} bonusSent=${bonusSent.size} ${Date.now() - t0} ms`);
+  return { from, at: Date.now(), clients, history, bonusSent };
 }
 
 /** Earliest day any range button needs: start of this month or 6 days ago, whichever is earlier. */
@@ -88,7 +109,7 @@ export function patchAssigned(changes: Map<string, string>) {
 /** Warm the shared data in the background (keep-warm ping). */
 export function warmAdmin() { if (!data || Date.now() - data.at > 90000) return refresh(coverFrom()).then(() => undefined); return Promise.resolve(); }
 
-export async function loadData(r: Range, fresh = false): Promise<{ clients: Row[]; history: Row[] }> {
+export async function loadData(r: Range, fresh = false): Promise<{ clients: Row[]; history: Row[]; bonusSent: Map<string, number> }> {
   const need = r.from < coverFrom() ? r.from : coverFrom();
   if (fresh) return refresh(data && data.from < need ? data.from : need);
   if (data && data.from <= need) {

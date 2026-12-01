@@ -51,6 +51,8 @@ public class AppFlowTest {
         Api.needFresh = false;
         Api.lastSent.clear();
         Api.resetImageState();
+        // The list defaults to "This month"; tests use all dates so they pass on any day (also the 1st of a month).
+        ListActivity.DEFAULT_DATE = "any";
     }
     @After public void tearDown() { server.stop(); }
 
@@ -147,7 +149,7 @@ public class AppFlowTest {
         assertNotNull("active filter line", findText(root, "Unread"));
         assertEquals("Filter 1", findText(root, "Filter").getText().toString());
         // ✕ hatao clears
-        findText(root, "✕ hatao").performClick();
+        findText(root, Ui.t("✕ Clear", "✕ hatao")).performClick();
         assertEquals(3, lv.getAdapter().getCount());
         // Date: Aaj → only Ravi (last message 1 min ago); 3 din → Ravi, Sofiya, Anu
         findText(root, "Filter").performClick();
@@ -160,7 +162,7 @@ public class AppFlowTest {
         List<String> today = rowNames(lv);
         assertTrue("Ravi today", today.contains("Ravi"));
         assertFalse("Anu was 2 days ago", today.contains("Anu"));
-        findText(root, "✕ hatao").performClick();
+        findText(root, Ui.t("✕ Clear", "✕ hatao")).performClick();
         // Bonus 2 filter
         findText(root, "Filter").performClick();
         d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
@@ -170,7 +172,7 @@ public class AppFlowTest {
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(List.of("Ravi"), rowNames(lv));
-        findText(root, "✕ hatao").performClick();
+        findText(root, Ui.t("✕ Clear", "✕ hatao")).performClick();
         // Search
         EditText search = null;
         for (TextView t : texts(root)) if (t instanceof EditText) search = (EditText) t;
@@ -230,14 +232,14 @@ public class AppFlowTest {
         if (BuildConfig.TEAM_ADMIN) {
             ActivityController<ChatActivity> cm = Robolectric.buildActivity(ChatActivity.class, in2).setup();
             View rm = cm.get().getWindow().getDecorView();
-            assertNotNull(findText(rm, "🔒 Sirf admin wapas la sakta hai"));
-            assertNull(findText(rm, "↩ Wapas Activate mein"));
+            assertNotNull(findText(rm, Ui.t("🔒 Only the admin can move it back", "🔒 Sirf admin wapas la sakta hai")));
+            assertNull(findText(rm, Ui.t("↩ Back to Activate", "↩ Wapas Activate mein")));
             cm.pause().stop().destroy();
             ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
         }
         ActivityController<ChatActivity> cc2 = Robolectric.buildActivity(ChatActivity.class, in2).setup();
         View r2 = cc2.get().getWindow().getDecorView();
-        findText(r2, BuildConfig.TEAM_ADMIN ? "↩ Wapas Activate mein" : "↩ Wapas TQ mein").performClick();
+        findText(r2, BuildConfig.TEAM_ADMIN ? Ui.t("↩ Back to Activate", "↩ Wapas Activate mein") : "↩ Wapas TQ mein").performClick();
         ((AlertDialog) ShadowAlertDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         waitFor("undo saved", () -> server.statusCalls.size() == 2);
         assertEquals("", server.statusCalls.get(1).getString("status"));
@@ -289,7 +291,7 @@ public class AppFlowTest {
             }
             android.content.ClipboardManager cm = (android.content.ClipboardManager) chat.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
             assertEquals("UPI: ravi@ybl", cm.getPrimaryClip().getItemAt(0).getText().toString());
-            assertEquals("Copy ho gaya ✅", org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+            assertEquals(Ui.t("Copied ✅", "Copy ho gaya ✅"), org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
         }
         waitFor("image requested", () -> server.log.stream().anyMatch(s -> s.startsWith("GET /api/telegram-file?file_id=FILE1")));
         // Send text
@@ -337,12 +339,12 @@ public class AppFlowTest {
         RadioGroup what = null, when = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup) { if (what == null) what = (RadioGroup) v; else when = (RadioGroup) v; }
         assertEquals(5, when.getChildCount());
-        assertEquals("Is mahine", ((RadioButton) when.getChildAt(4)).getText().toString());
+        assertTrue(((RadioButton) when.getChildAt(4)).getText().toString().startsWith(Ui.t("This month", "Is mahine")));
         ((RadioButton) when.getChildAt(4)).setChecked(true);
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         assertTrue(rowNames(lv).contains("Ravi"));
-        findText(root, "✕ hatao").performClick();
+        findText(root, Ui.t("✕ Clear", "✕ hatao")).performClick();
         c.pause();
         // Reply to Anu (3rd) from the chat, come back: Anu is first at once
         Intent in = new Intent(ctx, ChatActivity.class).putExtra("id", "222").putExtra("name", "Anu").putExtra("tradeStatus", "");
@@ -389,7 +391,7 @@ public class AppFlowTest {
         assertEquals("Rahul", p.getString("by"));
         assertEquals("image/jpeg", p.getString("mimeType"));
         assertTrue(p.getString("imageBase64").length() > 50);
-        waitFor("status shown", () -> findText(root, "💰 Payment bheja · Choice · Rahul") != null);
+        waitFor("status shown", () -> findText(root, Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul") != null);
         assertNotNull("Done still possible after payment", findText(root, "✅ Done"));
         cc.pause().stop().destroy();
         ActivityController<ListActivity> c = Robolectric.buildActivity(ListActivity.class).setup();
@@ -400,11 +402,12 @@ public class AppFlowTest {
         findText(lroot, "Payment").performClick();
         assertEquals(List.of("Ravi"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull(findText(row, "💰 Payment bheja · Choice · Rahul"));
+        assertNotNull(findText(row, Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
         c.pause().stop().destroy();
     }
 
     @Test public void dateFilter_defaultIsThisMonth() throws Exception {
+        ListActivity.DEFAULT_DATE = "month";
         loginSession("Rahul");
         ActivityController<ListActivity> c = Robolectric.buildActivity(ListActivity.class).setup();
         View root = c.get().getWindow().getDecorView();
@@ -457,8 +460,9 @@ public class AppFlowTest {
         View lroot = la.getWindow().getDecorView();
         ListView lv = findList(lroot);
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
-        waitFor("member banner", () -> findText(lroot, "🏆 Aapne 1 trade karwaye") != null);
-        assertTrue(findText(lroot, "🏆 Aapne 1 trade karwaye").getText().toString().contains("Aaj 1/5"));
+        String bannerStart = Ui.t("🏆 Your trades done: 1", "🏆 Aapne 1 trade karwaye");
+        waitFor("member banner", () -> findText(lroot, bannerStart) != null);
+        assertTrue(findText(lroot, bannerStart).getText().toString().contains(Ui.t("Today 1/5", "Aaj 1/5")));
         findText(lroot, "Done").performClick();
         assertEquals(List.of("Sofiya"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
@@ -488,10 +492,23 @@ public class AppFlowTest {
         waitFor("stats shown", () -> findText(ar, "Choice FinX") != null && findText(ar, "Rahul") != null);
         assertNotNull(findText(ar, "17"));
         assertTrue(server.log.contains("GET /api/admin/stats?range=today"));
-        findText(ar, "Kal").performClick();
+        if (BuildConfig.IS_AAROHI) {
+            // v2.0: tap a number → the users behind it, with phone numbers
+            findText(ar, "17").performClick();
+            waitFor("list asked", () -> server.listCalls.size() == 1);
+            assertTrue(server.listCalls.get(0), server.listCalls.get(0).contains("key=accounts"));
+            waitFor("list shown", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing() && ((AlertDialog) ShadowAlertDialog.getLatestDialog()).getListView() != null);
+            AlertDialog ld = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+            assertEquals(2, ld.getListView().getAdapter().getCount());
+            assertTrue(ld.getListView().getAdapter().getItem(0).toString().contains("9000011111"));
+            ld.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+            assertEquals("9000011111\n9000022222", cm.getPrimaryClip().getItemAt(0).getText().toString());
+        }
+        findText(ar, Ui.t("Yesterday", "Kal")).performClick();
         waitFor("yesterday loaded", () -> server.log.contains("GET /api/admin/stats?range=yesterday"));
         // Split users: pick both members, "only not given", confirm
-        findText(ar, "👥 Users baanto").performClick();
+        findText(ar, Ui.t("👥 Give users", "👥 Users baanto")).performClick();
         AlertDialog d1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         d1.getListView().performItemClick(null, 0, 0);
         d1.getListView().performItemClick(null, 1, 1);
@@ -507,7 +524,7 @@ public class AppFlowTest {
         assertEquals("unassigned", call.getString("scope"));
         assertEquals(2, call.getJSONArray("members").length());
         // Bonus message: paste → Check (dry) → Bhejo → Pakka → send
-        findText(ar, "📣 Bonus message bhejo").performClick();
+        findText(ar, Ui.t("📣 Send bonus", "📣 Bonus message bhejo")).performClick();
         AlertDialog b1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText) nums = (EditText) t;
         nums.setText("+91 98765 11111\n9876522222, 919876533333");
@@ -517,7 +534,7 @@ public class AppFlowTest {
         assertEquals("step1", server.bonusCalls.get(0).getString("mode"));
         waitFor("dry result shown", () -> ShadowAlertDialog.getLatestDialog() != b1);
         AlertDialog b2 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-        assertEquals("Bhejo (2)", b2.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+        assertEquals(Ui.t("Send (2)", "Bhejo (2)"), b2.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
         assertTrue(server.bonusCalls.size() == 1); // nothing sent yet
         b2.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(android.os.Looper.getMainLooper()).idle();
@@ -526,6 +543,22 @@ public class AppFlowTest {
         waitFor("send called", () -> server.bonusCalls.size() == 2);
         assertEquals("send", server.bonusCalls.get(1).getString("step"));
         assertTrue(server.bonusCalls.get(1).getString("numbers").contains("98765 11111"));
+        if (BuildConfig.IS_AAROHI) {
+            // v2.0: custom message — own text to the pasted numbers
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            findText(ar, "📣 Send bonus").performClick();
+            AlertDialog c1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+            List<EditText> eds = new ArrayList<>(); for (TextView t : texts(c1.getWindow().getDecorView())) if (t instanceof EditText) eds.add((EditText) t);
+            eds.get(0).setText("9876511111");
+            RadioGroup rg = null; for (View v : allViews(c1.getWindow().getDecorView())) if (v instanceof RadioGroup) rg = (RadioGroup) v;
+            rg.check(3);
+            eds.get(1).setText("Hello, your trade is pending");
+            c1.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            waitFor("custom dry run", () -> server.bonusCalls.size() == 3);
+            assertEquals("custom", server.bonusCalls.get(2).getString("mode"));
+            assertEquals("Hello, your trade is pending", server.bonusCalls.get(2).getString("text"));
+            assertEquals("dry", server.bonusCalls.get(2).getString("step"));
+        }
         ac.pause().stop().destroy();
     }
 }

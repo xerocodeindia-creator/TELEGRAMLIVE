@@ -29,6 +29,7 @@ class FakeServer {
     final java.util.Set<String> locked = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     volatile int target = 0;
     final List<JSONObject> bonusCalls = java.util.Collections.synchronizedList(new ArrayList<>());
+    final List<String> listCalls = java.util.Collections.synchronizedList(new ArrayList<>());
     final List<JSONObject> assignCalls = java.util.Collections.synchronizedList(new ArrayList<>());
     final MockWebServer http = new MockWebServer();
     final List<String> log = Collections.synchronizedList(new ArrayList<>());
@@ -122,6 +123,13 @@ class FakeServer {
                         .put("notFound", new JSONArray()));
                     if (b.optString("step").equals("test")) return send(200, new JSONObject().put("ok", true).put("sent", 1));
                     return send(200, new JSONObject().put("started", true).put("numbers", 3));
+                }
+                case "/api/admin/list": {
+                    listCalls.add(query == null ? "" : query);
+                    return send(200, new JSONObject().put("count", 2).put("range", new JSONObject().put("label", "Today"))
+                        .put("rows", new JSONArray()
+                            .put(new JSONObject().put("id", "111").put("name", "Ravi").put("phone", "9000011111").put("info", "Choice FinX · Task 1").put("t", now).put("status", ""))
+                            .put(new JSONObject().put("id", "222").put("name", "Anu").put("phone", "9000022222").put("info", "Angel One · Task 1").put("t", now).put("status", "done"))));
                 }
                 case "/api/admin/assign": assignCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("changed", 30).put("failed", 0).put("counts", new JSONObject().put("Rahul", 15).put("Ashu", 15)));
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));

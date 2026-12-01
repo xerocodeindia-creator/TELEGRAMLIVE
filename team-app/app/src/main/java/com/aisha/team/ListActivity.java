@@ -38,7 +38,7 @@ public class ListActivity extends Activity {
     private boolean loading;
     // Filter chips: key → label. "all" clears the filter.
     private static final String[][] FILTERS = BuildConfig.TEAM_ADMIN
-        ? new String[][] { {"all", "Sab"}, {"unread", "Unread"}, {"bonus1", "Reply nahi"}, {"bonus2", "Reply aaya"}, {"angel", "Angel One"}, {"choice", "Choice FinX"}, {"hdfc", "HDFC SKY"} }
+        ? new String[][] { {"all", Ui.t("All", "Sab")}, {"unread", "Unread"}, {"bonus1", Ui.t("No reply", "Reply nahi")}, {"bonus2", Ui.t("Replied", "Reply aaya")}, {"angel", "Angel One"}, {"choice", "Choice FinX"}, {"hdfc", "HDFC SKY"} }
         : new String[][] { {"all", "Sab"}, {"unread", "Unread"}, {"bonus1", "Bonus 1"}, {"bonus2", "Bonus 2"}, {"choice", "Choice"}, {"hdfc", "HDFC"}, {"bajaj", "Bajaj"} };
     private String filterKey = "all";
     private final List<TextView> chips = new ArrayList<>();
@@ -51,8 +51,10 @@ public class ListActivity extends Activity {
     private String tab = "";
     private final List<TextView> tabViews = new ArrayList<>();
     // Date filter on the last message (IST day).
-    private static final String[][] DATES = { {"any", "Sab dates"}, {"today", "Aaj"}, {"yday", "Kal"}, {"3d", "3 din"}, {"month", "Is mahine"} };
-    private String dateKey = "month"; // default: Is mahine
+    // Activate tab: date of the last message. Payment / Done / Not Int tabs: date the status was set (1 Dec 2026).
+    private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")} };
+    static String DEFAULT_DATE = "month"; // default: this month (tests may change it)
+    private String dateKey = DEFAULT_DATE;
     private final List<TextView> dateChips = new ArrayList<>();
     private TextView filterBtn, clearBtn;
     // Ashish Team member strip: "Aapne N trade karwaye" + today's target (from the admin).
@@ -77,7 +79,7 @@ public class ListActivity extends Activity {
         top.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 6));
         header = Ui.text(this, "", 1, Ui.TEXT, false);
         search = new EditText(this);
-        search.setHint("🔍  Naam, phone ya ID");
+        search.setHint(Ui.t("🔍  Name, phone or ID", "🔍  Naam, phone ya ID"));
         search.setHintTextColor(Ui.MUTED);
         search.setTextColor(Ui.TEXT);
         search.setTextSize(14);
@@ -98,8 +100,8 @@ public class ListActivity extends Activity {
         top.addView(filterBtn, flp);
         TextView logout = Ui.text(this, "⏻", 18, Ui.MUTED, false);
         logout.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        logout.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setMessage("Logout karein?").setNegativeButton("Nahi", null)
-            .setPositiveButton("Haan", (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
+        logout.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setMessage(Ui.t("Log out?", "Logout karein?")).setNegativeButton(Ui.t("No", "Nahi"), null)
+            .setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
         if (Api.isMaster(this)) {
             TextView adm = Ui.text(this, "📊", 18, Ui.TEXT, false);
             adm.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
@@ -143,9 +145,9 @@ public class ListActivity extends Activity {
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.END);
         info.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        clearBtn = Ui.text(this, "✕ hatao", 12, Ui.ACCENT, true);
+        clearBtn = Ui.text(this, Ui.t("✕ Clear", "✕ hatao"), 12, Ui.ACCENT, true);
         clearBtn.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), 0, Ui.dp(this, 2));
-        clearBtn.setOnClickListener(v -> { filterKey = "all"; dateKey = "month"; filter(); });
+        clearBtn.setOnClickListener(v -> { filterKey = "all"; dateKey = DEFAULT_DATE; filter(); });
         info.addView(clearBtn);
         root.addView(info);
 
@@ -156,7 +158,7 @@ public class ListActivity extends Activity {
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, pos, id) -> {
             User u = shown.get(pos);
-            if (u.locked) { Toast.makeText(this, "🔒 Trade Done — ye chat band hai", Toast.LENGTH_SHORT).show(); return; }
+            if (u.locked) { Toast.makeText(this, Ui.t("🔒 Trade done — this chat is closed", "🔒 Trade Done — ye chat band hai"), Toast.LENGTH_SHORT).show(); return; }
             Intent i = new Intent(this, ChatActivity.class);
             i.putExtra("id", u.id); i.putExtra("name", u.name); i.putExtra("phone", u.phone); i.putExtra("apps", u.apps);
             i.putExtra("tradeStatus", u.tradeStatus); i.putExtra("tradeBy", u.tradeBy); i.putExtra("tradeAt", u.tradeAt); i.putExtra("tradeCampaign", u.tradeCampaign);
@@ -186,7 +188,9 @@ public class ListActivity extends Activity {
     private void load() {
         if (loading) return;
         loading = true;
-        String path = Api.needFresh ? "/api/tq?fresh=1" : "/api/tq";
+        // Ashish Team: ask the server for bonus users only (the app shows nothing else) — smaller and faster.
+        String q = BuildConfig.IS_AAROHI ? "bonusOnly=1" : "";
+        String path = Api.needFresh ? "/api/tq?fresh=1" + (q.isEmpty() ? "" : "&" + q) : "/api/tq" + (q.isEmpty() ? "" : "?" + q);
         Api.needFresh = false;
         Api.get(this, path, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
@@ -197,7 +201,7 @@ public class ListActivity extends Activity {
             public void fail(Exception e) {
                 loading = false;
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ListActivity.this, LoginActivity.class)); finish(); return; }
-                status.setText("Load nahi hua: " + e.getMessage() + " — dobara try ho raha hai");
+                status.setText(Ui.t("Could not load: ", "Load nahi hua: ") + e.getMessage() + Ui.t(" — retrying", " — dobara try ho raha hai"));
             }
         });
     }
@@ -220,7 +224,7 @@ public class ListActivity extends Activity {
                     u.unread = o.optInt("unread");
                     u.lastTime = o.optLong("lastTime");
                     JSONObject last = o.optJSONObject("last");
-                    u.preview = last == null ? "Koi naya message nahi (3 din)" : (last.optString("direction").equals("in") ? "" : "You: ") + last.optString("text").replace('\n', ' ');
+                    u.preview = last == null ? Ui.t("No new message", "Koi naya message nahi (3 din)") : (last.optString("direction").equals("in") ? "" : "You: ") + last.optString("text").replace('\n', ' ');
                     u.lastIn = last != null && last.optString("direction").equals("in");
                     u.tradeStatus = o.optString("tradeStatus");
                     u.tradeBy = o.optString("tradeStatusBy");
@@ -257,9 +261,11 @@ public class ListActivity extends Activity {
 
     private boolean inDate(User u, String key) {
         if (key.equals("any")) return true;
-        if (u.lastTime == 0) return false;
+        // Ashish Team (1 Dec 2026): users in Payment / Done / Not Int are dated by when that status was set.
+        long t = BuildConfig.IS_AAROHI && u.tradeStatus != null && !u.tradeStatus.isEmpty() && u.tradeAt > 0 ? u.tradeAt : u.lastTime;
+        if (t == 0) return false;
         long now = System.currentTimeMillis();
-        String d = Ui.day(u.lastTime);
+        String d = Ui.day(t);
         switch (key) {
             case "today": return d.equals(Ui.day(now));
             case "yday": return d.equals(Ui.day(now - 86400000L));
@@ -272,15 +278,15 @@ public class ListActivity extends Activity {
     /** Team member name (saved on the phone) — shown as "by" on Trade done / Not interested. */
     private void askMemberName() {
         EditText et = new EditText(this);
-        et.setHint("Aapka naam");
+        et.setHint(Ui.t("Your name", "Aapka naam"));
         et.setSingleLine(true);
         int pad = Ui.dp(this, 20);
         LinearLayout box = new LinearLayout(this);
         box.setPadding(pad, Ui.dp(this, 8), pad, 0);
         box.addView(et, new LinearLayout.LayoutParams(-1, -2));
         new android.app.AlertDialog.Builder(this)
-            .setTitle("Aapka naam kya hai?")
-            .setMessage("Trade done / Not interested pe aapka naam dikhega.")
+            .setTitle(Ui.t("What is your name?", "Aapka naam kya hai?"))
+            .setMessage(Ui.t("Your name is shown on Trade done / Not interested.", "Trade done / Not interested pe aapka naam dikhega."))
             .setView(box)
             .setCancelable(false)
             .setPositiveButton("Save", (d, w) -> {
@@ -298,7 +304,7 @@ public class ListActivity extends Activity {
         box.setPadding(pad, Ui.dp(this, 8), pad, 0);
         android.widget.RadioGroup what = new android.widget.RadioGroup(this);
         android.widget.RadioGroup when = new android.widget.RadioGroup(this);
-        box.addView(Ui.text(this, "Kaun", 13, Ui.ACCENT, true));
+        box.addView(Ui.text(this, Ui.t("Who", "Kaun"), 13, Ui.ACCENT, true));
         for (int i = 0; i < FILTERS.length; i++) {
             int n = 0; for (User u : currentBase) if (matches(u, FILTERS[i][0])) n++;
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
@@ -306,12 +312,13 @@ public class ListActivity extends Activity {
             what.addView(rb);
         }
         box.addView(what);
-        TextView wh = Ui.text(this, "Kab (aakhri message)", 13, Ui.ACCENT, true);
+        TextView wh = Ui.text(this, tab.isEmpty() ? Ui.t("When (last message)", "Kab (aakhri message)") : Ui.t("When (status date)", "Kab (status ki date)"), 13, Ui.ACCENT, true);
         wh.setPadding(0, Ui.dp(this, 10), 0, 0);
         box.addView(wh);
         for (int i = 0; i < DATES.length; i++) {
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
-            rb.setId(200 + i); rb.setText(DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
+            int n = 0; for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, DATES[i][0]) && matches(u, filterKey)) n++;
+            rb.setId(200 + i); rb.setText(BuildConfig.IS_AAROHI ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
             when.addView(rb);
         }
         box.addView(when);
@@ -320,8 +327,8 @@ public class ListActivity extends Activity {
         new android.app.AlertDialog.Builder(this)
             .setTitle("Filter")
             .setView(sv)
-            .setNeutralButton("Clear", (d, w) -> { filterKey = "all"; dateKey = "month"; filter(); })
-            .setPositiveButton("Lagao", (d, w) -> {
+            .setNeutralButton("Clear", (d, w) -> { filterKey = "all"; dateKey = DEFAULT_DATE; filter(); })
+            .setPositiveButton(Ui.t("Apply", "Lagao"), (d, w) -> {
                 int a = what.getCheckedRadioButtonId(), b2 = when.getCheckedRadioButtonId();
                 if (a >= 100 && a < 100 + FILTERS.length) filterKey = FILTERS[a - 100][0];
                 if (b2 >= 200 && b2 < 200 + DATES.length) dateKey = DATES[b2 - 200][0];
@@ -334,7 +341,12 @@ public class ListActivity extends Activity {
         String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
         shown.clear();
         int[] tabCount = new int[TABS.length];
-        for (User u : all) for (int i = 0; i < TABS.length; i++) if (TABS[i][0].equals(u.tradeStatus)) tabCount[i]++;
+        // Ashish Team: every tab number follows the chosen filters (date, who, search). Team Dhruv: all users.
+        for (User u : all) for (int i = 0; i < TABS.length; i++) {
+            if (!TABS[i][0].equals(u.tradeStatus)) continue;
+            if (BuildConfig.IS_AAROHI && !(inDate(u, dateKey) && matches(u, filterKey) && (q.isEmpty() || u.name.toLowerCase(Locale.ROOT).contains(q) || u.id.contains(q) || u.phone.contains(q)))) continue;
+            tabCount[i]++;
+        }
         for (int i = 0; i < TABS.length; i++) {
             boolean on = TABS[i][0].equals(tab);
             tabViews.get(i).setText(TABS[i][1] + "  " + tabCount[i]);
@@ -349,7 +361,7 @@ public class ListActivity extends Activity {
         List<User> base = new ArrayList<>();
         for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, dateKey)) base.add(u);
         int unread = 0; for (User u : base) if (u.unread > 0) unread++;
-        String tabName = tab.isEmpty() ? (BuildConfig.TEAM_ADMIN ? "Activate — bonus users (funds bhejne wale)" : "Trade Qualified") : tab.equals("payment_sent") ? "Payment bheja" : tab.equals("done") ? "Trade Done" : "Trade Not Interested";
+        String tabName = tab.isEmpty() ? (BuildConfig.TEAM_ADMIN ? Ui.t("Activate — bonus users (to send funds)", "Activate — bonus users (funds bhejne wale)") : "Trade Qualified") : tab.equals("payment_sent") ? Ui.t("Payment sent", "Payment bheja") : tab.equals("done") ? "Trade Done" : "Trade Not Interested";
         header.setText(tabName);
         currentBase = base;
         for (User u : base) {
@@ -358,14 +370,14 @@ public class ListActivity extends Activity {
         }
         // Summary line + Filter button state.
         // "Is mahine" is the default, so only other choices count as an active filter.
-        boolean active = !filterKey.equals("all") || !dateKey.equals("month");
+        boolean active = !filterKey.equals("all") || !dateKey.equals(DEFAULT_DATE);
         String label = "";
-        if (!dateKey.equals("month")) for (String[] d : DATES) if (d[0].equals(dateKey)) label = d[1];
+        if (!dateKey.equals(DEFAULT_DATE)) for (String[] d : DATES) if (d[0].equals(dateKey)) label = d[1];
         if (!filterKey.equals("all")) for (String[] f : FILTERS) if (f[0].equals(filterKey)) label = label.isEmpty() ? f[1] : label + " · " + f[1];
         int unreadShown = 0; for (User u : shown) if (u.unread > 0) unreadShown++;
         status.setText((active ? label + "  —  " : "") + shown.size() + " users" + (unreadShown > 0 ? "  ·  " + unreadShown + " unread" : ""));
         clearBtn.setVisibility(active ? View.VISIBLE : View.GONE);
-        int nActive = (filterKey.equals("all") ? 0 : 1) + (dateKey.equals("month") ? 0 : 1);
+        int nActive = (filterKey.equals("all") ? 0 : 1) + (dateKey.equals(DEFAULT_DATE) ? 0 : 1);
         filterBtn.setText(nActive > 0 ? "Filter " + nActive : "Filter");
         filterBtn.setTextColor(nActive > 0 ? 0xFFFFFFFF : Ui.TEXT);
         filterBtn.setBackground(Ui.round(nActive > 0 ? Ui.OUT : Ui.CARD, Ui.dp(this, 10)));
@@ -396,8 +408,8 @@ public class ListActivity extends Activity {
         }
         String when = "";
         for (String[] d : DATES) if (d[0].equals(dateKey)) when = d[1];
-        String t = "🏆 Aapne " + n + " trade karwaye (" + when + ")";
-        if (target > 0) t += "   ·   Aaj " + today + "/" + target + (today >= target ? " 🎯" : "");
+        String t = BuildConfig.IS_AAROHI ? "🏆 Your trades done: " + n + " (" + when + ")" : "🏆 Aapne " + n + " trade karwaye (" + when + ")";
+        if (target > 0) t += Ui.t("   ·   Today ", "   ·   Aaj ") + today + "/" + target + (today >= target ? " 🎯" : "");
         banner.setText(t);
         banner.setBackground(Ui.round(target > 0 && today >= target ? 0xFF1F6F4A : 0xFF2A3B5C, Ui.dp(this, 10)));
         banner.setVisibility(View.VISIBLE);
@@ -435,7 +447,7 @@ public class ListActivity extends Activity {
                 h.preview.setText(Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeBy.isEmpty() ? "" : " · " + u.tradeBy) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : ""));
             else h.preview.setText(u.preview);
             String tags = u.apps;
-            if (!u.bonus.isEmpty()) tags = (tags.isEmpty() ? "" : tags + " · ") + (BuildConfig.TEAM_ADMIN ? (u.bonus.equals("step2") ? "Reply aaya" : "Reply nahi") : "Bonus " + (u.bonus.equals("step2") ? "2" : "1"));
+            if (!u.bonus.isEmpty()) tags = (tags.isEmpty() ? "" : tags + " · ") + (BuildConfig.TEAM_ADMIN ? (u.bonus.equals("step2") ? Ui.t("Replied", "Reply aaya") : Ui.t("No reply", "Reply nahi")) : "Bonus " + (u.bonus.equals("step2") ? "2" : "1"));
             if (Api.isMaster(ListActivity.this) && !u.assignedTo.isEmpty()) tags = (tags.isEmpty() ? "" : tags + " · ") + "👤 " + u.assignedTo;
             h.tags.setText(tags);
             h.badge.setVisibility(u.unread > 0 ? View.VISIBLE : View.GONE);

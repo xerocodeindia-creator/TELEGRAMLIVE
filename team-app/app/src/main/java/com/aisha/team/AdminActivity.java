@@ -23,7 +23,7 @@ import java.util.List;
 /** Ashish Team master admin (Aarohi only, 27 Nov 2026): numbers by date, team member counts, Excel report,
  *  giving bonus users to members, and the full chat list. Opens only for the admin password login. */
 public class AdminActivity extends Activity {
-    private static final String[][] RANGES = { {"today", "Aaj"}, {"yesterday", "Kal"}, {"7d", "7 din"}, {"month", "Mahina"} };
+    private static final String[][] RANGES = { {"today", Ui.t("Today", "Aaj")}, {"yesterday", Ui.t("Yesterday", "Kal")}, {"7d", Ui.t("7 days", "7 din")}, {"month", Ui.t("Month", "Mahina")} };
     private String range = "today";
     private final List<TextView> rangeChips = new ArrayList<>();
     private LinearLayout body;
@@ -50,8 +50,8 @@ public class AdminActivity extends Activity {
         top.addView(chats);
         TextView logout = Ui.text(this, "⏻", 18, Ui.MUTED, false);
         logout.setPadding(dp(12), dp(4), dp(4), dp(4));
-        logout.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("Logout karein?").setNegativeButton("Nahi", null)
-            .setPositiveButton("Haan", (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
+        logout.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(Ui.t("Log out?", "Logout karein?")).setNegativeButton(Ui.t("No", "Nahi"), null)
+            .setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
         top.addView(logout);
         root.addView(top);
 
@@ -63,7 +63,7 @@ public class AdminActivity extends Activity {
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(dp(4), dp(7), dp(4), dp(7));
             String key = r[0];
-            tv.setOnClickListener(v -> { range = key; paintChips(); body.setAlpha(0.5f); load(); });
+            tv.setOnClickListener(v -> { range = key; paintChips(); if (!showCached(key)) body.setAlpha(0.5f); load(); });
             rangeChips.add(tv);
             chipsRow.addView(tv, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -83,7 +83,31 @@ public class AdminActivity extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         paintChips();
-        try { String c = getSharedPreferences("aisha_team", MODE_PRIVATE).getString("admin_today", ""); if (!c.isEmpty()) render(new JSONObject(c)); } catch (Exception ignored) { }
+        showCached("today");
+    }
+
+    /** Ashish Team v2.0 (1 Dec 2026): every range is kept on the phone, so switching Today / Yesterday / 7 days / Month is instant. */
+    private boolean showCached(String key) {
+        try {
+            String c = getSharedPreferences("aisha_team", MODE_PRIVATE).getString(BuildConfig.IS_AAROHI ? "admin_" + key : (key.equals("today") ? "admin_today" : ""), "");
+            if (!c.isEmpty()) { render(new JSONObject(c)); return true; }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    /** After the first answer, fetch the other ranges in the background so they open at once. */
+    private boolean preloaded;
+    private void preloadOthers() {
+        if (preloaded || !BuildConfig.IS_AAROHI) return;
+        preloaded = true;
+        for (String[] r : RANGES) {
+            if (r[0].equals(range)) continue;
+            String k = r[0];
+            Api.get(this, "/api/admin/stats?range=" + k, new Api.Done<JSONObject>() {
+                public void ok(JSONObject j) { getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_" + k, j.toString()).apply(); }
+                public void fail(Exception e) { }
+            });
+        }
     }
 
     @Override protected void onResume() { super.onResume(); Api.MAIN.removeCallbacks(tick); tick.run(); }
@@ -113,15 +137,17 @@ public class AdminActivity extends Activity {
         Api.get(this, "/api/admin/stats?range=" + asked, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 loading = false;
-                if (asked.equals("today")) getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_today", j.toString()).apply();
+                if (BuildConfig.IS_AAROHI) getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_" + asked, j.toString()).apply();
+                else if (asked.equals("today")) getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_today", j.toString()).apply();
                 if (!asked.equals(range)) { load(); return; }
                 render(j);
+                preloadOthers();
             }
             public void fail(Exception e) {
                 loading = false;
                 body.setAlpha(1f);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(AdminActivity.this, LoginActivity.class)); finish(); return; }
-                status.setText("Load nahi hua: " + e.getMessage());
+                status.setText(Ui.t("Could not load: ", "Load nahi hua: ") + e.getMessage());
             }
         });
     }
@@ -133,41 +159,41 @@ public class AdminActivity extends Activity {
         body.setAlpha(1f);
         body.removeAllViews();
         JSONObject r = j.optJSONObject("range");
-        status.setText((r == null ? "" : r.optString("label") + "  ·  " + r.optString("from") + (r.optString("from").equals(r.optString("to")) ? "" : " se " + r.optString("to"))) + "  ·  " + Ui.time(System.currentTimeMillis()) + " update");
+        status.setText((r == null ? "" : r.optString("label") + "  ·  " + r.optString("from") + (r.optString("from").equals(r.optString("to")) ? "" : Ui.t(" to ", " se ") + r.optString("to"))) + "  ·  " + Ui.t("updated ", "") + Ui.time(System.currentTimeMillis()) + Ui.t("", " update") + (BuildConfig.IS_AAROHI ? "  ·  tap a number to see the list" : ""));
         JSONObject acc = j.optJSONObject("accounts"), app = acc == null ? null : acc.optJSONObject("byApp");
         JSONArray task = acc == null ? null : acc.optJSONArray("byTask");
         JSONObject tr = j.optJSONObject("trade"), bo = j.optJSONObject("bonus");
 
         section("Accounts");
-        row(card("Naye leads", j.optInt("leads"), Ui.ACCENT), card("Accounts", acc == null ? 0 : acc.optInt("total"), Ui.GREEN));
+        row(card(Ui.t("New leads", "Naye leads"), j.optInt("leads"), Ui.ACCENT, "leads"), card("Accounts", acc == null ? 0 : acc.optInt("total"), Ui.GREEN, "accounts"));
         // App names come from the server (Ashish Team: Angel One / Choice FinX / Bajaj; Team Dhruv: HDFC SKY / Choice / Axis Direct).
         JSONArray names = acc == null ? null : acc.optJSONArray("apps");
         if (names == null || names.length() == 0) names = new JSONArray().put("Angel One").put("Choice FinX").put("HDFC SKY");
         View[] cards = new View[names.length()];
-        for (int i = 0; i < names.length(); i++) cards[i] = card(names.optString(i), app == null ? 0 : app.optInt(names.optString(i)), Ui.TEXT);
+        for (int i = 0; i < names.length(); i++) cards[i] = card(names.optString(i), app == null ? 0 : app.optInt(names.optString(i)), Ui.TEXT, "app:" + names.optString(i));
         row(cards);
-        row(card("Task 1", task == null ? 0 : task.optInt(0), Ui.TEXT), card("Task 2", task == null ? 0 : task.optInt(1), Ui.TEXT), card("Task 3", task == null ? 0 : task.optInt(2), Ui.TEXT));
+        row(card("Task 1", task == null ? 0 : task.optInt(0), Ui.TEXT, "task:1"), card("Task 2", task == null ? 0 : task.optInt(1), Ui.TEXT, "task:2"), card("Task 3", task == null ? 0 : task.optInt(2), Ui.TEXT, "task:3"));
 
         section("Trade / Funds");
-        row(card("💰 Funds bheja", tr == null ? 0 : tr.optInt("payment"), 0xFFF2B84B), card("✅ Done", tr == null ? 0 : tr.optInt("done"), Ui.GREEN), card("🚫 Not int", tr == null ? 0 : tr.optInt("notInt"), 0xFFFF8A8A));
+        row(card(Ui.t("💰 Funds sent", "💰 Funds bheja"), tr == null ? 0 : tr.optInt("payment"), 0xFFF2B84B, "payment"), card("✅ Done", tr == null ? 0 : tr.optInt("done"), Ui.GREEN, "done"), card("🚫 Not int", tr == null ? 0 : tr.optInt("notInt"), 0xFFFF8A8A, "notInt"));
 
-        section("Bonus users (abhi tak)");
-        row(card("Bheje", bo == null ? 0 : bo.optInt("total"), Ui.TEXT), card("Reply aaya", bo == null ? 0 : bo.optInt("replied"), Ui.GREEN), card("Reply nahi", bo == null ? 0 : bo.optInt("noReply"), 0xFFF2B84B));
-        row(card("Activate/Payment mein", bo == null ? 0 : bo.optInt("active"), Ui.TEXT), card("Kisi ko nahi diye", bo == null ? 0 : bo.optInt("unassigned"), Ui.ACCENT));
+        section(Ui.t("Bonus users (message sent in this period)", "Bonus users (abhi tak)"));
+        row(card(Ui.t("Sent", "Bheje"), bo == null ? 0 : bo.optInt("total"), Ui.TEXT, "bonus:sent"), card(Ui.t("Replied", "Reply aaya"), bo == null ? 0 : bo.optInt("replied"), Ui.GREEN, "bonus:replied"), card(Ui.t("No reply", "Reply nahi"), bo == null ? 0 : bo.optInt("noReply"), 0xFFF2B84B, "bonus:noReply"));
+        row(card(Ui.t("Open (Activate/Payment)", "Activate/Payment mein"), bo == null ? 0 : bo.optInt("active"), Ui.TEXT, "bonus:open"), card(Ui.t("Not given to anyone", "Kisi ko nahi diye"), bo == null ? 0 : bo.optInt("unassigned"), Ui.ACCENT, "bonus:unassigned"));
 
         LinearLayout actions = new LinearLayout(this);
         actions.setPadding(0, dp(10), 0, 0);
         TextView excel = pill("📥 Excel report", 0xFF1F6F4A);
         excel.setGravity(Gravity.CENTER);
         excel.setOnClickListener(v -> openReport());
-        TextView split = pill("👥 Users baanto", Ui.OUT);
+        TextView split = pill(Ui.t("👥 Give users", "👥 Users baanto"), Ui.OUT);
         split.setGravity(Gravity.CENTER);
         split.setOnClickListener(v -> splitDialog());
         LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, -2, 1); a1.rightMargin = dp(8);
         actions.addView(excel, a1);
         actions.addView(split, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(actions);
-        TextView bonus = pill("📣 Bonus message bhejo (numbers paste karo)", 0xFFB7791F);
+        TextView bonus = pill(Ui.t("📣 Send bonus / custom message (paste numbers)", "📣 Bonus message bhejo (numbers paste karo)"), 0xFFB7791F);
         bonus.setGravity(Gravity.CENTER);
         bonus.setOnClickListener(v -> bonusDialog(""));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.topMargin = dp(8);
@@ -175,18 +201,18 @@ public class AdminActivity extends Activity {
 
         section("Team members");
         JSONArray ms = j.optJSONArray("members");
-        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, "Abhi koi team member nahi. Jo bhi app mein naam se login karega, yahan aa jayega.", 13, Ui.MUTED, false));
-        LinearLayout head = memberRow("Naam", "Users", "Funds", "Done", "N.I.", "Aaj/Target", true);
+        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, Ui.t("No team members yet. Anyone who logs in to the app with a name shows here.", "Abhi koi team member nahi. Jo bhi app mein naam se login karega, yahan aa jayega."), 13, Ui.MUTED, false));
+        LinearLayout head = memberRow(Ui.t("Name", "Naam"), Ui.t("Open", "Users"), "Funds", "Done", "N.I.", Ui.t("Today/Target", "Aaj/Target"), true, null);
         body.addView(head);
         for (int i = 0; ms != null && i < ms.length(); i++) {
             JSONObject m = ms.optJSONObject(i);
             int tg = m.optInt("target");
             LinearLayout rw = memberRow(m.optString("name"), String.valueOf(m.optInt("assigned")), String.valueOf(m.optInt("payment")), String.valueOf(m.optInt("done")),
-                String.valueOf(m.optInt("notInt")), m.optInt("todayDone") + "/" + (tg > 0 ? tg : "–"), false);
+                String.valueOf(m.optInt("notInt")), m.optInt("todayDone") + "/" + (tg > 0 ? tg : "–"), false, m);
             rw.setOnClickListener(v -> memberDialog(m));
             body.addView(rw);
         }
-        TextView hint = Ui.text(this, "Member pe tap karo: target set karo, users dusre ko do ya wapas lo.", 12, Ui.MUTED, false);
+        TextView hint = Ui.text(this, Ui.t("Tap a name: set target, give users to someone else or take them back. Tap a number: see those users.", "Member pe tap karo: target set karo, users dusre ko do ya wapas lo."), 12, Ui.MUTED, false);
         hint.setPadding(dp(4), dp(8), dp(4), 0);
         body.addView(hint);
     }
@@ -197,15 +223,24 @@ public class AdminActivity extends Activity {
         body.addView(t);
     }
 
-    private View card(String label, int n, int color) {
+    private View card(String label, int n, int color) { return card(label, n, color, null); }
+
+    /** A number box. With a list key (Ashish Team) a tap opens exactly those users with their phone numbers. */
+    private View card(String label, int n, int color, String key) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(12), dp(10), dp(12), dp(10));
         c.setBackground(Ui.round(Ui.CARD, dp(12)));
-        c.addView(Ui.text(this, String.valueOf(n), 22, color, true));
+        TextView num = Ui.text(this, String.valueOf(n), 22, color, true);
+        c.addView(num);
         TextView l = Ui.text(this, label, 12, Ui.MUTED, false);
         l.setSingleLine(true);
         c.addView(l);
+        if (key != null && BuildConfig.IS_AAROHI) {
+            View.OnClickListener open = v -> showList(key, label, n);
+            c.setOnClickListener(open); num.setOnClickListener(open); l.setOnClickListener(open);
+            l.setText(label + " ›");
+        }
         return c;
     }
 
@@ -220,7 +255,7 @@ public class AdminActivity extends Activity {
         body.addView(r, lp);
     }
 
-    private LinearLayout memberRow(String name, String users, String funds, String done, String ni, String tgt, boolean head) {
+    private LinearLayout memberRow(String name, String users, String funds, String done, String ni, String tgt, boolean head, JSONObject m) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(10), dp(head ? 6 : 11), dp(10), dp(head ? 6 : 11));
@@ -231,10 +266,17 @@ public class AdminActivity extends Activity {
         r.addView(n, new LinearLayout.LayoutParams(0, -2, 2.2f));
         String[] vals = { users, funds, done, ni, tgt };
         float[] w = { 1, 1, 1, 0.9f, 1.5f };
+        String[] keys = { "assigned", "payment", "done", "notInt", null };
+        String[] what = { Ui.t("open users", "users"), Ui.t("funds sent", "funds"), Ui.t("trades done", "done"), Ui.t("not interested", "not int"), null };
         for (int i = 0; i < vals.length; i++) {
             TextView t = Ui.text(this, vals[i], sz, head ? col : i == 2 ? Ui.GREEN : col, i == 2 && !head);
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
+            if (m != null && keys[i] != null && BuildConfig.IS_AAROHI) {
+                String k = "member:" + m.optString("name") + ":" + keys[i], ttl = m.optString("name") + " — " + what[i];
+                int cnt = Integer.parseInt(vals[i]);
+                t.setOnClickListener(v -> showList(k, ttl, cnt));
+            }
             r.addView(t, new LinearLayout.LayoutParams(0, -2, w[i]));
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(6);
@@ -252,40 +294,40 @@ public class AdminActivity extends Activity {
     // ---------- actions ----------
 
     private void openReport() {
-        Toast.makeText(this, "Report ban rahi hai…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, Ui.t("Making the report…", "Report ban rahi hai…"), Toast.LENGTH_SHORT).show();
         Api.get(this, "/api/admin/report-link?range=" + range, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(j.optString("url")))); }
-                catch (Exception e) { Toast.makeText(AdminActivity.this, "Browser nahi khula", Toast.LENGTH_LONG).show(); }
+                catch (Exception e) { Toast.makeText(AdminActivity.this, Ui.t("Could not open the browser", "Browser nahi khula"), Toast.LENGTH_LONG).show(); }
             }
-            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Report nahi bani: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, Ui.t("Report failed: ", "Report nahi bani: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
     /** Choose members, then who gets split: only users not given to anyone, or everyone still open (fresh split). */
     private void splitDialog() {
         List<String> names = memberNames();
-        if (names.isEmpty()) { Toast.makeText(this, "Pehle team members app mein naam se login karein", Toast.LENGTH_LONG).show(); return; }
+        if (names.isEmpty()) { Toast.makeText(this, Ui.t("Team members must log in to the app with their name first", "Pehle team members app mein naam se login karein"), Toast.LENGTH_LONG).show(); return; }
         String[] arr = names.toArray(new String[0]);
         boolean[] on = new boolean[arr.length];
-        new AlertDialog.Builder(this).setTitle("Kin members mein baantna hai?")
+        new AlertDialog.Builder(this).setTitle(Ui.t("Give users to which members?", "Kin members mein baantna hai?"))
             .setMultiChoiceItems(arr, on, (d, w, c) -> on[w] = c)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Aage", (d, w) -> {
+            .setPositiveButton(Ui.t("Next", "Aage"), (d, w) -> {
                 JSONArray pick = new JSONArray();
                 for (int i = 0; i < arr.length; i++) if (on[i]) pick.put(arr[i]);
-                if (pick.length() == 0) { Toast.makeText(this, "Koi member nahi chuna", Toast.LENGTH_SHORT).show(); return; }
+                if (pick.length() == 0) { Toast.makeText(this, Ui.t("No member chosen", "Koi member nahi chuna"), Toast.LENGTH_SHORT).show(); return; }
                 JSONObject bo = last == null ? null : last.optJSONObject("bonus");
                 int un = bo == null ? 0 : bo.optInt("unassigned"), act = bo == null ? 0 : bo.optInt("active");
-                String[] scopes = { "Sirf jo kisi ko nahi diye (" + un + ")", "Sab open users dobara baanto (" + act + ")" };
-                new AlertDialog.Builder(this).setTitle("Kaun se users?")
+                String[] scopes = { Ui.t("Only users not given to anyone (", "Sirf jo kisi ko nahi diye (") + un + ")", Ui.t("All open users again (", "Sab open users dobara baanto (") + act + ")" };
+                new AlertDialog.Builder(this).setTitle(Ui.t("Which users?", "Kaun se users?"))
                     .setItems(scopes, (d2, which) -> {
                         String scope = which == 0 ? "unassigned" : "active";
                         int n = which == 0 ? un : act;
-                        new AlertDialog.Builder(this).setTitle("Pakka?")
-                            .setMessage(n + " users " + pick.length() + " members mein barabar baante jayenge. Done / Not int wale nahi badlenge.")
-                            .setNegativeButton("Nahi", null)
-                            .setPositiveButton("Haan, baanto", (d3, w3) -> assign(json("members", pick, "scope", scope)))
+                        new AlertDialog.Builder(this).setTitle(Ui.t("Sure?", "Pakka?"))
+                            .setMessage(BuildConfig.IS_AAROHI ? n + " users will be shared equally between " + pick.length() + " members. Done / Not int users do not change." : n + " users " + pick.length() + " members mein barabar baante jayenge. Done / Not int wale nahi badlenge.")
+                            .setNegativeButton(Ui.t("No", "Nahi"), null)
+                            .setPositiveButton(Ui.t("Yes, give", "Haan, baanto"), (d3, w3) -> assign(json("members", pick, "scope", scope)))
                             .show();
                     }).show();
             }).show();
@@ -293,14 +335,16 @@ public class AdminActivity extends Activity {
 
     private void memberDialog(JSONObject m) {
         String name = m.optString("name");
-        String[] opts = { "🎯 Daily target set karo (abhi " + m.optInt("target") + ")", "➡ Iske users dusre member ko do", "↩ Iske users wapas lo (sab dekh payenge)" };
+        String[] opts = BuildConfig.IS_AAROHI
+            ? new String[] { "🎯 Set daily target (now " + m.optInt("target") + ")", "➡ Give these users to another member", "↩ Take these users back (everyone sees them)" }
+            : new String[] { "🎯 Daily target set karo (abhi " + m.optInt("target") + ")", "➡ Iske users dusre member ko do", "↩ Iske users wapas lo (sab dekh payenge)" };
         new AlertDialog.Builder(this).setTitle(name + " · " + m.optInt("assigned") + " users")
             .setItems(opts, (d, which) -> {
                 if (which == 0) targetDialog(name, m.optInt("target"));
                 else if (which == 1) moveDialog(name, m.optInt("assigned"));
-                else new AlertDialog.Builder(this).setMessage(name + " ke " + m.optInt("assigned") + " open users wapas lein? Woh sab members ko dikhenge.")
-                    .setNegativeButton("Nahi", null)
-                    .setPositiveButton("Haan", (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
+                else new AlertDialog.Builder(this).setMessage(BuildConfig.IS_AAROHI ? "Take back " + name + "'s open users? Everyone will see them." : name + " ke " + m.optInt("assigned") + " open users wapas lein? Woh sab members ko dikhenge.")
+                    .setNegativeButton(Ui.t("No", "Nahi"), null)
+                    .setPositiveButton(Ui.t("Yes", "Haan"), (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
             }).show();
     }
 
@@ -311,146 +355,233 @@ public class AdminActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setPadding(dp(20), dp(8), dp(20), 0);
         box.addView(et, new LinearLayout.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this).setTitle(name + " — roz kitne trade done?").setView(box)
+        new AlertDialog.Builder(this).setTitle(name + Ui.t(" — trades done per day?", " — roz kitne trade done?")).setView(box)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (d, w) -> {
                 int t; try { t = Integer.parseInt(et.getText().toString().trim()); } catch (Exception e) { t = 0; }
-                Api.post(this, "/api/admin/members", json("name", name, "target", t), done("Target save ho gaya ✓"));
+                Api.post(this, "/api/admin/members", json("name", name, "target", t), done(Ui.t("Target saved ✓", "Target save ho gaya ✓")));
             }).show();
     }
 
     private void moveDialog(String from, int n) {
         List<String> others = new ArrayList<>();
         for (String s : memberNames()) if (!s.equalsIgnoreCase(from)) others.add(s);
-        if (others.isEmpty()) { Toast.makeText(this, "Koi dusra member nahi hai", Toast.LENGTH_SHORT).show(); return; }
+        if (others.isEmpty()) { Toast.makeText(this, Ui.t("There is no other member", "Koi dusra member nahi hai"), Toast.LENGTH_SHORT).show(); return; }
         String[] arr = others.toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle(from + " ke " + n + " users kisko dein?")
-            .setItems(arr, (d, which) -> new AlertDialog.Builder(this).setMessage(from + " ke " + n + " open users " + arr[which] + " ko de dein?")
-                .setNegativeButton("Nahi", null)
-                .setPositiveButton("Haan", (d2, w2) -> assign(json("from", from, "to", arr[which]))).show())
+        new AlertDialog.Builder(this).setTitle(BuildConfig.IS_AAROHI ? "Give " + from + "'s " + n + " users to?" : from + " ke " + n + " users kisko dein?")
+            .setItems(arr, (d, which) -> new AlertDialog.Builder(this).setMessage(BuildConfig.IS_AAROHI ? "Give " + from + "'s " + n + " open users to " + arr[which] + "?" : from + " ke " + n + " open users " + arr[which] + " ko de dein?")
+                .setNegativeButton(Ui.t("No", "Nahi"), null)
+                .setPositiveButton(Ui.t("Yes", "Haan"), (d2, w2) -> assign(json("from", from, "to", arr[which]))).show())
             .show();
     }
 
     private void assign(JSONObject body) {
-        status.setText("Users baante ja rahe hain…");
+        status.setText(Ui.t("Giving users…", "Users baante ja rahe hain…"));
         Api.post(this, "/api/admin/assign", body, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 JSONObject c = j.optJSONObject("counts");
                 StringBuilder sb = new StringBuilder(j.optInt("changed") + " users update ✓");
                 if (c != null) for (java.util.Iterator<String> it = c.keys(); it.hasNext(); ) { String k = it.next(); sb.append("\n").append(k).append(": ").append(c.optInt(k)); }
-                if (j.optInt("failed") > 0) sb.append("\n").append(j.optInt("failed")).append(" fail hue — dobara dabao");
+                if (j.optInt("failed") > 0) sb.append("\n").append(j.optInt("failed")).append(Ui.t(" failed — press again", " fail hue — dobara dabao"));
                 new AlertDialog.Builder(AdminActivity.this).setMessage(sb.toString()).setPositiveButton("OK", null).show();
                 Api.needFresh = true;
                 load();
             }
-            public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, "Nahi hua: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, Ui.t("Failed: ", "Nahi hua: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
-    // ---------- Bonus campaign (28 Nov 2026) ----------
-    // Paste numbers → Check (dry run, nothing sent) → optional test to admin → Pakka? → Bhejo. Report comes on Telegram.
+    // ---------- Number lists (Ashish Team v2.0, 1 Dec 2026) ----------
+    // Tap any number → the same users the number counts, with phone numbers. Tap a user → open the chat.
+
+    private void showList(String key, String title, int n) {
+        Toast.makeText(this, "Loading " + n + "…", Toast.LENGTH_SHORT).show();
+        Api.get(this, "/api/admin/list?range=" + range + "&key=" + Api.enc(key), new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) {
+                JSONArray rows = j.optJSONArray("rows");
+                int cnt = rows == null ? 0 : rows.length();
+                String[] lines = new String[cnt];
+                StringBuilder nums = new StringBuilder();
+                for (int i = 0; i < cnt; i++) {
+                    JSONObject o = rows.optJSONObject(i);
+                    String ph = o.optString("phone");
+                    long t = o.optLong("t");
+                    lines[i] = (i + 1) + ". " + o.optString("name") + "  —  " + (ph.isEmpty() ? "no number" : ph) + "\n     " + o.optString("info") + (t > 0 ? " · " + Ui.listTime(t) : "");
+                    if (!ph.isEmpty()) nums.append(ph).append("\n");
+                }
+                JSONObject r = j.optJSONObject("range");
+                AlertDialog.Builder ab = new AlertDialog.Builder(AdminActivity.this)
+                    .setTitle(title + " — " + cnt + (r == null ? "" : " (" + r.optString("label") + ")"))
+                    .setPositiveButton("Close", null);
+                if (cnt == 0) ab.setMessage("Nobody in this list.");
+                else {
+                    ab.setItems(lines, (d, w) -> {
+                        JSONObject o = rows.optJSONObject(w);
+                        startActivity(new Intent(AdminActivity.this, ChatActivity.class).putExtra("id", o.optString("id")).putExtra("name", o.optString("name")).putExtra("phone", o.optString("phone")).putExtra("apps", "")
+                            .putExtra("tradeStatus", o.optString("status")).putExtra("tradeBy", o.optString("statusBy")).putExtra("tradeAt", Ui.parse(o.optString("statusAt"))));
+                    });
+                    String all = nums.toString().trim();
+                    ab.setNeutralButton("Copy numbers", (d, w) -> {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("numbers", all));
+                        Toast.makeText(AdminActivity.this, "Numbers copied ✅", Toast.LENGTH_SHORT).show();
+                    });
+                }
+                ab.show();
+            }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Could not load the list: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    // ---------- Bonus campaign (28 Nov 2026) + custom message (Ashish Team v2.0, 1 Dec 2026) ----------
+    // Paste numbers → Check (dry run, nothing sent) → optional test to admin → Sure? → Send. Report comes on Telegram.
 
     private String bonusMode = "step1";
+    private String customText = "";
+    private boolean resend = false;
 
     private void bonusDialog(String prefill) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
         EditText et = new EditText(this);
-        et.setHint("Numbers yahan paste karo (91 ke saath ya bina, ek line mein ek)");
-        et.setMinLines(5);
-        et.setMaxLines(10);
+        et.setHint(Ui.t("Paste numbers here (with or without 91, one per line)", "Numbers yahan paste karo (91 ke saath ya bina, ek line mein ek)"));
+        et.setMinLines(4);
+        et.setMaxLines(8);
         et.setGravity(Gravity.TOP);
         et.setText(prefill);
         box.addView(et, new LinearLayout.LayoutParams(-1, -2));
         android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
-        android.widget.RadioButton r1 = new android.widget.RadioButton(this); r1.setId(1); r1.setText("Bonus Ready (naya message)");
-        android.widget.RadioButton r2 = new android.widget.RadioButton(this); r2.setId(2); r2.setText("Follow-up (jinhe pehle bheja tha)");
+        android.widget.RadioButton r1 = new android.widget.RadioButton(this); r1.setId(1); r1.setText(Ui.t("Bonus Ready (Choice message)", "Bonus Ready (naya message)"));
+        android.widget.RadioButton r2 = new android.widget.RadioButton(this); r2.setId(2); r2.setText(Ui.t("Follow-up (users who got it before)", "Follow-up (jinhe pehle bheja tha)"));
         rg.addView(r1); rg.addView(r2);
-        rg.check(bonusMode.equals("followup") ? 2 : 1);
+        EditText msg = new EditText(this);
+        android.widget.CheckBox again = new android.widget.CheckBox(this);
+        if (BuildConfig.IS_AAROHI) {
+            android.widget.RadioButton r3 = new android.widget.RadioButton(this); r3.setId(3); r3.setText("✍ Custom message (write your own)");
+            rg.addView(r3);
+            msg.setHint("Your message (goes exactly as written)");
+            msg.setMinLines(3);
+            msg.setMaxLines(8);
+            msg.setGravity(Gravity.TOP);
+            msg.setText(customText);
+            again.setText("Also send to users who already got it");
+            again.setChecked(resend);
+        }
+        rg.check(bonusMode.equals("followup") ? 2 : bonusMode.equals("custom") ? 3 : 1);
         box.addView(rg);
-        new AlertDialog.Builder(this).setTitle("📣 Bonus message").setView(box)
+        if (BuildConfig.IS_AAROHI) {
+            box.addView(msg, new LinearLayout.LayoutParams(-1, -2));
+            box.addView(again);
+            Runnable sync = () -> { boolean custom = rg.getCheckedRadioButtonId() == 3; msg.setVisibility(custom ? View.VISIBLE : View.GONE); again.setVisibility(custom ? View.GONE : View.VISIBLE); };
+            rg.setOnCheckedChangeListener((g, id) -> sync.run());
+            sync.run();
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new AlertDialog.Builder(this).setTitle(Ui.t("📣 Send message", "📣 Bonus message")).setView(sv)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Check karo", (d, w) -> {
-                bonusMode = rg.getCheckedRadioButtonId() == 2 ? "followup" : "step1";
+            .setPositiveButton(Ui.t("Check", "Check karo"), (d, w) -> {
+                int id = rg.getCheckedRadioButtonId();
+                bonusMode = id == 2 ? "followup" : id == 3 ? "custom" : "step1";
+                customText = msg.getText().toString();
+                resend = again.isChecked();
+                if (bonusMode.equals("custom") && customText.trim().isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); bonusDialog(et.getText().toString()); return; }
                 bonusDry(et.getText().toString());
             }).show();
     }
 
+    private JSONObject bonusBody(String numbers, String step) {
+        JSONObject o = json("numbers", numbers, "mode", bonusMode, "step", step);
+        try { if (bonusMode.equals("custom")) o.put("text", customText); else if (resend) o.put("resend", true); } catch (Exception ignored) { }
+        return o;
+    }
+
     private void bonusDry(String numbers) {
-        status.setText("Numbers check ho rahe hain… (kuch bheja nahi ja raha)");
-        Api.post(this, "/api/admin/bonus", json("numbers", numbers, "mode", bonusMode, "step", "dry"), new Api.Done<JSONObject>() {
+        status.setText(Ui.t("Checking numbers… (nothing is being sent)", "Numbers check ho rahe hain… (kuch bheja nahi ja raha)"));
+        Api.post(this, "/api/admin/bonus", bonusBody(numbers, "dry"), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 status.setText("");
                 int will = j.optInt("willSend");
                 JSONArray nf = j.optJSONArray("notFound"), sk = j.optJSONArray("skipped"), list = j.optJSONArray("list");
+                boolean en = BuildConfig.IS_AAROHI;
                 StringBuilder sb = new StringBuilder();
-                sb.append("Paste kiye: ").append(j.optInt("parsed")).append(" numbers\n");
-                sb.append("✅ Jayega: ").append(will).append("\n");
+                if (bonusMode.equals("custom")) sb.append("Message:\n").append(customText.trim()).append("\n\n");
+                sb.append(en ? "Pasted: " : "Paste kiye: ").append(j.optInt("parsed")).append(" numbers\n");
+                sb.append(en ? "✅ Will get it: " : "✅ Jayega: ").append(will).append("\n");
                 sb.append("⏭ Skip: ").append(sk == null ? 0 : sk.length()).append("\n");
-                sb.append("❓ Bot mein nahi mile: ").append(j.has("notFoundCount") ? j.optInt("notFoundCount") : nf == null ? 0 : nf.length()).append("\n");
+                sb.append(en ? "❓ Not in bot: " : "❓ Bot mein nahi mile: ").append(j.has("notFoundCount") ? j.optInt("notFoundCount") : nf == null ? 0 : nf.length()).append("\n");
                 if (list != null && list.length() > 0) {
-                    sb.append("\nJinko jayega:\n");
+                    sb.append(en ? "\nWho gets it:\n" : "\nJinko jayega:\n");
                     for (int i = 0; i < Math.min(list.length(), 30); i++) { JSONObject o = list.optJSONObject(i); sb.append("• ").append(o.optString("name")).append(" (..").append(o.optString("last4")).append(")\n"); }
-                    if (list.length() > 30) sb.append("… aur ").append(list.length() - 30).append("\n");
+                    if (list.length() > 30) sb.append(en ? "… and " : "… aur ").append(list.length() - 30).append("\n");
                 }
                 if (sk != null && sk.length() > 0) {
-                    sb.append("\nSkip (kyon):\n");
-                    for (int i = 0; i < Math.min(sk.length(), 15); i++) { JSONObject o = sk.optJSONObject(i); sb.append("• ").append(o.optString("name")).append(" (..").append(o.optString("last4")).append(") — ").append(o.optString("why")).append("\n"); }
-                    if (sk.length() > 15) sb.append("… aur ").append(sk.length() - 15).append("\n");
+                    sb.append(en ? "\nSkipped (why):\n" : "\nSkip (kyon):\n");
+                    for (int i = 0; i < Math.min(sk.length(), 15); i++) { JSONObject o = sk.optJSONObject(i); sb.append("• ").append(o.optString("name")).append(" (..").append(o.optString("last4")).append(") — ").append(en ? whyEn(o.optString("why")) : o.optString("why")).append("\n"); }
+                    if (sk.length() > 15) sb.append(en ? "… and " : "… aur ").append(sk.length() - 15).append("\n");
+                    if (en && !bonusMode.equals("custom")) sb.append("(To include them, tick \"Also send to users who already got it\")\n");
                 }
                 if (nf != null && nf.length() > 0) {
-                    sb.append("\nNahi mile:\n");
+                    sb.append(en ? "\nNot found:\n" : "\nNahi mile:\n");
                     for (int i = 0; i < Math.min(nf.length(), 20); i++) sb.append(nf.optString(i)).append(i < Math.min(nf.length(), 20) - 1 ? ", " : "\n");
-                    if (nf.length() > 20) sb.append("… aur ").append(nf.length() - 20).append("\n");
+                    if (nf.length() > 20) sb.append(en ? "… and " : "… aur ").append(nf.length() - 20).append("\n");
                 }
                 TextView tv = Ui.text(AdminActivity.this, sb.toString(), 14, Ui.TEXT, false);
                 tv.setPadding(dp(20), dp(10), dp(20), dp(4));
                 tv.setTextIsSelectable(true);
                 ScrollView sv = new ScrollView(AdminActivity.this);
                 sv.addView(tv);
-                AlertDialog.Builder ab = new AlertDialog.Builder(AdminActivity.this).setTitle("Dry run — abhi kuch nahi gaya").setView(sv)
+                AlertDialog.Builder ab = new AlertDialog.Builder(AdminActivity.this).setTitle(Ui.t("Dry run — nothing sent yet", "Dry run — abhi kuch nahi gaya")).setView(sv)
                     .setNegativeButton("Cancel", null)
-                    .setNeutralButton("Mujhe test", (d, w) -> bonusTest(numbers));
-                if (will > 0) ab.setPositiveButton("Bhejo (" + will + ")", (d, w) -> new AlertDialog.Builder(AdminActivity.this).setTitle("Pakka bhejna hai?")
-                    .setMessage(will + " users ko Telegram pe message jayega. Wapas nahi hoga.")
-                    .setNegativeButton("Nahi", null)
-                    .setPositiveButton("Haan, bhejo", (d2, w2) -> bonusSend(numbers, will)).show());
+                    .setNeutralButton(Ui.t("Test to me", "Mujhe test"), (d, w) -> bonusTest(numbers));
+                if (will > 0) ab.setPositiveButton(Ui.t("Send (", "Bhejo (") + will + ")", (d, w) -> new AlertDialog.Builder(AdminActivity.this).setTitle(Ui.t("Send now?", "Pakka bhejna hai?"))
+                    .setMessage(en ? will + " users will get this message on Telegram. It cannot be undone." : will + " users ko Telegram pe message jayega. Wapas nahi hoga.")
+                    .setNegativeButton(Ui.t("No", "Nahi"), null)
+                    .setPositiveButton(Ui.t("Yes, send", "Haan, bhejo"), (d2, w2) -> bonusSend(numbers, will)).show());
                 ab.show();
             }
-            public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, "Check nahi hua: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, Ui.t("Check failed: ", "Check nahi hua: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
+    private static String whyEn(String why) {
+        if (why.contains("pehle se")) return "already got it";
+        if (why.contains("trade")) return "trade already marked";
+        return why;
+    }
+
     private void bonusTest(String numbers) {
-        Api.post(this, "/api/admin/bonus", json("mode", bonusMode, "step", "test"), new Api.Done<JSONObject>() {
+        Api.post(this, "/api/admin/bonus", bonusBody("", "test"), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
-                Toast.makeText(AdminActivity.this, j.optBoolean("ok") ? "Test message aapke Telegram pe gaya ✓" : "Test nahi gaya", Toast.LENGTH_LONG).show();
+                Toast.makeText(AdminActivity.this, j.optBoolean("ok") ? Ui.t("Test message sent to your Telegram ✓", "Test message aapke Telegram pe gaya ✓") : Ui.t("Test not sent", "Test nahi gaya"), Toast.LENGTH_LONG).show();
                 bonusDialog(numbers);
             }
-            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Test nahi gaya: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, Ui.t("Test not sent: ", "Test nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
     private void bonusSend(String numbers, int will) {
-        status.setText("Bhejna shuru ho raha hai…");
-        Api.post(this, "/api/admin/bonus", json("numbers", numbers, "mode", bonusMode, "step", "send"), new Api.Done<JSONObject>() {
+        status.setText(Ui.t("Starting to send…", "Bhejna shuru ho raha hai…"));
+        Api.post(this, "/api/admin/bonus", bonusBody(numbers, "send"), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 status.setText("");
-                new AlertDialog.Builder(AdminActivity.this).setTitle("📣 Bhejna shuru ✓")
-                    .setMessage(will + " users ko message ja raha hai. 1–3 minute mein poori report aapke Telegram pe aayegi.\n\nYe users app mein Activate list mein aa jayenge — phir 👥 Users baanto se team ko de do.")
+                new AlertDialog.Builder(AdminActivity.this).setTitle(Ui.t("📣 Sending ✓", "📣 Bhejna shuru ✓"))
+                    .setMessage(BuildConfig.IS_AAROHI
+                        ? will + " users are getting the message. The full report comes to your Telegram in 1–3 minutes." + (bonusMode.equals("custom") ? "" : "\n\nThese users show in the Activate list — then use 👥 Give users to share them with the team.")
+                        : will + " users ko message ja raha hai. 1–3 minute mein poori report aapke Telegram pe aayegi.\n\nYe users app mein Activate list mein aa jayenge — phir 👥 Users baanto se team ko de do.")
                     .setPositiveButton("OK", null).show();
                 Api.needFresh = true;
                 Api.MAIN.postDelayed(() -> load(), 60000);
             }
-            public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, "Nahi gaya: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, Ui.t("Not sent: ", "Nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 
     private Api.Done<JSONObject> done(String msg) {
         return new Api.Done<JSONObject>() {
             public void ok(JSONObject j) { Toast.makeText(AdminActivity.this, msg, Toast.LENGTH_SHORT).show(); load(); }
-            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Nahi hua: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, Ui.t("Failed: ", "Nahi hua: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
         };
     }
 
