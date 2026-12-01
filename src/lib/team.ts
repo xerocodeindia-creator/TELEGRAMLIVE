@@ -1,4 +1,7 @@
-import { n8nConfig, readRows, type Row } from "@/lib/n8n";
+import { n8nConfig, readRows, findByColumn, upsertByClientId, type Row } from "@/lib/n8n";
+import { getSession } from "@/lib/auth";
+import { IS_AISHA } from "@/lib/brand";
+import { waitUntil } from "@vercel/functions";
 
 // Ashish Team (Aarohi) team members: name, daily target, last login. n8n data table aarohi_team_members.
 import { TEAM_MEMBERS_TABLE } from "@/lib/brand";
@@ -55,5 +58,20 @@ export function memberBlock(row: Row | undefined, role: string, name: string, is
   const assigned = String(row.assigned_to || "").trim();
   if (assigned && assigned.toLowerCase() !== name.trim().toLowerCase()) return "Ye user kisi aur team member ko diya gaya hai";
   if (String(row.trade_status || "") === "done") return "Trade Done — ye chat band hai";
+  return "";
+}
+
+/** Ashish Team (2 Dec 2026): before a member sends a message / photo — another member's user is refused,
+ *  a Done user is refused, and an unassigned user becomes this member's (first one to message gets him).
+ *  Master / website / Team Dhruv: always allowed, nothing changes. Returns an error text or "". */
+export async function memberGate(chatId: string): Promise<string> {
+  if (IS_AISHA) return "";
+  const s = await getSession();
+  if (!s || s.role !== "member") return "";
+  const { tables } = n8nConfig();
+  const row = await findByColumn(tables.clients, "client_id", chatId).catch(() => undefined);
+  const block = memberBlock(row, s.role, s.name, false);
+  if (block) return block;
+  if (row && !String(row.assigned_to || "").trim()) waitUntil(upsertByClientId(tables.clients, chatId, { assigned_to: s.name }).catch(() => undefined));
   return "";
 }

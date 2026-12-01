@@ -53,12 +53,14 @@ public class ListActivity extends Activity {
     // Date filter on the last message (IST day).
     // Activate tab: date of the last message. Payment / Done / Not Int tabs: date the status was set (1 Dec 2026).
     private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")} };
-    static String DEFAULT_DATE = "month"; // default: this month (tests may change it)
+    // Ashish Team (2 Dec 2026): opens on All dates; Team Dhruv keeps This month (tests may change it).
+    static String DEFAULT_DATE = BuildConfig.IS_AAROHI ? "any" : "month";
     private String dateKey = DEFAULT_DATE;
     private final List<TextView> dateChips = new ArrayList<>();
     private TextView filterBtn, clearBtn;
     // Ashish Team member strip: "Aapne N trade karwaye" + today's target (from the admin).
     private TextView banner;
+    private String asMember; // admin viewing one member's chats
     private int target = 0;
     private List<User> currentBase = new ArrayList<>();
     private final Runnable tick = new Runnable() { public void run() { load(); Api.MAIN.postDelayed(this, 4000); } };
@@ -68,6 +70,7 @@ public class ListActivity extends Activity {
         super.onCreate(b);
         if (!Api.hasSession(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Api.isMaster(this) && !getIntent().getBooleanExtra("fromAdmin", false)) { startActivity(new Intent(this, AdminActivity.class)); finish(); return; }
+        asMember = Api.isMaster(this) ? getIntent().getStringExtra("asMember") : null;
         int p = Ui.dp(this, 14);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -127,11 +130,12 @@ public class ListActivity extends Activity {
             TextView tv = Ui.text(this, t[1], 13, Ui.TEXT, true);
             tv.setGravity(Gravity.CENTER);
             tv.setSingleLine(true);
-            tv.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+            tv.setPadding(Ui.dp(this, BuildConfig.IS_AAROHI ? 2 : 4), Ui.dp(this, 6), Ui.dp(this, BuildConfig.IS_AAROHI ? 2 : 4), Ui.dp(this, 6));
             String key = t[0];
             tv.setOnClickListener(v -> { tab = key; filter(); });
             tabViews.add(tv);
-            tabRow.addView(tv, new LinearLayout.LayoutParams(0, -2, 1));
+            // 2 Dec 2026: width follows the text (+ shared extra space) so "Activate 103" is never cut to "10".
+            tabRow.addView(tv, new LinearLayout.LayoutParams(BuildConfig.IS_AAROHI ? -2 : 0, -2, 1));
         }
         LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
         trp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 4));
@@ -167,7 +171,8 @@ public class ListActivity extends Activity {
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         // Show the last saved list at once; the live list replaces it a moment later.
-        try { String c = Api.cachedList(this); if (!c.isEmpty()) apply(new JSONObject(c)); } catch (Exception ignored) { }
+        if (asMember == null) { try { String c = Api.cachedList(this); if (!c.isEmpty()) apply(new JSONObject(c)); } catch (Exception ignored) { } }
+        else { status.setText("👁 " + asMember + "'s chats — loading…"); search.setHint("👁 " + asMember + "'s chats · search"); }
         filter();
         if (Api.memberName(this).isEmpty()) askMemberName();
     }
@@ -190,12 +195,14 @@ public class ListActivity extends Activity {
         loading = true;
         // Ashish Team: ask the server for bonus users only (the app shows nothing else) — smaller and faster.
         String q = BuildConfig.V2 ? "bonusOnly=1" : "";
+        // Admin "👁 See chats" of one team member (2 Dec 2026): the same list that member sees (his users only).
+        if (asMember != null) q += "&as=" + android.net.Uri.encode(asMember);
         String path = Api.needFresh ? "/api/tq?fresh=1" + (q.isEmpty() ? "" : "&" + q) : "/api/tq" + (q.isEmpty() ? "" : "?" + q);
         Api.needFresh = false;
         Api.get(this, path, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 loading = false;
-                Api.saveList(ListActivity.this, j.toString());
+                if (asMember == null) Api.saveList(ListActivity.this, j.toString());
                 apply(j);
             }
             public void fail(Exception e) {
@@ -378,7 +385,7 @@ public class ListActivity extends Activity {
         if (!dateKey.equals(DEFAULT_DATE)) for (String[] d : DATES) if (d[0].equals(dateKey)) label = d[1];
         if (!filterKey.equals("all")) for (String[] f : FILTERS) if (f[0].equals(filterKey)) label = label.isEmpty() ? f[1] : label + " · " + f[1];
         int unreadShown = 0; for (User u : shown) if (u.unread > 0) unreadShown++;
-        status.setText((active ? label + "  —  " : "") + shown.size() + " users" + (unreadShown > 0 ? "  ·  " + unreadShown + " unread" : ""));
+        status.setText((asMember != null ? "👁 " + asMember + "  ·  " : "") + (active ? label + "  —  " : "") + shown.size() + " users" + (unreadShown > 0 ? "  ·  " + unreadShown + " unread" : ""));
         clearBtn.setVisibility(active ? View.VISIBLE : View.GONE);
         int nActive = (filterKey.equals("all") ? 0 : 1) + (dateKey.equals(DEFAULT_DATE) ? 0 : 1);
         filterBtn.setText(nActive > 0 ? "Filter " + nActive : "Filter");

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
+import { memberGate } from "@/lib/team";
 import { sendTelegramPhoto, logAdminPhoto, pauseAfterHumanReply } from "@/lib/n8n";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
   const imageBase64 = String(body.imageBase64 || "").replace(/^data:[^,]*,/, "");
   const mimeType = /^image\/(jpeg|png|webp)$/.test(String(body.mimeType || "")) ? String(body.mimeType) : "image/jpeg";
   if (!/^\d{1,24}$/.test(chatId)) return jsonError("Invalid Telegram chat ID");
+  const gate = await memberGate(chatId); // Ashish Team: other member's user / Done user → refused
+  if (gate) return jsonError(gate, 403);
   if (caption.length > 1000) return jsonError("Caption 1000 characters se kam rakho");
   if (!imageBase64 || !/^[A-Za-z0-9+/=]+$/.test(imageBase64)) return jsonError("Image attach karo");
   if (imageBase64.length > 4_000_000) return jsonError("Image bahut badi hai");

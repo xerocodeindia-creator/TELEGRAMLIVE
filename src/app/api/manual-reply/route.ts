@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
+import { memberGate } from "@/lib/team";
 import { sendTelegram, logAdminMessage, pauseAfterHumanReply } from "@/lib/n8n";
 
 export async function POST(req: Request) {
@@ -11,6 +12,8 @@ export async function POST(req: Request) {
   const chatId = String(body.chatId || "").trim();
   const text = String(body.text || "").replace(/\r\n/g, "\n").trim();
   if (!/^-?\d+$/.test(chatId)) return jsonError("Invalid Telegram chat ID");
+  const gate = await memberGate(chatId); // Ashish Team: other member's user / Done user → refused
+  if (gate) return jsonError(gate, 403);
   if (!text || text.length > 4000) return jsonError("Message must be between 1 and 4000 characters");
 
   // Sent through n8n so the live bot credential is used (no second bot token in Vercel).

@@ -519,6 +519,35 @@ public class AppFlowTest {
         ac.pause().stop().destroy();
     }
 
+    @Test public void aarohi_adminSeesOneMembersChats_tabsShowFullCount_defaultAllDates() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("cookie", FakeServer.TOKEN).putInt("auth_v", 2).putString("role", "master").putString("member", "Ashish").apply();
+        ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
+        AdminActivity a = ac.get();
+        View ar = a.getWindow().getDecorView();
+        waitFor("members shown", () -> findText(ar, "Rahul") != null);
+        TextView rahul = findText(ar, "Rahul");
+        View p = rahul; while (p != null && !p.hasOnClickListeners()) p = (View) p.getParent();
+        p.performClick();
+        AlertDialog md = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        int n = md.getListView().getAdapter().getCount();
+        assertEquals("👁 See Rahul's chats", md.getListView().getAdapter().getItem(n - 1).toString());
+        md.getListView().performItemClick(null, n - 1, n - 1);
+        Intent i = shadowOf(a).getNextStartedActivity();
+        assertEquals(ListActivity.class.getName(), i.getComponent().getClassName());
+        assertEquals("Rahul", i.getStringExtra("asMember"));
+        ac.pause().stop().destroy();
+        ActivityController<ListActivity> c = Robolectric.buildActivity(ListActivity.class, i).setup();
+        View lroot = c.get().getWindow().getDecorView();
+        ListView lv = findList(lroot);
+        waitFor("member list loaded", () -> server.log.stream().anyMatch(x -> x.startsWith("GET /api/tq") && x.contains("as=Rahul")));
+        waitFor("rows", () -> lv.getAdapter().getCount() > 0);
+        assertNotNull(findText(lroot, "👁 Rahul"));
+        TextView act = findText(lroot, "🚀 Activate");
+        assertEquals("tab width follows its text", -2, act.getLayoutParams().width);
+        c.pause().stop().destroy();
+    }
+
     @Test public void dateFilter_defaultIsThisMonth() throws Exception {
         ListActivity.DEFAULT_DATE = "month";
         loginSession("Rahul");

@@ -26,7 +26,8 @@ android {
             applicationId "com.aarohi.team"
             // 2 Dec 2026 (v2.1, versionCode 12): app-wise trades — Payment / Done ask the app, bonus message app tag, tags + last message on the row.
             // 2 Dec 2026 (v2.2, versionCode 13): simpler rows, Payment Others + custom message, admin payment messages.
-            versionCode 13; versionName "2.2"
+            // 2 Dec 2026 (v2.3, versionCode 14): full tab counts, All dates default, admin "See member chats", member chat privacy on send.
+            versionCode 14; versionName "2.3"
             buildConfigField "String", "BASE_URL", '"https://telegramlive.vercel.app"'
             buildConfigField "String", "BOT_NAME", '"Aarohi"'
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'

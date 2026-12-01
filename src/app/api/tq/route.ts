@@ -62,8 +62,13 @@ async function messagesForChats(tableId: string, chatIds: string[], paths: strin
 
 // Ashish Team roles (27 Nov 2026, Aarohi only): a team member sees only users given to him (plus not-yet-given ones);
 // users he marked Done are locked (no messages shown). Master / website see everything.
-async function viewFor(body: any, session: Session | null, bonusOnly = false) {
+async function viewFor(body: any, session: Session | null, bonusOnly = false, asMember = "") {
   const role = session?.role || "web";
+  // Ashish Team (2 Dec 2026): the master admin opens one member's chats — only users given to that member.
+  if (role === "master" && asMember && !IS_AISHA) {
+    if (bonusOnly) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
+    return { ...body, users: (body.users as any[]).filter(u => sameName(u.assignedTo, asMember)), role, me: { name: asMember }, viewing: asMember };
+  }
   // Ashish Team v2.0 + Team Dhruv v2.0 (1 Dec 2026) ask only for bonus users (?bonusOnly=1): smaller answer, faster list.
   if (bonusOnly) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
   if (role !== "member") return { ...body, role, me: session ? { name: session.name } : null };
@@ -87,9 +92,10 @@ export async function GET(req: Request) {
   if (warmOnly) waitUntil(warmAdmin().catch(() => undefined));
   const session = warmOnly ? null : await getSession();
   const bonusOnly = url.searchParams.get("bonusOnly") === "1";
-  if (!warmOnly && !fresh && cache && Date.now() - cache.at < 3000) return NextResponse.json(await viewFor(cache.body, session, bonusOnly), { headers: privateJsonHeaders });
+  const asMember = String(url.searchParams.get("as") || "").trim().slice(0, 40);
+  if (!warmOnly && !fresh && cache && Date.now() - cache.at < 3000) return NextResponse.json(await viewFor(cache.body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
   // Several phones poll every few seconds: requests that arrive while a load is running wait for it instead of starting another.
-  if (!warmOnly && !fresh && inflight) { const b = await inflight.catch(() => null); if (b) return NextResponse.json(await viewFor(b, session, bonusOnly), { headers: privateJsonHeaders }); }
+  if (!warmOnly && !fresh && inflight) { const b = await inflight.catch(() => null); if (b) return NextResponse.json(await viewFor(b, session, bonusOnly, asMember), { headers: privateJsonHeaders }); }
   let release: (b: unknown) => void = () => undefined;
   const mine = new Promise<unknown>(res => { release = res; });
   inflight = mine;
@@ -167,7 +173,7 @@ export async function GET(req: Request) {
     console.log(`[tq] ${Date.now() - t0} ms fresh=${fresh} clients=${clientRows.length} messages=${msgCount} users=${users.length} tq=${cnt("")} done=${cnt("done")} notint=${cnt("not_interested")} payment=${cnt("payment_sent")} ${paths.join(" ")}`);
     cache = { at: Date.now(), body };
     if (warmOnly) return NextResponse.json({ ok: true, users: users.length, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
-    return NextResponse.json(await viewFor(body, session, bonusOnly), { headers: privateJsonHeaders });
+    return NextResponse.json(await viewFor(body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
   } catch (error) {
     console.log(`[tq] ERROR after ${Date.now() - t0} ms: ${error instanceof Error ? error.message : String(error)}`);
     return NextResponse.json({ error: error instanceof Error ? error.message : "n8n error" }, { status: 502, headers: privateJsonHeaders });

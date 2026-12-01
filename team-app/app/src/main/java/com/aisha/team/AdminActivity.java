@@ -346,8 +346,10 @@ public class AdminActivity extends Activity {
         String[] opts = BuildConfig.V2
             ? new String[] { "🎯 Set daily target (now " + m.optInt("target") + ")", "➡ Give these users to another member", "↩ Take these users back (everyone sees them)" }
             : new String[] { "🎯 Daily target set karo (abhi " + m.optInt("target") + ")", "➡ Iske users dusre member ko do", "↩ Iske users wapas lo (sab dekh payenge)" };
+        if (BuildConfig.IS_AAROHI) { opts = java.util.Arrays.copyOf(opts, opts.length + 1); opts[opts.length - 1] = "👁 See " + name + "'s chats"; }
         new AlertDialog.Builder(this).setTitle(name + " · " + m.optInt("assigned") + " users")
             .setItems(opts, (d, which) -> {
+                if (which == 3) { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name)); return; }
                 if (which == 0) targetDialog(name, m.optInt("target"));
                 else if (which == 1) moveDialog(name, m.optInt("assigned"));
                 else new AlertDialog.Builder(this).setMessage(BuildConfig.V2 ? "Take back " + name + "'s open users? Everyone will see them." : name + " ke " + m.optInt("assigned") + " open users wapas lein? Woh sab members ko dikhenge.")
