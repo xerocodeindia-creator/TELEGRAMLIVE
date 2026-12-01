@@ -120,7 +120,7 @@ public class AppFlowTest {
         View root = a.getWindow().getDecorView();
         ListView lv = findList(root);
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
-        assertTrue(server.log.toString(), server.log.contains("GET /api/tq"));
+        assertTrue(server.log.toString(), server.log.stream().anyMatch(x -> x.startsWith("GET /api/tq")));
         // TQ tab: Ravi, Sofiya, Anu (Old is not interested)
         if (BuildConfig.TEAM_ADMIN) {
             // Ashish Team: bonus-campaign users only (Plain has no bonus), first tab is "Activate"
@@ -219,7 +219,7 @@ public class AppFlowTest {
         View lroot = c.get().getWindow().getDecorView();
         ListView lv = findList(lroot);
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
-        assertTrue("fresh list after status change", server.log.contains("GET /api/tq?fresh=1"));
+        assertTrue("fresh list after status change", server.log.stream().anyMatch(x -> x.startsWith("GET /api/tq?fresh=1")));
         assertFalse(rowNames(lv).contains("Sofiya"));
         findText(lroot, "Done").performClick();
         assertEquals(List.of("Sofiya"), rowNames(lv));
@@ -502,7 +502,9 @@ public class AppFlowTest {
             assertEquals(2, ld.getListView().getAdapter().getCount());
             assertTrue(ld.getListView().getAdapter().getItem(0).toString().contains("9000011111"));
             ld.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
-            android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+            shadowOf(Looper.getMainLooper()).idle();
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) ac.get().getSystemService(Context.CLIPBOARD_SERVICE);
+            assertNotNull("numbers copied", cm.getPrimaryClip());
             assertEquals("9000011111\n9000022222", cm.getPrimaryClip().getItemAt(0).getText().toString());
         }
         findText(ar, Ui.t("Yesterday", "Kal")).performClick();
