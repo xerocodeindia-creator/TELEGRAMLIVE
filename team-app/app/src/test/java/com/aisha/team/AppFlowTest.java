@@ -451,7 +451,7 @@ public class AppFlowTest {
         assertEquals(List.of("Ravi"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
         assertNotNull(dump(row), findText(row, BuildConfig.IS_AAROHI ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
-        if (BuildConfig.IS_AAROHI) assertNotNull("last message still on the row", findText(row, "UPI: ravi@ybl"));
+        if (BuildConfig.IS_AAROHI) assertNotNull("last message still on the row" + dump(row), findText(row, "You: 💰 Payment screenshot"));
         c.pause().stop().destroy();
     }
 
