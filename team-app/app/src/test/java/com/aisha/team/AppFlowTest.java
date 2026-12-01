@@ -528,7 +528,7 @@ public class AppFlowTest {
         // Bonus message: paste → Check (dry) → Bhejo → Pakka → send
         findText(ar, Ui.t("📣 Send bonus", "📣 Bonus message bhejo")).performClick();
         AlertDialog b1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-        EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText) nums = (EditText) t;
+        EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText && nums == null) nums = (EditText) t; // first box = numbers
         nums.setText("+91 98765 11111\n9876522222, 919876533333");
         b1.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         waitFor("dry run called", () -> server.bonusCalls.size() == 1);
