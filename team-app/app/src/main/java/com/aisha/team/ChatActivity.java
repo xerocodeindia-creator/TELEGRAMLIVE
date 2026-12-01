@@ -268,7 +268,7 @@ public class ChatActivity extends Activity {
     }
 
     private void confirmStatus(String status) {
-        String msg = BuildConfig.IS_AAROHI
+        String msg = BuildConfig.V2
             ? (status.equals("done") ? "Is " + name + "'s trade done? The user moves from " + LIST + " to Trade Done."
               : status.equals("not_interested") ? "Is " + name + " not interested in the trade? The user moves from " + LIST + " to Not Interested."
               : "Move " + name + " back to the " + LIST + " list?")
@@ -313,7 +313,7 @@ public class ChatActivity extends Activity {
                 loading = false;
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
                 String m = e.getMessage() == null ? "" : e.getMessage();
-                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.IS_AAROHI ? (m.startsWith("Trade Done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
+                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.V2 ? (m.startsWith("Trade Done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
             }
         });
     }

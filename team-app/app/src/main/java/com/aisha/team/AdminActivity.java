@@ -89,7 +89,7 @@ public class AdminActivity extends Activity {
     /** Ashish Team v2.0 (1 Dec 2026): every range is kept on the phone, so switching Today / Yesterday / 7 days / Month is instant. */
     private boolean showCached(String key) {
         try {
-            String c = getSharedPreferences("aisha_team", MODE_PRIVATE).getString(BuildConfig.IS_AAROHI ? "admin_" + key : (key.equals("today") ? "admin_today" : ""), "");
+            String c = getSharedPreferences("aisha_team", MODE_PRIVATE).getString(BuildConfig.V2 ? "admin_" + key : (key.equals("today") ? "admin_today" : ""), "");
             if (!c.isEmpty()) { render(new JSONObject(c)); return true; }
         } catch (Exception ignored) { }
         return false;
@@ -98,7 +98,7 @@ public class AdminActivity extends Activity {
     /** After the first answer, fetch the other ranges in the background so they open at once. */
     private boolean preloaded;
     private void preloadOthers() {
-        if (preloaded || !BuildConfig.IS_AAROHI) return;
+        if (preloaded || !BuildConfig.V2) return;
         preloaded = true;
         for (String[] r : RANGES) {
             if (r[0].equals(range)) continue;
@@ -137,7 +137,7 @@ public class AdminActivity extends Activity {
         Api.get(this, "/api/admin/stats?range=" + asked, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 loading = false;
-                if (BuildConfig.IS_AAROHI) getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_" + asked, j.toString()).apply();
+                if (BuildConfig.V2) getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_" + asked, j.toString()).apply();
                 else if (asked.equals("today")) getSharedPreferences("aisha_team", MODE_PRIVATE).edit().putString("admin_today", j.toString()).apply();
                 if (!asked.equals(range)) { load(); return; }
                 render(j);
@@ -159,7 +159,7 @@ public class AdminActivity extends Activity {
         body.setAlpha(1f);
         body.removeAllViews();
         JSONObject r = j.optJSONObject("range");
-        status.setText((r == null ? "" : r.optString("label") + "  ·  " + r.optString("from") + (r.optString("from").equals(r.optString("to")) ? "" : Ui.t(" to ", " se ") + r.optString("to"))) + "  ·  " + Ui.t("updated ", "") + Ui.time(System.currentTimeMillis()) + Ui.t("", " update") + (BuildConfig.IS_AAROHI ? "  ·  tap a number to see the list" : ""));
+        status.setText((r == null ? "" : r.optString("label") + "  ·  " + r.optString("from") + (r.optString("from").equals(r.optString("to")) ? "" : Ui.t(" to ", " se ") + r.optString("to"))) + "  ·  " + Ui.t("updated ", "") + Ui.time(System.currentTimeMillis()) + Ui.t("", " update") + (BuildConfig.V2 ? "  ·  tap a number to see the list" : ""));
         JSONObject acc = j.optJSONObject("accounts"), app = acc == null ? null : acc.optJSONObject("byApp");
         JSONArray task = acc == null ? null : acc.optJSONArray("byTask");
         JSONObject tr = j.optJSONObject("trade"), bo = j.optJSONObject("bonus");
@@ -236,7 +236,7 @@ public class AdminActivity extends Activity {
         TextView l = Ui.text(this, label, 12, Ui.MUTED, false);
         l.setSingleLine(true);
         c.addView(l);
-        if (key != null && BuildConfig.IS_AAROHI) {
+        if (key != null && BuildConfig.V2) {
             View.OnClickListener open = v -> showList(key, label, n);
             c.setOnClickListener(open); num.setOnClickListener(open); l.setOnClickListener(open);
             l.setText(label + " ›");
@@ -272,7 +272,7 @@ public class AdminActivity extends Activity {
             TextView t = Ui.text(this, vals[i], sz, head ? col : i == 2 ? Ui.GREEN : col, i == 2 && !head);
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
-            if (m != null && keys[i] != null && BuildConfig.IS_AAROHI) {
+            if (m != null && keys[i] != null && BuildConfig.V2) {
                 String k = "member:" + m.optString("name") + ":" + keys[i], ttl = m.optString("name") + " — " + what[i];
                 int cnt = Integer.parseInt(vals[i]);
                 t.setOnClickListener(v -> showList(k, ttl, cnt));
@@ -325,7 +325,7 @@ public class AdminActivity extends Activity {
                         String scope = which == 0 ? "unassigned" : "active";
                         int n = which == 0 ? un : act;
                         new AlertDialog.Builder(this).setTitle(Ui.t("Sure?", "Pakka?"))
-                            .setMessage(BuildConfig.IS_AAROHI ? n + " users will be shared equally between " + pick.length() + " members. Done / Not int users do not change." : n + " users " + pick.length() + " members mein barabar baante jayenge. Done / Not int wale nahi badlenge.")
+                            .setMessage(BuildConfig.V2 ? n + " users will be shared equally between " + pick.length() + " members. Done / Not int users do not change." : n + " users " + pick.length() + " members mein barabar baante jayenge. Done / Not int wale nahi badlenge.")
                             .setNegativeButton(Ui.t("No", "Nahi"), null)
                             .setPositiveButton(Ui.t("Yes, give", "Haan, baanto"), (d3, w3) -> assign(json("members", pick, "scope", scope)))
                             .show();
@@ -335,14 +335,14 @@ public class AdminActivity extends Activity {
 
     private void memberDialog(JSONObject m) {
         String name = m.optString("name");
-        String[] opts = BuildConfig.IS_AAROHI
+        String[] opts = BuildConfig.V2
             ? new String[] { "🎯 Set daily target (now " + m.optInt("target") + ")", "➡ Give these users to another member", "↩ Take these users back (everyone sees them)" }
             : new String[] { "🎯 Daily target set karo (abhi " + m.optInt("target") + ")", "➡ Iske users dusre member ko do", "↩ Iske users wapas lo (sab dekh payenge)" };
         new AlertDialog.Builder(this).setTitle(name + " · " + m.optInt("assigned") + " users")
             .setItems(opts, (d, which) -> {
                 if (which == 0) targetDialog(name, m.optInt("target"));
                 else if (which == 1) moveDialog(name, m.optInt("assigned"));
-                else new AlertDialog.Builder(this).setMessage(BuildConfig.IS_AAROHI ? "Take back " + name + "'s open users? Everyone will see them." : name + " ke " + m.optInt("assigned") + " open users wapas lein? Woh sab members ko dikhenge.")
+                else new AlertDialog.Builder(this).setMessage(BuildConfig.V2 ? "Take back " + name + "'s open users? Everyone will see them." : name + " ke " + m.optInt("assigned") + " open users wapas lein? Woh sab members ko dikhenge.")
                     .setNegativeButton(Ui.t("No", "Nahi"), null)
                     .setPositiveButton(Ui.t("Yes", "Haan"), (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
             }).show();
@@ -368,8 +368,8 @@ public class AdminActivity extends Activity {
         for (String s : memberNames()) if (!s.equalsIgnoreCase(from)) others.add(s);
         if (others.isEmpty()) { Toast.makeText(this, Ui.t("There is no other member", "Koi dusra member nahi hai"), Toast.LENGTH_SHORT).show(); return; }
         String[] arr = others.toArray(new String[0]);
-        new AlertDialog.Builder(this).setTitle(BuildConfig.IS_AAROHI ? "Give " + from + "'s " + n + " users to?" : from + " ke " + n + " users kisko dein?")
-            .setItems(arr, (d, which) -> new AlertDialog.Builder(this).setMessage(BuildConfig.IS_AAROHI ? "Give " + from + "'s " + n + " open users to " + arr[which] + "?" : from + " ke " + n + " open users " + arr[which] + " ko de dein?")
+        new AlertDialog.Builder(this).setTitle(BuildConfig.V2 ? "Give " + from + "'s " + n + " users to?" : from + " ke " + n + " users kisko dein?")
+            .setItems(arr, (d, which) -> new AlertDialog.Builder(this).setMessage(BuildConfig.V2 ? "Give " + from + "'s " + n + " open users to " + arr[which] + "?" : from + " ke " + n + " open users " + arr[which] + " ko de dein?")
                 .setNegativeButton(Ui.t("No", "Nahi"), null)
                 .setPositiveButton(Ui.t("Yes", "Haan"), (d2, w2) -> assign(json("from", from, "to", arr[which]))).show())
             .show();
@@ -457,7 +457,7 @@ public class AdminActivity extends Activity {
         rg.addView(r1); rg.addView(r2);
         EditText msg = new EditText(this);
         android.widget.CheckBox again = new android.widget.CheckBox(this);
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V2) {
             android.widget.RadioButton r3 = new android.widget.RadioButton(this); r3.setId(3); r3.setText("✍ Custom message (write your own)");
             rg.addView(r3);
             msg.setHint("Your message (goes exactly as written)");
@@ -470,7 +470,7 @@ public class AdminActivity extends Activity {
         }
         rg.check(bonusMode.equals("followup") ? 2 : bonusMode.equals("custom") ? 3 : 1);
         box.addView(rg);
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V2) {
             box.addView(msg, new LinearLayout.LayoutParams(-1, -2));
             box.addView(again);
             Runnable sync = () -> { boolean custom = rg.getCheckedRadioButtonId() == 3; msg.setVisibility(custom ? View.VISIBLE : View.GONE); again.setVisibility(custom ? View.GONE : View.VISIBLE); };
@@ -504,7 +504,7 @@ public class AdminActivity extends Activity {
                 status.setText("");
                 int will = j.optInt("willSend");
                 JSONArray nf = j.optJSONArray("notFound"), sk = j.optJSONArray("skipped"), list = j.optJSONArray("list");
-                boolean en = BuildConfig.IS_AAROHI;
+                boolean en = BuildConfig.V2;
                 StringBuilder sb = new StringBuilder();
                 if (bonusMode.equals("custom")) sb.append("Message:\n").append(customText.trim()).append("\n\n");
                 sb.append(en ? "Pasted: " : "Paste kiye: ").append(j.optInt("parsed")).append(" numbers\n");
@@ -567,7 +567,7 @@ public class AdminActivity extends Activity {
             public void ok(JSONObject j) {
                 status.setText("");
                 new AlertDialog.Builder(AdminActivity.this).setTitle(Ui.t("📣 Sending ✓", "📣 Bhejna shuru ✓"))
-                    .setMessage(BuildConfig.IS_AAROHI
+                    .setMessage(BuildConfig.V2
                         ? will + " users are getting the message. The full report comes to your Telegram in 1–3 minutes." + (bonusMode.equals("custom") ? "" : "\n\nThese users show in the Activate list — then use 👥 Give users to share them with the team.")
                         : will + " users ko message ja raha hai. 1–3 minute mein poori report aapke Telegram pe aayegi.\n\nYe users app mein Activate list mein aa jayenge — phir 👥 Users baanto se team ko de do.")
                     .setPositiveButton("OK", null).show();

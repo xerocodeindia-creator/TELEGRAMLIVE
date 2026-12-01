@@ -1,6 +1,6 @@
 import type { Row } from "@/lib/n8n";
 import { sameName } from "@/lib/auth";
-import { TEAM_APPS, IS_AISHA } from "@/lib/brand";
+import { TEAM_APPS } from "@/lib/brand";
 import { toMillis } from "@/lib/mappers";
 import { rangeFor, accounts, trades, inRange, type Range } from "@/lib/admin-data";
 import type { Member } from "@/lib/team";
@@ -33,10 +33,10 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
 
   // Trade / funds: one row per user and event (the last time it happened in the range).
   const tr = trades(d.history, r);
-  // Team Dhruv (Aisha) keeps its old counting (every event); Ashish Team counts each user once per event.
+  // Both apps (Team Dhruv too since 1 Dec 2026): each user counts once per event.
   const lastEvent = (ev: string, who?: string) => {
     const m = new Map<string, (typeof tr)[number]>();
-    tr.forEach((x, i) => { if (x.event === ev && (!who || sameName(x.by, who))) m.set(IS_AISHA ? x.id + "#" + i : x.id, x); });
+    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who))) m.set(x.id, x); });
     return [...m.values()].sort((a, b) => a.t - b.t).map(x => ({ id: x.id, name: x.name || String(byId.get(x.id)?.first_name || ""), phone: phoneOf(byId.get(x.id)), info: `${EVENT_NAME[x.event] || x.event}${x.by ? " · " + x.by : ""}${x.campaign ? " · " + x.campaign : ""}`, t: x.t }));
   };
   const trade = { payment: put("payment", lastEvent("payment_sent")), done: put("done", lastEvent("done")), notInt: put("notInt", lastEvent("not_interested")) };
@@ -44,8 +44,8 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   // Bonus users: counted on the day their Bonus Ready message went out.
   const status = (c: Row) => String(c.trade_status || "");
   const bonusAll = d.clients.filter(c => String(c.bonus_status || "") && /^\d+$/.test(String(c.client_id || "")));
-  // Team Dhruv keeps "all bonus users so far" (its log may not have the send time).
-  const bonusIn = IS_AISHA ? bonusAll : bonusAll.filter(c => inRange(d.bonusSent.get(String(c.client_id)) || 0, r));
+  // Team Dhruv too (1 Dec 2026): Aisha logs the send in aisha_conversation_messages (event_key …_out_bonus_step1_…).
+  const bonusIn = bonusAll.filter(c => inRange(d.bonusSent.get(String(c.client_id)) || 0, r));
   const bRow = (c: Row) => ({ id: String(c.client_id), name: String(c.first_name || ""), phone: phoneOf(c),
     info: [c.bonus_status === "step2" ? "Replied" : "No reply", status(c) ? EVENT_NAME[status(c)] || status(c) : "Open", String(c.assigned_to || "") ? "👤 " + c.assigned_to : ""].filter(Boolean).join(" · "),
     t: d.bonusSent.get(String(c.client_id)) || 0 });
@@ -68,7 +68,7 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   const perMember = [...names.values()].sort((a, b) => a.localeCompare(b)).map(n => {
     const k = (f: string) => `member:${n}:${f}`;
     const todayList = todayTr.filter(x => x.event === "done" && sameName(x.by, n));
-    const todayDone = IS_AISHA ? todayList.length : new Set(todayList.map(x => x.id)).size;
+    const todayDone = new Set(todayList.map(x => x.id)).size;
     return {
       name: n,
       assigned: put(k("assigned"), open.filter(c => sameName(String(c.assigned_to || ""), n)).map(bRow)),

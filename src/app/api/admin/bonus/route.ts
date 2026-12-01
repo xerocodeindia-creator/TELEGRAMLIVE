@@ -19,8 +19,8 @@ const ADMIN_CHAT = TEAM_ADMIN_CHAT;
 const fromAishaDry = (j: any, parsed: number) => ({
   parsed, willSend: j.would_send ?? 0, notFound: [], notFoundCount: j.unmatched_count ?? 0,
   skipped: [
-    ...(j.skipped_already_bonus || []).map((id: string) => ({ name: "ID " + id, last4: "", why: "pehle se campaign mein" })),
-    ...(j.skipped_trade_status || []).map((id: string) => ({ name: "ID " + id, last4: "", why: "trade status ho chuka" })),
+    ...(j.skipped_already_bonus || []).map((id: string) => ({ name: "ID " + id, last4: "", why: "already in campaign" })),
+    ...(j.skipped_trade_status || []).map((id: string) => ({ name: "ID " + id, last4: "", why: "trade status set" })),
   ],
   list: (j.list || []).map((x: any) => ({ name: x.name, last4: x.phone_last4 })),
 });
@@ -48,7 +48,7 @@ function parseNumbers(text: string) {
 async function callCampaign(body: object) {
   const { baseUrl } = n8nConfig();
   const path = process.env.AAROHI_BONUS_WEBHOOK_PATH || "";
-  if (!baseUrl || !path) throw new Error(IS_AISHA ? "Bonus webhook server pe set nahi hai" : "Bonus webhook is not set on the server");
+  if (!baseUrl || !path) throw new Error("Bonus webhook is not set on the server");
   const r = await fetch(`${baseUrl}/webhook/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
   const t = await r.text();
   let j: any = {};
@@ -102,15 +102,16 @@ async function customStep(step: string, phones: string[], text: string, by: stri
 
 export async function POST(req: Request) {
   const s = await getSession();
-  if (!s || s.role !== "master") return jsonError(IS_AISHA ? "Sirf admin" : "Admin only", 403);
+  if (!s || s.role !== "master") return jsonError("Admin only", 403);
   const b = await req.json().catch(() => ({}));
   const phones = parseNumbers(String(b.numbers || ""));
-  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" && !IS_AISHA ? "custom" : "step1";
-  // "resend": also send to users who already got this campaign (Ashish Team, 1 Dec 2026).
-  const resend = b.resend === true && !IS_AISHA;
+  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" ? "custom" : "step1";
+  // "resend": also send to users who already got this campaign (Ashish Team + Team Dhruv, 1 Dec 2026).
+  // Aisha's "Bonus Campaign - Split" already reads body.resend (step1 only; follow-up never skips bonus users).
+  const resend = b.resend === true;
   const step = ["dry", "test", "send"].includes(b.step) ? b.step : "dry";
-  if (step !== "test" && !phones.length) return jsonError(IS_AISHA ? "Koi sahi 10-digit number nahi mila" : "No valid 10-digit number found");
-  if (phones.length > 1000) return jsonError(IS_AISHA ? "Ek baar mein 1000 tak numbers" : "Up to 1000 numbers at a time");
+  if (step !== "test" && !phones.length) return jsonError("No valid 10-digit number found");
+  if (phones.length > 1000) return jsonError("Up to 1000 numbers at a time");
   const t0 = Date.now();
   try {
     if (mode === "custom") return await customStep(step, phones, String(b.text || ""), s.name || "Admin");
@@ -128,7 +129,7 @@ export async function POST(req: Request) {
         // Aisha: take the exact campaign text from a dry run (writes nothing) and send it only to the admin.
         const d = await callCampaign({ phones: [], chatIds: [], mode, dryRun: true });
         const text = String(d.message || "").replace(/&amp;/g, "&");
-        if (!text) throw new Error("Message text nahi mila");
+        if (!text) throw new Error("Message text not found");
         await sendTelegram(ADMIN_CHAT, text);
         return NextResponse.json({ ok: true, sent: 1 }, { headers: privateJsonHeaders });
       }
@@ -141,10 +142,10 @@ export async function POST(req: Request) {
       let msg: string;
       try {
         const j = await callCampaign({ phones, mode, dryRun: false, resend });
-        msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) ${IS_AISHA ? "app se" : "from the app"} — ${by}${resend ? " (incl. already sent)" : ""}\nNumbers: ${phones.length}\n${IS_AISHA ? "Bheje" : "Sent"}: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
+        msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) from the app — ${by}${resend ? " (incl. already sent)" : ""}\nNumbers: ${phones.length}\nSent: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
         console.log(`[admin-bonus] send ${mode} in=${phones.length} sent=${j.sent_count} failed=${j.failed_count} ${Date.now() - t0} ms`);
       } catch (e) {
-        msg = IS_AISHA ? `⚠️ Bonus campaign app se nahi chala (${by}): ${e instanceof Error ? e.message : "error"}` : `⚠️ Bonus campaign from the app failed (${by}): ${e instanceof Error ? e.message : "error"}`;
+        msg = `⚠️ Bonus campaign from the app failed (${by}): ${e instanceof Error ? e.message : "error"}`;
         console.log(`[admin-bonus] send error ${msg}`);
       }
       await sendTelegram(ADMIN_CHAT, msg).catch(() => undefined);

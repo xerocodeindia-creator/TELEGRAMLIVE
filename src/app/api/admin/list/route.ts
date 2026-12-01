@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
-import { IS_AISHA } from "@/lib/brand";
 import { rangeFor, loadData } from "@/lib/admin-data";
 import { buildAdmin } from "@/lib/admin-stats";
 import { listMembers } from "@/lib/team";
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
 // Same data and same range as /api/admin/stats, so the list always has exactly as many rows as the number.
 export async function GET(req: Request) {
   const s = await getSession();
-  if (!s || s.role !== "master") return jsonError(IS_AISHA ? "Sirf admin" : "Admin only", 403);
+  if (!s || s.role !== "master") return jsonError("Admin only", 403);
   const u = new URL(req.url);
   const key = String(u.searchParams.get("key") || "");
   const r = rangeFor(String(u.searchParams.get("range") || "today"), u.searchParams.get("from") || "", u.searchParams.get("to") || "");

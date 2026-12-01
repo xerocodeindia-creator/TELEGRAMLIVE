@@ -1,17 +1,16 @@
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
-import { IS_AISHA } from "@/lib/brand";
 import { rangeFor, loadData } from "@/lib/admin-data";
 import { buildAdmin } from "@/lib/admin-stats";
 import { listMembers } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 
-// Ashish Team master admin dashboard numbers (Aarohi only). ?range=today|yesterday|7d|month|custom&from=&to=
+// Ashish Team master admin dashboard numbers (Ashish Team + Team Dhruv). ?range=today|yesterday|7d|month|custom&from=&to=
 // Every number follows the chosen range (1 Dec 2026); tap a number in the app → /api/admin/list.
 export async function GET(req: Request) {
   const s = await getSession();
-  if (!s || s.role !== "master") return jsonError(IS_AISHA ? "Sirf admin" : "Admin only", 403);
+  if (!s || s.role !== "master") return jsonError("Admin only", 403);
   const u = new URL(req.url);
   const r = rangeFor(String(u.searchParams.get("range") || "today"), u.searchParams.get("from") || "", u.searchParams.get("to") || "");
   const t0 = Date.now();

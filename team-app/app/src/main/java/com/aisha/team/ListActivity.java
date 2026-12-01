@@ -189,7 +189,7 @@ public class ListActivity extends Activity {
         if (loading) return;
         loading = true;
         // Ashish Team: ask the server for bonus users only (the app shows nothing else) — smaller and faster.
-        String q = BuildConfig.IS_AAROHI ? "bonusOnly=1" : "";
+        String q = BuildConfig.V2 ? "bonusOnly=1" : "";
         String path = Api.needFresh ? "/api/tq?fresh=1" + (q.isEmpty() ? "" : "&" + q) : "/api/tq" + (q.isEmpty() ? "" : "?" + q);
         Api.needFresh = false;
         Api.get(this, path, new Api.Done<JSONObject>() {
@@ -262,7 +262,7 @@ public class ListActivity extends Activity {
     private boolean inDate(User u, String key) {
         if (key.equals("any")) return true;
         // Ashish Team (1 Dec 2026): users in Payment / Done / Not Int are dated by when that status was set.
-        long t = BuildConfig.IS_AAROHI && u.tradeStatus != null && !u.tradeStatus.isEmpty() && u.tradeAt > 0 ? u.tradeAt : u.lastTime;
+        long t = BuildConfig.V2 && u.tradeStatus != null && !u.tradeStatus.isEmpty() && u.tradeAt > 0 ? u.tradeAt : u.lastTime;
         if (t == 0) return false;
         long now = System.currentTimeMillis();
         String d = Ui.day(t);
@@ -318,7 +318,7 @@ public class ListActivity extends Activity {
         for (int i = 0; i < DATES.length; i++) {
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
             int n = 0; for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, DATES[i][0]) && matches(u, filterKey)) n++;
-            rb.setId(200 + i); rb.setText(BuildConfig.IS_AAROHI ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
+            rb.setId(200 + i); rb.setText(BuildConfig.V2 ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
             when.addView(rb);
         }
         box.addView(when);
@@ -344,7 +344,7 @@ public class ListActivity extends Activity {
         // Ashish Team: every tab number follows the chosen filters (date, who, search). Team Dhruv: all users.
         for (User u : all) for (int i = 0; i < TABS.length; i++) {
             if (!TABS[i][0].equals(u.tradeStatus)) continue;
-            if (BuildConfig.IS_AAROHI && !(inDate(u, dateKey) && matches(u, filterKey) && (q.isEmpty() || u.name.toLowerCase(Locale.ROOT).contains(q) || u.id.contains(q) || u.phone.contains(q)))) continue;
+            if (BuildConfig.V2 && !(inDate(u, dateKey) && matches(u, filterKey) && (q.isEmpty() || u.name.toLowerCase(Locale.ROOT).contains(q) || u.id.contains(q) || u.phone.contains(q)))) continue;
             tabCount[i]++;
         }
         for (int i = 0; i < TABS.length; i++) {
@@ -408,7 +408,7 @@ public class ListActivity extends Activity {
         }
         String when = "";
         for (String[] d : DATES) if (d[0].equals(dateKey)) when = d[1];
-        String t = BuildConfig.IS_AAROHI ? "🏆 Your trades done: " + n + " (" + when + ")" : "🏆 Aapne " + n + " trade karwaye (" + when + ")";
+        String t = BuildConfig.V2 ? "🏆 Your trades done: " + n + " (" + when + ")" : "🏆 Aapne " + n + " trade karwaye (" + when + ")";
         if (target > 0) t += Ui.t("   ·   Today ", "   ·   Aaj ") + today + "/" + target + (today >= target ? " 🎯" : "");
         banner.setText(t);
         banner.setBackground(Ui.round(target > 0 && today >= target ? 0xFF1F6F4A : 0xFF2A3B5C, Ui.dp(this, 10)));

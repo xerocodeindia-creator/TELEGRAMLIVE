@@ -63,8 +63,8 @@ async function messagesForChats(tableId: string, chatIds: string[], paths: strin
 // users he marked Done are locked (no messages shown). Master / website see everything.
 async function viewFor(body: any, session: Session | null, bonusOnly = false) {
   const role = session?.role || "web";
-  // Ashish Team app v2.0 (1 Dec 2026) asks only for bonus users (?bonusOnly=1): smaller answer, faster list.
-  if (bonusOnly && !IS_AISHA) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
+  // Ashish Team v2.0 + Team Dhruv v2.0 (1 Dec 2026) ask only for bonus users (?bonusOnly=1): smaller answer, faster list.
+  if (bonusOnly) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
   if (role !== "member") return { ...body, role, me: session ? { name: session.name } : null };
   const me = session!.name;
   const members = await listMembers().catch(() => []);

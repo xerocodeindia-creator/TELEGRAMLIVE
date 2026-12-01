@@ -2,7 +2,7 @@ plugins { id "com.android.application" }
 android {
     namespace "com.aisha.team"
     compileSdk 34
-    defaultConfig { applicationId "com.aisha.team"; minSdk 24; targetSdk 34; versionCode 10; versionName "1.9" }
+    defaultConfig { applicationId "com.aisha.team"; minSdk 24; targetSdk 34; versionCode 11; versionName "2.0" }
     buildFeatures { buildConfig true }
     // Two apps from one code: "aisha" = Team Dhruv (unchanged package, Aisha server),
     // "aarohi" = Ashish Team (Aarohi bot) (own package so both install side by side, Aarohi server, own signing key).
@@ -16,6 +16,9 @@ android {
             buildConfigField "boolean", "IS_AAROHI", "false"
             // 28 Nov 2026 (v1.9): Team Dhruv gets the same team features as Ashish Team (bonus users list, master admin, Done lock, bonus send).
             buildConfigField "boolean", "TEAM_ADMIN", "true"
+            // 1 Dec 2026 (v2.0, versionCode 11): same as Ashish Team v2.0 — English, numbers follow the filter,
+            // tap a number for its list, custom message + resend, faster admin.
+            buildConfigField "boolean", "V2", "true"
             resValue "string", "app_name", "Team Dhruv"
         }
         aarohi {
@@ -27,6 +30,7 @@ android {
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'
             buildConfigField "boolean", "IS_AAROHI", "true"
             buildConfigField "boolean", "TEAM_ADMIN", "true"
+            buildConfigField "boolean", "V2", "true"
             resValue "string", "app_name", "Ashish Team"
         }
     }

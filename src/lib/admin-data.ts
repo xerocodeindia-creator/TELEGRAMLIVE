@@ -15,14 +15,13 @@ export type Range = { from: string; to: string; label: string };
 export function rangeFor(key: string, from?: string, to?: string): Range {
   const today = istDay(Date.now());
   const ok = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
-  // Ashish Team (1 Dec 2026): labels in English. Team Dhruv keeps its Hinglish labels.
-  const L = (en: string, hi: string) => (IS_AISHA ? hi : en);
-  const to_ = L(" to ", " se ");
+  // Labels in English for both apps (Ashish Team 1 Dec 2026, Team Dhruv v2.0 same day).
+  const to_ = " to ";
   if (key === "custom" && ok(from) && ok(to)) return from! <= to! ? { from: from!, to: to!, label: `${from}${to_}${to}` } : { from: to!, to: from!, label: `${to}${to_}${from}` };
-  if (key === "yesterday") { const y = istDay(Date.now() - DAY); return { from: y, to: y, label: L("Yesterday", "Kal") }; }
-  if (key === "7d") return { from: istDay(Date.now() - 6 * DAY), to: today, label: L("Last 7 days", "7 din") };
-  if (key === "month") return { from: today.slice(0, 8) + "01", to: today, label: L("This month", "Is mahina") };
-  return { from: today, to: today, label: L("Today", "Aaj") };
+  if (key === "yesterday") { const y = istDay(Date.now() - DAY); return { from: y, to: y, label: "Yesterday" }; }
+  if (key === "7d") return { from: istDay(Date.now() - 6 * DAY), to: today, label: "Last 7 days" };
+  if (key === "month") return { from: today.slice(0, 8) + "01", to: today, label: "This month" };
+  return { from: today, to: today, label: "Today" };
 }
 
 const APPS = TEAM_APPS;
@@ -65,10 +64,11 @@ async function readClients(from: string): Promise<Row[]> {
  *  the admin bonus numbers follow the chosen date filter, so a bonus user counts on the day the message went out. */
 async function readBonusSent(): Promise<Map<string, number>> {
   const out = new Map<string, number>();
-  const rows = await readRows(n8nConfig().tables.messages, {
-    filter: { type: "and", filters: [{ columnName: "task_id", condition: "eq", value: "bonus_campaign" }, { columnName: "direction", condition: "eq", value: "outbound" }] },
-    max: 20000,
-  }).catch(() => [] as Row[]);
+  // Aisha (Team Dhruv): "Bonus Campaign - Log" writes task_id "" and event_key "<chat>_out_bonus_step1_<msg id>" (both modes).
+  const filters = IS_AISHA
+    ? [{ columnName: "event_key", condition: "like", value: "%_out_bonus_step1_%" }, { columnName: "direction", condition: "eq", value: "outbound" }]
+    : [{ columnName: "task_id", condition: "eq", value: "bonus_campaign" }, { columnName: "direction", condition: "eq", value: "outbound" }];
+  const rows = await readRows(n8nConfig().tables.messages, { filter: { type: "and", filters }, max: 20000 }).catch(() => [] as Row[]);
   for (const r of rows) {
     if (String(r.send_status || "sent") !== "sent") continue;
     const id = String(r.chat_id || r.user_id || "");

@@ -37,7 +37,7 @@ final class Ui {
     }
 
     /** Ashish Team (Aarohi) is in English since v2.0 (1 Dec 2026); Team Dhruv keeps its Hinglish text. */
-    static String t(String en, String hi) { return BuildConfig.IS_AAROHI ? en : hi; }
+    static String t(String en, String hi) { return BuildConfig.V2 ? en : hi; }
 
     static int avatarColor(String id) { long h = 0; for (char ch : id.toCharArray()) h = (h * 31 + ch) & 0xffffffffL; return AVATARS[(int) (h % AVATARS.length)]; }
 

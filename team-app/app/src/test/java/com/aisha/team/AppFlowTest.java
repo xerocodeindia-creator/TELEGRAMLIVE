@@ -492,7 +492,7 @@ public class AppFlowTest {
         waitFor("stats shown", () -> findText(ar, "Choice FinX") != null && findText(ar, "Rahul") != null);
         assertNotNull(findText(ar, "17"));
         assertTrue(server.log.contains("GET /api/admin/stats?range=today"));
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V2) {
             // v2.0: tap a number → the users behind it, with phone numbers
             findText(ar, "17").performClick();
             waitFor("list asked", () -> server.listCalls.size() == 1);
@@ -545,7 +545,7 @@ public class AppFlowTest {
         waitFor("send called", () -> server.bonusCalls.size() == 2);
         assertEquals("send", server.bonusCalls.get(1).getString("step"));
         assertTrue(server.bonusCalls.get(1).getString("numbers").contains("98765 11111"));
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V2) {
             // v2.0: custom message — own text to the pasted numbers
             shadowOf(android.os.Looper.getMainLooper()).idle();
             findText(ar, "📣 Send bonus").performClick();

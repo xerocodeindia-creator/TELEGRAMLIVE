@@ -1,4 +1,4 @@
-name: Ashish Team APK (unsigned)
+name: Team apps APK (unsigned) — Ashish Team + Team Dhruv
 
 on:
   push:
@@ -18,17 +18,18 @@ jobs:
         run: |
           echo "ANDROID_HOME=${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
           yes | "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
-      - name: Build Ashish Team (unsigned, no key in CI)
+      - name: Build Ashish Team + Team Dhruv (unsigned, no key in CI)
         working-directory: team-app
         run: |
           chmod +x gradlew
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          ./gradlew --no-daemon testAarohiReleaseUnitTest testAishaReleaseUnitTest assembleAarohiRelease
+          ./gradlew --no-daemon testAarohiReleaseUnitTest testAishaReleaseUnitTest assembleAarohiRelease assembleAishaRelease
       - name: Zipalign + bundle apksigner
         run: |
           BT=$ANDROID_HOME/build-tools/34.0.0
           mkdir out
           $BT/zipalign -p -f 4 team-app/app/build/outputs/apk/aarohi/release/app-aarohi-release-unsigned.apk out/ashish-team-aligned-unsigned.apk
+          $BT/zipalign -p -f 4 team-app/app/build/outputs/apk/aisha/release/app-aisha-release-unsigned.apk out/team-dhruv-aligned-unsigned.apk
           cp $BT/lib/apksigner.jar out/
           ls -la out
       - name: Hand the unsigned APK over on a git branch (artifact storage is not reachable from the build machine)
@@ -37,11 +38,11 @@ jobs:
           B="apk-out/${GITHUB_RUN_ID}"
           git checkout --orphan "$B"
           git rm -rq --cached . ; rm -rf team-app src .github public *.json *.js *.ts *.md 2>/dev/null || true
-          cp out/* . && git add ashish-team-aligned-unsigned.apk apksigner.jar
-          git commit -qm "Unsigned Ashish Team APK from run ${GITHUB_RUN_ID} (sign locally, then delete this branch)"
+          cp out/* . && git add ashish-team-aligned-unsigned.apk team-dhruv-aligned-unsigned.apk apksigner.jar
+          git commit -qm "Unsigned Ashish Team + Team Dhruv APKs from run ${GITHUB_RUN_ID} (sign locally, then delete this branch)"
           git push -q origin "$B"
       - uses: actions/upload-artifact@v4
         with:
-          name: ashish-team-apk
+          name: team-apps-apk
           path: out/
           retention-days: 3
