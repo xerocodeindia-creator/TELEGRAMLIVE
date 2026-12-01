@@ -4,6 +4,9 @@ on:
   push:
     branches: ['apk/**']
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -20,7 +23,7 @@ jobs:
         run: |
           chmod +x gradlew
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          ./gradlew --no-daemon testAarohiReleaseUnitTest assembleAarohiRelease
+          ./gradlew --no-daemon testAarohiReleaseUnitTest testAishaReleaseUnitTest assembleAarohiRelease
       - name: Zipalign + bundle apksigner
         run: |
           BT=$ANDROID_HOME/build-tools/34.0.0
@@ -28,6 +31,15 @@ jobs:
           $BT/zipalign -p -f 4 team-app/app/build/outputs/apk/aarohi/release/app-aarohi-release-unsigned.apk out/ashish-team-aligned-unsigned.apk
           cp $BT/lib/apksigner.jar out/
           ls -la out
+      - name: Hand the unsigned APK over on a git branch (artifact storage is not reachable from the build machine)
+        run: |
+          git config user.name "apk-bot"; git config user.email "apk-bot@users.noreply.github.com"
+          B="apk-out/${GITHUB_RUN_ID}"
+          git checkout --orphan "$B"
+          git rm -rq --cached . ; rm -rf team-app src .github public *.json *.js *.ts *.md 2>/dev/null || true
+          cp out/* . && git add ashish-team-aligned-unsigned.apk apksigner.jar
+          git commit -qm "Unsigned Ashish Team APK from run ${GITHUB_RUN_ID} (sign locally, then delete this branch)"
+          git push -q origin "$B"
       - uses: actions/upload-artifact@v4
         with:
           name: ashish-team-apk
