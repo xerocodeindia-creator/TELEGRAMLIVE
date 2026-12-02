@@ -1,7 +1,7 @@
 import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession, sameName, type Session } from "@/lib/auth";
-import { listMembers } from "@/lib/team";
+import { listMembers, ownerOf } from "@/lib/team";
 import { warmAdmin } from "@/lib/admin-data";
 import { n8nConfig, readRows, listRows, type Row } from "@/lib/n8n";
 import { toMillis, mapMessage } from "@/lib/mappers";
@@ -164,7 +164,9 @@ export async function GET(req: Request) {
         last: last ? { text: last.text || (last.fileId ? "📷 Photo" : ""), direction: last.direction, time: last.time } : null,
         lastTime: last ? toMillis(last.time) : toMillis(r.updatedAt),
         unread,
-        assignedTo: String(r.assigned_to || ""),
+        // 2 Dec 2026: users worked before "Give users" existed have no assigned_to — the member who set their
+        // Payment / Done / Not Int status owns them (same rule as memberBlock), so they show in his list.
+        assignedTo: ownerOf(r),
       });
     }
     users.sort((a, b) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0) || b.lastTime - a.lastTime);

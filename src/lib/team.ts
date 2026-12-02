@@ -53,9 +53,14 @@ export async function setTarget(name: string, target: number) {
 
 /** Ashish Team member access to one user (Aarohi only): not another member's user, and not a user already Done.
  *  Returns an error text, or "" when allowed. Master / website / Aisha: always allowed. */
+/** Who a user belongs to: assigned_to, or (older users, before "Give users") whoever set his trade status. */
+export function ownerOf(row: Row): string {
+  return String(row.assigned_to || "").trim() || (String(row.trade_status || "") ? String(row.trade_status_by || "").trim() : "");
+}
+
 export function memberBlock(row: Row | undefined, role: string, name: string, isAisha: boolean): string {
   if (isAisha || role !== "member" || !row) return "";
-  const assigned = String(row.assigned_to || "").trim();
+  const assigned = ownerOf(row);
   if (assigned && assigned.toLowerCase() !== name.trim().toLowerCase()) return "Ye user kisi aur team member ko diya gaya hai";
   if (String(row.trade_status || "") === "done") return "Trade Done — ye chat band hai";
   return "";
@@ -72,6 +77,6 @@ export async function memberGate(chatId: string): Promise<string> {
   const row = await findByColumn(tables.clients, "client_id", chatId).catch(() => undefined);
   const block = memberBlock(row, s.role, s.name, false);
   if (block) return block;
-  if (row && !String(row.assigned_to || "").trim()) waitUntil(upsertByClientId(tables.clients, chatId, { assigned_to: s.name }).catch(() => undefined));
+  if (row && !ownerOf(row)) waitUntil(upsertByClientId(tables.clients, chatId, { assigned_to: s.name }).catch(() => undefined));
   return "";
 }
