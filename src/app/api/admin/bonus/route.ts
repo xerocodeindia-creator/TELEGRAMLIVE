@@ -131,11 +131,13 @@ export async function POST(req: Request) {
   if (!s || s.role !== "master") return jsonError("Admin only", 403);
   const b = await req.json().catch(() => ({}));
   const phones = parseNumbers(String(b.numbers || ""));
-  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" ? "custom" : "step1";
+  const app = TRADE_APPS_ON ? normApp(b.app) : "";
+  // Aarohi (2 Dec 2026): Bonus Ready + Angel app = the Angel bonus message only ("angel" mode in n8n):
+  // the bot stays quiet after the user's reply (team handles), no hourly reminder.
+  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" ? "custom" : (!IS_AISHA && app === "angel" ? "angel" : "step1");
   // "resend": also send to users who already got this campaign (Ashish Team + Team Dhruv, 1 Dec 2026).
   // Aisha's "Bonus Campaign - Split" already reads body.resend (step1 only; follow-up never skips bonus users).
   const resend = b.resend === true;
-  const app = TRADE_APPS_ON ? normApp(b.app) : "";
   const step = ["dry", "test", "send"].includes(b.step) ? b.step : "dry";
   if (step !== "test" && !phones.length) return jsonError("No valid 10-digit number found");
   if (phones.length > 1000) return jsonError("Up to 1000 numbers at a time");
