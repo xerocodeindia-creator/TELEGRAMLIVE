@@ -205,6 +205,12 @@ public class AdminActivity extends Activity {
             pm.setOnClickListener(v -> paymentMessages());
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2); plp.topMargin = dp(8);
             body.addView(pm, plp);
+            // 2 Dec 2026: each team member gets his own ID + password from here.
+            TextView ids = pill("👤 Team IDs (create / password / disable)", 0xFF1F6F4A);
+            ids.setGravity(Gravity.CENTER);
+            ids.setOnClickListener(v -> teamIds());
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2); ilp.topMargin = dp(8);
+            body.addView(ids, ilp);
         }
 
         section("Team members");
@@ -604,6 +610,72 @@ public class AdminActivity extends Activity {
                 Api.MAIN.postDelayed(() -> load(), 60000);
             }
             public void fail(Exception e) { status.setText(""); Toast.makeText(AdminActivity.this, Ui.t("Not sent: ", "Nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    // ---------- Team member IDs (Ashish Team, 2 Dec 2026) ----------
+    private void teamIds() {
+        Api.get(this, "/api/admin/accounts", new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { showIds(j.optJSONArray("accounts")); }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Could not load: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    private void showIds(JSONArray arr) {
+        int n = arr == null ? 0 : arr.length();
+        String[] items = new String[n + 1];
+        items[0] = "➕ New member ID";
+        for (int i = 0; i < n; i++) { JSONObject a = arr.optJSONObject(i); items[i + 1] = (a.optBoolean("active") ? "✅ " : "⛔ ") + a.optString("name") + "  ·  ID: " + a.optString("id"); }
+        new AlertDialog.Builder(this).setTitle("👤 Team IDs" + (n == 0 ? " — none yet (old login still works)" : ""))
+            .setItems(items, (d, w) -> { if (w == 0) newIdDialog(); else idOptions(arr.optJSONObject(w - 1)); })
+            .setNegativeButton("Close", null).show();
+    }
+
+    private EditText field(LinearLayout box, String hint, boolean password) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        box.addView(e, new LinearLayout.LayoutParams(-1, -2));
+        return e;
+    }
+
+    private void newIdDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText name = field(box, "Member name (shown in the app, e.g. Rahul)", false);
+        EditText id = field(box, "Login ID (e.g. rahul01, no spaces)", false);
+        EditText pw = field(box, "Password (at least 6 characters)", true);
+        box.addView(Ui.text(this, "Tip: for an old member use the same name as before — his users stay with him.", 12, Ui.MUTED, false));
+        new AlertDialog.Builder(this).setTitle("➕ New member ID").setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (d, w) -> accountAction(json("action", "create", "name", name.getText().toString().trim(), "id", id.getText().toString().trim(), "password", pw.getText().toString()),
+                "ID created ✓ Give the member his ID + password."))
+            .show();
+    }
+
+    private void idOptions(JSONObject a) {
+        boolean on = a.optBoolean("active");
+        String[] opts = { "🔑 Change password", on ? "⛔ Disable (logs him out)" : "✅ Enable again" };
+        new AlertDialog.Builder(this).setTitle(a.optString("name") + " · ID: " + a.optString("id"))
+            .setItems(opts, (d, w) -> {
+                if (w == 1) { accountAction(json("action", on ? "disable" : "enable", "id", a.optString("id")), on ? "Disabled ✓" : "Enabled ✓"); return; }
+                LinearLayout box = new LinearLayout(this);
+                box.setOrientation(LinearLayout.VERTICAL);
+                box.setPadding(dp(20), dp(8), dp(20), 0);
+                EditText pw = field(box, "New password (at least 6 characters)", true);
+                new AlertDialog.Builder(this).setTitle("🔑 New password — " + a.optString("name")).setView(box)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Save", (d2, w2) -> accountAction(json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), "Password changed ✓"))
+                    .show();
+            }).show();
+    }
+
+    private void accountAction(JSONObject body, String okMsg) {
+        Api.post(this, "/api/admin/accounts", body, new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { Toast.makeText(AdminActivity.this, okMsg, Toast.LENGTH_LONG).show(); showIds(j.optJSONArray("accounts")); }
+            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
 

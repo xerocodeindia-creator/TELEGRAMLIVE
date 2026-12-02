@@ -548,6 +548,44 @@ public class AppFlowTest {
         c.pause().stop().destroy();
     }
 
+    @Test public void aarohi_memberLogsInWithId_andAdminCreatesIds() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        // Member: ID + password → name shown in the app comes from the server
+        LoginActivity la = Robolectric.buildActivity(LoginActivity.class).setup().get();
+        View root = la.getWindow().getDecorView();
+        List<EditText> edits = new ArrayList<>();
+        for (TextView t : texts(root)) if (t instanceof EditText) edits.add((EditText) t);
+        assertEquals("Your ID", edits.get(0).getHint().toString());
+        edits.get(0).setText("rahul01");
+        edits.get(1).setText(FakeServer.PASSWORD);
+        findText(root, "Login").performClick();
+        waitFor("session saved", () -> Api.hasSession(ctx));
+        assertEquals("rahul01", server.lastAuth.getString("name"));
+        assertEquals("Rahul", Api.memberName(ctx));
+        // Admin: 👤 Team IDs → ➕ New member ID → name / ID / password → Create
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
+        ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
+        View ar = ac.get().getWindow().getDecorView();
+        waitFor("admin loaded", () -> findText(ar, "👤 Team IDs") != null);
+        findText(ar, "👤 Team IDs").performClick();
+        waitFor("ID list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
+        AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        assertEquals("➕ New member ID", l.getListView().getAdapter().getItem(0).toString());
+        l.getListView().performItemClick(null, 0, 0);
+        shadowOf(Looper.getMainLooper()).idle();
+        AlertDialog nd = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+        List<EditText> f = new ArrayList<>(); for (TextView t : texts(nd.getWindow().getDecorView())) if (t instanceof EditText) f.add((EditText) t);
+        f.get(0).setText("Ashu"); f.get(1).setText("ashu01"); f.get(2).setText("secret123");
+        nd.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        waitFor("created", () -> server.accountCalls.size() == 1);
+        JSONObject c = server.accountCalls.get(0);
+        assertEquals("create", c.getString("action"));
+        assertEquals("Ashu", c.getString("name"));
+        assertEquals("ashu01", c.getString("id"));
+        assertEquals("secret123", c.getString("password"));
+        ac.pause().stop().destroy();
+    }
+
     @Test public void dateFilter_defaultIsThisMonth() throws Exception {
         ListActivity.DEFAULT_DATE = "month";
         loginSession("Rahul");

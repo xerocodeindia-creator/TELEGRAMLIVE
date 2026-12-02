@@ -40,6 +40,8 @@ class FakeServer {
     final Map<String, String> tradeCampaign = Collections.synchronizedMap(new LinkedHashMap<>());
     final Map<String, JSONObject> trades = Collections.synchronizedMap(new LinkedHashMap<>()); // Ashish Team per-app trades
     final List<JSONObject> messageSaves = Collections.synchronizedList(new ArrayList<>());
+    final List<JSONObject> accountCalls = Collections.synchronizedList(new ArrayList<>());
+    final JSONArray accounts = new JSONArray();
     final Map<String, String> CUSTOM_DEFAULTS = Collections.synchronizedMap(new LinkedHashMap<>());
     static final String CHOICE_MSG = "Search Share name\n(Idea)\nAND 1st wala select kriye...\nThen quantity 1\nSelect - Market price \nDelivery mein tick krke buy kriye then screenshot bhjeye!! ☺️";
     final Map<String, String> tradeStatus = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -83,7 +85,9 @@ class FakeServer {
                 String pw = lastAuth.optString("password");
                 String role = pw.equals(ADMIN_PASSWORD) ? "master" : pw.equals(PASSWORD) ? "member" : "";
                 if (role.isEmpty()) return send(401, new JSONObject().put("error", "Incorrect password."));
-                return send(200, new JSONObject().put("authenticated", true).put("role", role).put("name", lastAuth.optString("name"))).addHeader("Set-Cookie", "aarohi_admin_session=" + TOKEN + "; Path=/; HttpOnly; Secure; SameSite=strict");
+                // Ashish Team: login with an ID ("rahul01") — the server answers with the member's name.
+                String shown = lastAuth.optString("name").equals("rahul01") ? "Rahul" : lastAuth.optString("name");
+                return send(200, new JSONObject().put("authenticated", true).put("role", role).put("name", shown)).addHeader("Set-Cookie", "aarohi_admin_session=" + TOKEN + "; Path=/; HttpOnly; Secure; SameSite=strict");
             }
             String cookie = ex.getHeader("Cookie");
             if (cookie == null || !cookie.equals("aarohi_admin_session=" + TOKEN)) return send(401, new JSONObject().put("error", "Unauthorized"));
@@ -138,6 +142,10 @@ class FakeServer {
                 case "/api/admin/assign": assignCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("changed", 30).put("failed", 0).put("counts", new JSONObject().put("Rahul", 15).put("Ashu", 15)));
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/send-photo": sentPhotos.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
+                case "/api/admin/accounts": {
+                    if (method.equals("POST")) { JSONObject b = new JSONObject(body); accountCalls.add(b); if (b.optString("action").equals("create")) accounts.put(new JSONObject().put("id", b.getString("id")).put("name", b.getString("name")).put("active", true)); }
+                    return send(200, new JSONObject().put("ok", true).put("accounts", accounts));
+                }
                 case "/api/admin/trade-messages": {
                     if (ex.getMethod().equals("POST")) { JSONObject b = new JSONObject(body); messageSaves.add(b); CUSTOM_DEFAULTS.put(b.getString("app"), b.getString("message")); }
                     JSONArray ts = new JSONArray();

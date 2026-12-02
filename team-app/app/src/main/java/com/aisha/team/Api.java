@@ -133,9 +133,12 @@ public final class Api {
                     for (String v : e.getValue()) if (v.startsWith(COOKIE_NAME + "=")) token = v.substring(COOKIE_NAME.length() + 1).split(";")[0];
                 }
                 if (token.isEmpty()) throw new Exception(Ui.t("Login failed (no session)", "Login cookie nahi mila"));
-                String role = "member";
-                try { role = new JSONObject(new String(readAll(h.getInputStream()), StandardCharsets.UTF_8)).optString("role", "member"); } catch (Exception ignored) { }
-                prefs(c).edit().putString("cookie", token).putString("role", role).putInt("auth_v", AUTH_V).remove("tq_cache").apply();
+                String role = "member", shown = "";
+                try { JSONObject r = new JSONObject(new String(readAll(h.getInputStream()), StandardCharsets.UTF_8)); role = r.optString("role", "member"); shown = r.optString("name", ""); } catch (Exception ignored) { }
+                android.content.SharedPreferences.Editor ed = prefs(c).edit().putString("cookie", token).putString("role", role).putInt("auth_v", AUTH_V).remove("tq_cache");
+                // Ashish Team (2 Dec 2026): members log in with their ID — the server answers with the name to show.
+                if (BuildConfig.IS_AAROHI && role.equals("member") && !shown.isEmpty()) ed.putString("member", shown);
+                ed.apply();
                 MAIN.post(() -> done.ok(true));
             } catch (Exception e) { MAIN.post(() -> done.fail(e)); }
         });

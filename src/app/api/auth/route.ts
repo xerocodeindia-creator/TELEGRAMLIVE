@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import crypto from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import { touchMember } from "@/lib/team";
+import { ACCOUNTS_ON, listAccounts, accountLogin } from "@/lib/accounts";
 
 const cookieName = "aarohi_admin_session";
 function b64(s: string) { return Buffer.from(s).toString("base64url"); }
@@ -43,13 +44,24 @@ export async function POST(req: Request) {
   const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
   // Ashish Team master admin (27 Nov 2026): separate password, Aarohi only (env AAROHI_MASTER_PASSWORD).
   const master = process.env.AAROHI_MASTER_PASSWORD || ""; // per Vercel project: each bot has its own admin password
-  let role = "";
+  let role = "", who = name;
   if (master && same(master, given)) role = "master";
+  else if (ACCOUNTS_ON && body.app === true && name) {
+    // Ashish Team (2 Dec 2026): the "name" box is the member's own ID; his password is checked against his ID.
+    const acc = await accountLogin(name, given).catch(() => null);
+    if (acc) { role = "member"; who = acc.name; }
+    else {
+      const ids = await listAccounts().catch(() => []);
+      if (ids.length) return NextResponse.json({ error: "Wrong ID or password. Ask the admin for your ID." }, { status: 401 });
+      if (same(password, given)) role = "member"; // no IDs made yet: old team login still works
+    }
+  }
   else if (same(password, given)) role = name && body.app === true ? "member" : "web";
   if (!role) return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
-  const token = sessionValue(secret, role, role === "master" ? name || "Admin" : name);
-  if (role === "member") waitUntil(touchMember(name).catch(() => undefined));
-  const res = NextResponse.json({ authenticated: true, role, name: role === "master" ? name || "Admin" : name });
+  const shown = role === "master" ? name || "Admin" : who;
+  const token = sessionValue(secret, role, shown);
+  if (role === "member") waitUntil(touchMember(shown).catch(() => undefined));
+  const res = NextResponse.json({ authenticated: true, role, name: shown });
   res.cookies.set(cookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 8 * 60 * 60 });
   return res;
 }

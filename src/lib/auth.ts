@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
+import { memberAllowed } from "@/lib/accounts";
 
 const COOKIE = "aarohi_admin_session";
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
@@ -16,7 +17,12 @@ export async function requireAdmin() {
   const expected = sign(payload, secret);
   const a = Buffer.from(sig), b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
-  try { return JSON.parse(Buffer.from(payload,"base64url").toString()).exp > Date.now(); } catch { return false; }
+  let p: any;
+  try { p = JSON.parse(Buffer.from(payload,"base64url").toString()); } catch { return false; }
+  if (!(p.exp > Date.now())) return false;
+  // Ashish Team (2 Dec 2026): a member whose ID the admin disabled / never made (once IDs exist) is logged out.
+  if (p.role === "member" && !(await memberAllowed(String(p.name || "")))) return false;
+  return true;
 }
 /** Who is logged in (27 Nov 2026). role: "master" (Ashish Team admin password), "member" (team app login with a name),
  *  "web" (website dashboard / old app sessions without a name). Only Aarohi uses master/member. */
