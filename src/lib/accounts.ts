@@ -24,7 +24,7 @@ export async function listAccounts(fresh = false): Promise<Account[]> {
 }
 
 export const normId = (v: unknown) => String(v ?? "").trim().toLowerCase();
-export const validId = (id: string) => /^[a-z0-9._-]{3,30}$/.test(id);
+export const validId = (id: string) => /^[a-z0-9._@-]{3,30}$/.test(id); // "@" allowed (4 Dec 2026: Jeetu@99 was refused)
 
 export function hashPassword(pw: string) {
   const salt = crypto.randomBytes(16).toString("hex");

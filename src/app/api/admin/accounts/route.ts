@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const pw = String(b.password ?? "");
   const name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
   const by = s.name || "Admin";
-  if (!validId(id)) return jsonError("ID: 3–30 letters / numbers (no spaces)");
+  if (!validId(id)) return jsonError("ID: 3–30 letters / numbers, only . _ - @ allowed (no spaces)");
   const list = await listAccounts(true);
   const existing = list.find(a => a.id === id);
   try {
