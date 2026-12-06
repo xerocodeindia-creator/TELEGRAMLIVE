@@ -6,3 +6,4 @@ team-app
 *.apk
 .env*
 tsconfig.tsbuildinfo
+tracker

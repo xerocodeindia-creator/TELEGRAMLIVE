@@ -1,0 +1,32 @@
+name: TheTask tracker image for Hostinger VPS (GHCR)
+
+on:
+  push:
+    branches: [main]
+    paths: ['tracker/**', '.github/workflows/tracker-image.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: tracker
+          push: true
+          tags: |
+            ghcr.io/xerocodeindia-creator/telegramlive:tracker-latest
+            ghcr.io/xerocodeindia-creator/telegramlive:tracker-${{ github.sha }}
+          cache-from: type=gha,scope=tracker
+          cache-to: type=gha,scope=tracker,mode=max
