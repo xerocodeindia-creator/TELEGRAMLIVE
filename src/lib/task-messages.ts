@@ -86,7 +86,7 @@ export function completionPlan(taskId: TaskId, completed: string[] = [], skipped
     const ANGEL = { current_task: "task_1_angel_one", flow_step: "task_1_active", next_task_allowed: true };
     if (taskId === "task_3") return { ...fixed, messages: [V3_HDFC_DONE] };
     const angelDone = completed.includes("task_1_angel_one") || skipped.includes("task_1_angel_one");
-    if (taskId === "task_2_choice_finx" && !angelDone) return { next: ANGEL, stampColumn: fixed.stampColumn, messages: ["Aapka 1st task complete ho gaya hai ✅", V4_ANGEL] };
+    if (taskId === "task_2_choice_finx" && !angelDone) return { next: ANGEL, stampColumn: fixed.stampColumn, messages: [WHATSAPP_GROUP, V4_ANGEL] };
     return { next: HDFC, stampColumn: fixed.stampColumn, messages: [V3_HDFC_PRE, V3_HDFC] };
   }
   if (isV3(taskOrder)) {
