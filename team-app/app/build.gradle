@@ -31,8 +31,9 @@ android {
             // 2 Dec 2026 (v2.2, versionCode 13): simpler rows, Payment Others + custom message, admin payment messages.
             // 2 Dec 2026 (v2.3, versionCode 14): full tab counts, All dates default, admin "See member chats", member chat privacy on send.
             // 2 Dec 2026 (v2.4, versionCode 15): own ID + password per team member, admin "👤 Team IDs".
-            versionCode 15; versionName "2.4"
-            buildConfigField "String", "BASE_URL", '"https://telegramlive.vercel.app"'
+            // 6 Dec 2026 (v2.5, versionCode 16): dashboard moved from Vercel to the Hostinger VPS (dash.srv2094861.hstgr.cloud).
+            versionCode 16; versionName "2.5"
+            buildConfigField "String", "BASE_URL", '"https://dash.srv2094861.hstgr.cloud"'
             buildConfigField "String", "BOT_NAME", '"Aarohi"'
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'
             buildConfigField "boolean", "IS_AAROHI", "true"
