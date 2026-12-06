@@ -1,0 +1,8 @@
+.git
+.github
+node_modules
+.next
+team-app
+*.apk
+.env*
+tsconfig.tsbuildinfo
