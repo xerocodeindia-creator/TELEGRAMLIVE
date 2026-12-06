@@ -74,7 +74,12 @@ export const TASKS = IS_AISHA
     ] as const);
 
 /** Task name for one client: Aarohi v3 users have HDFC SKY in the Task 3 slot. */
-export const taskNameFor = (i: number, c?: ClientRow): string => (!IS_AISHA && TASKS[i].id === "task_3" && c?.taskOrder === "v3" ? "HDFC SKY" : TASKS[i].name);
+export const taskNameFor = (i: number, c?: ClientRow): string => {
+  if (IS_AISHA) return TASKS[i].name;
+  // v4 (6 Dec 2026): 5paisa Alpha sits in the Task 2 slot (user does it first), HDFC SKY in Task 3.
+  if (c?.taskOrder === "v4") return TASKS[i].id === "task_2_choice_finx" ? "5paisa Alpha" : TASKS[i].id === "task_3" ? "HDFC SKY" : TASKS[i].name;
+  return TASKS[i].id === "task_3" && c?.taskOrder === "v3" ? "HDFC SKY" : TASKS[i].name;
+};
 
 /** How a task is named on screen: Aisha uses the app name, because the order differs per user. */
 export const taskTitle = (i: number) => (IS_AISHA ? TASKS[i].name : `Task ${i + 1}`);

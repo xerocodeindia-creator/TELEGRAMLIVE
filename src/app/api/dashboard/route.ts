@@ -16,6 +16,8 @@ function mapClient(r: Row) {
   try { const v = JSON.parse(String(r.completed_tasks || "[]")); if (Array.isArray(v)) completed = v.map(String); } catch {}
   // Aarohi v3 users finish HDFC SKY as "task_3_hdfc"; the dashboard shows it in the Task 3 slot.
   if (!IS_AISHA && completed.includes("task_3_hdfc") && !completed.includes("task_3")) completed.push("task_3");
+  // Aarohi v4 users (6 Dec 2026) finish 5paisa Alpha as "task_2_5paisa"; the dashboard shows it in the Task 2 slot.
+  if (!IS_AISHA && completed.includes("task_2_5paisa") && !completed.includes("task_2_choice_finx")) completed.push("task_2_choice_finx");
   let skipped: string[] = [];
   try { const v = JSON.parse(String(r.skipped_tasks || "[]")); if (Array.isArray(v)) skipped = v.map(String); } catch {}
   return {

@@ -41,6 +41,9 @@ export const V3_HDFC = "📌 TASK - 3\n\n📝 Name: HDFC SKY ✅\n\n💰 Reward:
 export const V3_HDFC_DONE = "✅ HDFC SKY task complete ho gaya hai! 🎉\n\nAapke teeno task complete ho gaye hain ✅\n\n📩 Aage ke updates WhatsApp group par milenge. Group join karke rakhein.\n\nNote: Account activation aur payment ka final status provider/admin ke update par depend karega.";
 /** Aarohi: is this client on the v3 order (HDFC SKY as Task 3)? */
 export const isV3 = (taskOrder?: string) => !IS_AISHA && String(taskOrder || "") === "v3";
+/** Aarohi v4 order (new users from 6 Dec 2026): 5paisa Alpha (id task_2_5paisa, Task 2 slot) → Angel One → HDFC SKY, ₹500 per task. */
+export const isV4 = (taskOrder?: string) => !IS_AISHA && String(taskOrder || "") === "v4";
+export const V4_ANGEL = "📌 TASK - 2\n\n📝 Name: ANGEL ONE ✅\n\n💰 Reward: ₹500\n\n🔗 Link: https://formtraceker.vercel.app/r/angeloneashu\n\n1️⃣ Link par click karein.\n2️⃣ Account opening process complete karein.\n3️⃣ Complete hone ke baad screenshot send karein.\n\n🤝 Process ke beech mein koi dikkat aaye toh tension na lein, screenshot bhejein. Main aapko step-by-step guide kar dungi.\n\n📍 Note: Agar aapka Angel One account pehle se hai, toh SKIP likhkar send karein.";
 
 /** Task 3 (Bajaj) is live for both bots (Aisha since 14 Nov 2026). */
 export const TASK3_ON_HOLD = false;
@@ -78,6 +81,14 @@ const ALL_DONE = "✅ Aapke saare tasks complete ho gaye hain! 🎉\n\n📩 Aage
  */
 export function completionPlan(taskId: TaskId, completed: string[] = [], skipped: string[] = [], taskOrder = ""): Plan {
   const fixed = TASK_COMPLETION[taskId];
+  if (isV4(taskOrder)) {
+    const HDFC = { current_task: "task_3_hdfc", flow_step: "task_3_active", next_task_allowed: true };
+    const ANGEL = { current_task: "task_1_angel_one", flow_step: "task_1_active", next_task_allowed: true };
+    if (taskId === "task_3") return { ...fixed, messages: [V3_HDFC_DONE] };
+    const angelDone = completed.includes("task_1_angel_one") || skipped.includes("task_1_angel_one");
+    if (taskId === "task_2_choice_finx" && !angelDone) return { next: ANGEL, stampColumn: fixed.stampColumn, messages: ["Aapka 1st task complete ho gaya hai ✅", V4_ANGEL] };
+    return { next: HDFC, stampColumn: fixed.stampColumn, messages: [V3_HDFC_PRE, V3_HDFC] };
+  }
   if (isV3(taskOrder)) {
     if (taskId === "task_1_angel_one") return { ...fixed, messages: [WHATSAPP_GROUP, V3_CHOICE] };
     if (taskId === "task_2_choice_finx") return { next: { current_task: "task_3_hdfc", flow_step: "task_3_active", next_task_allowed: true }, stampColumn: fixed.stampColumn, messages: [V3_HDFC_PRE, V3_HDFC] };
