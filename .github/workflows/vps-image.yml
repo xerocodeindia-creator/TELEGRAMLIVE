@@ -30,3 +30,15 @@ jobs:
             ghcr.io/xerocodeindia-creator/telegramlive:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Aisha dashboard (Team Dhruv): same code, bot name baked in at build time.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            NEXT_PUBLIC_BOT_NAME=Aisha
+          tags: |
+            ghcr.io/xerocodeindia-creator/telegramlive:aisha-latest
+            ghcr.io/xerocodeindia-creator/telegramlive:aisha-${{ github.sha }}
+          cache-from: type=gha,scope=aisha
+          cache-to: type=gha,mode=max,scope=aisha

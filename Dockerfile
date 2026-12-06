@@ -1,4 +1,4 @@
-# Aarohi dashboard for the Hostinger VPS (6 Dec 2026). No secrets here: every value comes from the container env at run time.
+# Aarohi + Aisha dashboards for the Hostinger VPS (6 Dec 2026). No secrets here: every value comes from the container env at run time.
 FROM node:20-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -7,6 +7,9 @@ RUN npm ci --no-audit --no-fund
 FROM node:20-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Bot name is baked in at build time (NEXT_PUBLIC_*). Empty = Aarohi (default image :latest); "Aisha" for :aisha-latest.
+ARG NEXT_PUBLIC_BOT_NAME=
+ENV NEXT_PUBLIC_BOT_NAME=$NEXT_PUBLIC_BOT_NAME
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

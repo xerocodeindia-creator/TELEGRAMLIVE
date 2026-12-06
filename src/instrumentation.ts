@@ -1,14 +1,15 @@
 // Runs once when the dashboard server starts (Hostinger VPS, 6 Dec 2026).
-// If the n8n webhook proxy secret is not set in the env, read it from the live Aarohi workflow's webhook path
+// If the n8n webhook proxy secret is not set in the env, read it from the live bot workflow's webhook path
 // through the n8n API, so the secret never has to be copied by hand. Vercel (env already set) is unaffected.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   if (process.env.N8N_TELEGRAM_IMAGE_PROXY_SECRET) return;
-  if ((process.env.NEXT_PUBLIC_BOT_NAME || "Aarohi").toLowerCase() === "aisha") return;
   const base = (process.env.N8N_BASE_URL || "").replace(/\/+$/, "");
   const key = process.env.N8N_API_KEY || "";
   if (!base || !key) return;
-  const workflowId = process.env.N8N_MAIN_WORKFLOW_ID || "mBXoiYFVr4ntrUAG";
+  // Aarohi: mBXoiYFVr4ntrUAG, Aisha: BqozSd0qGo8zd3ke (6 Dec 2026). N8N_MAIN_WORKFLOW_ID wins if set.
+  const isAisha = (process.env.NEXT_PUBLIC_BOT_NAME || "Aarohi").toLowerCase() === "aisha";
+  const workflowId = process.env.N8N_MAIN_WORKFLOW_ID || (isAisha ? "BqozSd0qGo8zd3ke" : "mBXoiYFVr4ntrUAG");
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       const r = await fetch(`${base}/api/v1/workflows/${workflowId}`, { headers: { "X-N8N-API-KEY": key }, cache: "no-store" });
