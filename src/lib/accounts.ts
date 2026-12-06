@@ -7,8 +7,9 @@ import { IS_AISHA } from "@/lib/brand";
 // pass_hash = scrypt (salt:hash, never the password), active = "1" / "0".
 // While the table is empty the old login (name + team password) still works; once the first ID exists,
 // members can only log in with their own ID and a disabled ID is logged out within a minute.
-export const ACCOUNTS_TABLE = "CHUd2yYZAH2nUYbZ";
-export const ACCOUNTS_ON = !IS_AISHA;
+// Team Dhruv v2.4 (6 Dec 2026): same, in aisha_team_accounts.
+export const ACCOUNTS_TABLE = IS_AISHA ? "5kleY7haHJ4OUUHO" : "CHUd2yYZAH2nUYbZ";
+export const ACCOUNTS_ON = true;
 export type Account = { id: string; name: string; active: boolean; hash: string };
 
 let cache: { at: number; list: Account[] } | null = null;

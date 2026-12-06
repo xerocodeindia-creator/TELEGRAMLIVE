@@ -198,7 +198,7 @@ public class AdminActivity extends Activity {
         bonus.setOnClickListener(v -> bonusDialog(""));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.topMargin = dp(8);
         body.addView(bonus, blp);
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V24) {
             // 2 Dec 2026: the message that goes after the payment screenshot — one per app, changed here.
             TextView pm = pill("⚙️ Payment messages (Choice / Angel / HDFC / Others)", Ui.OUT);
             pm.setGravity(Gravity.CENTER);
@@ -352,7 +352,7 @@ public class AdminActivity extends Activity {
         String[] opts = BuildConfig.V2
             ? new String[] { "🎯 Set daily target (now " + m.optInt("target") + ")", "➡ Give these users to another member", "↩ Take these users back (everyone sees them)" }
             : new String[] { "🎯 Daily target set karo (abhi " + m.optInt("target") + ")", "➡ Iske users dusre member ko do", "↩ Iske users wapas lo (sab dekh payenge)" };
-        if (BuildConfig.IS_AAROHI) { opts = java.util.Arrays.copyOf(opts, opts.length + 1); opts[opts.length - 1] = "👁 See " + name + "'s chats"; }
+        if (BuildConfig.V24) { opts = java.util.Arrays.copyOf(opts, opts.length + 1); opts[opts.length - 1] = "👁 See " + name + "'s chats"; }
         new AlertDialog.Builder(this).setTitle(name + " · " + m.optInt("assigned") + " users")
             .setItems(opts, (d, which) -> {
                 if (which == 3) { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name)); return; }
@@ -498,7 +498,7 @@ public class AdminActivity extends Activity {
             sync.run();
         }
         android.widget.Spinner appPick = new android.widget.Spinner(this);
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V24) {
             TextView lab = Ui.text(this, "Trade for which app? (tag on the user)", 13, Ui.MUTED, true);
             lab.setPadding(0, dp(10), 0, 0);
             box.addView(lab);
@@ -516,7 +516,7 @@ public class AdminActivity extends Activity {
                 bonusMode = id == 2 ? "followup" : id == 3 ? "custom" : "step1";
                 customText = msg.getText().toString();
                 resend = again.isChecked();
-                if (BuildConfig.IS_AAROHI) tradeApp = Math.max(0, appPick.getSelectedItemPosition());
+                if (BuildConfig.V24) tradeApp = Math.max(0, appPick.getSelectedItemPosition());
                 if (bonusMode.equals("custom") && customText.trim().isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); bonusDialog(et.getText().toString()); return; }
                 bonusDry(et.getText().toString());
             }).show();
@@ -526,7 +526,7 @@ public class AdminActivity extends Activity {
         JSONObject o = json("numbers", numbers, "mode", bonusMode, "step", step);
         try {
             if (bonusMode.equals("custom")) o.put("text", customText); else if (resend) o.put("resend", true);
-            if (BuildConfig.IS_AAROHI && tradeApp > 0 && !step.equals("test")) o.put("app", TRADE_APP_KEYS[tradeApp]);
+            if (BuildConfig.V24 && tradeApp > 0 && !step.equals("test")) o.put("app", TRADE_APP_KEYS[tradeApp]);
         } catch (Exception ignored) { }
         return o;
     }
@@ -541,7 +541,7 @@ public class AdminActivity extends Activity {
                 boolean en = BuildConfig.V2;
                 StringBuilder sb = new StringBuilder();
                 if (bonusMode.equals("custom")) sb.append("Message:\n").append(customText.trim()).append("\n\n");
-                if (BuildConfig.IS_AAROHI) sb.append(tradeApp > 0 ? "🏷 Tag: " + TRADE_APP_LABELS[tradeApp] + " trade pending\n" : "🏷 No app tag\n");
+                if (BuildConfig.V24) sb.append(tradeApp > 0 ? "🏷 Tag: " + TRADE_APP_LABELS[tradeApp] + " trade pending\n" : "🏷 No app tag\n");
                 sb.append(en ? "Pasted: " : "Paste kiye: ").append(j.optInt("parsed")).append(" numbers\n");
                 sb.append(en ? "✅ Will get it: " : "✅ Jayega: ").append(will).append("\n");
                 sb.append("⏭ Skip: ").append(sk == null ? 0 : sk.length()).append("\n");

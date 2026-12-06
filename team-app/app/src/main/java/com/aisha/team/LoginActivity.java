@@ -24,12 +24,12 @@ public class LoginActivity extends Activity {
 
         TextView title = Ui.text(this, BuildConfig.APP_TITLE, 26, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
-        TextView sub = Ui.text(this, BuildConfig.IS_AAROHI ? "Team member: your ID + password (from the admin)\nAdmin: admin password" : BuildConfig.TEAM_ADMIN ? Ui.t("Team member: your name + team password\nAdmin: admin password", "Team member: naam + team password\nAdmin: admin password") : Ui.t("Team login — dashboard password", "Team login — dashboard wala password"), 14, Ui.MUTED, false);
+        TextView sub = Ui.text(this, BuildConfig.V24 ? "Team member: your ID + password (from the admin)\nAdmin: admin password" : BuildConfig.TEAM_ADMIN ? Ui.t("Team member: your name + team password\nAdmin: admin password", "Team member: naam + team password\nAdmin: admin password") : Ui.t("Team login — dashboard password", "Team login — dashboard wala password"), 14, Ui.MUTED, false);
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 24));
 
         EditText member = new EditText(this);
-        member.setHint(BuildConfig.IS_AAROHI ? "Your ID" : Ui.t("Your name (team member)", "Aapka naam (team member)"));
+        member.setHint(BuildConfig.V24 ? "Your ID" : Ui.t("Your name (team member)", "Aapka naam (team member)"));
         member.setHintTextColor(Ui.MUTED);
         member.setTextColor(Ui.TEXT);
         member.setSingleLine(true);
@@ -61,7 +61,7 @@ public class LoginActivity extends Activity {
         Runnable submit = () -> {
             String p = pass.getText().toString();
             String who = member.getText().toString().trim();
-            if (who.isEmpty()) { err.setText(BuildConfig.IS_AAROHI ? "Enter your ID" : Ui.t("Enter your name", "Apna naam daaliye")); return; }
+            if (who.isEmpty()) { err.setText(BuildConfig.V24 ? "Enter your ID" : Ui.t("Enter your name", "Apna naam daaliye")); return; }
             if (p.isEmpty()) { err.setText(Ui.t("Enter the password", "Password daaliye")); return; }
             Api.setMemberName(this, who);
             go.setEnabled(false); go.setText(Ui.t("Logging in…", "Login ho raha…")); err.setText("");

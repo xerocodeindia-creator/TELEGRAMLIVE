@@ -132,9 +132,9 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => ({}));
   const phones = parseNumbers(String(b.numbers || ""));
   const app = TRADE_APPS_ON ? normApp(b.app) : "";
-  // Aarohi (2 Dec 2026): Bonus Ready + Angel app = the Angel bonus message only ("angel" mode in n8n):
+  // Aarohi (2 Dec 2026) + Team Dhruv v2.4 (6 Dec 2026, Aisha n8n "angel" mode): Bonus Ready + Angel app = the Angel bonus message only ("angel" mode in n8n):
   // the bot stays quiet after the user's reply (team handles), no hourly reminder.
-  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" ? "custom" : (!IS_AISHA && app === "angel" ? "angel" : "step1");
+  const mode = b.mode === "followup" ? "followup" : b.mode === "custom" ? "custom" : (app === "angel" ? "angel" : "step1");
   // "resend": also send to users who already got this campaign (Ashish Team + Team Dhruv, 1 Dec 2026).
   // Aisha's "Bonus Campaign - Split" already reads body.resend (step1 only; follow-up never skips bonus users).
   const resend = b.resend === true;
@@ -174,7 +174,7 @@ export async function POST(req: Request) {
         const plan = app ? await callCampaign({ phones, mode, dryRun: true, resend }).catch(() => null) : null;
         const j = await callCampaign({ phones, mode, dryRun: false, resend });
         const failedIds = new Set(((j.failed || []) as any[]).map(f => String(f.client_id || f.chatId || "")));
-        const tagged = plan ? await tagUsers(((plan.list || []) as any[]).map(x => String(x.client_id || "")).filter(id => /^\d+$/.test(id) && !failedIds.has(id)), app, by) : 0;
+        const tagged = plan ? await tagUsers(((plan.list || []) as any[]).map(x => String(x.client_id || x.chatId || "")).filter(id => /^\d+$/.test(id) && !failedIds.has(id)), app, by) : 0;
         msg = `✅ Bonus campaign (${mode === "followup" ? "follow-up" : "Bonus Ready"}) from the app — ${by}${resend ? " (incl. already sent)" : ""}${app ? " · " + APP_NAME[app] + " trade" : ""}\nNumbers: ${phones.length}\nSent: ${j.sent_count ?? 0}\nFail: ${j.failed_count ?? 0}${app ? "\nTagged " + APP_NAME[app] + ": " + tagged : ""}${(j.failed || []).length ? "\nFail IDs: " + (j.failed as any[]).slice(0, 15).map(f => f.client_id || f.chatId).join(", ") : ""}\nTime: ${Math.round((Date.now() - t0) / 1000)} sec`;
         console.log(`[admin-bonus] send ${mode} in=${phones.length} sent=${j.sent_count} failed=${j.failed_count} ${Date.now() - t0} ms`);
       } catch (e) {

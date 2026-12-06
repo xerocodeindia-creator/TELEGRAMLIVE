@@ -173,7 +173,7 @@ public class ChatActivity extends Activity {
         LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1);
         cell.rightMargin = Ui.dp(this, 6);
         LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(0, -2, 1);
-        String tags = BuildConfig.IS_AAROHI ? Ui.tradeTags(trades) : "";
+        String tags = BuildConfig.V24 ? Ui.tradeTags(trades) : "";
         if (!tags.isEmpty()) {
             TextView tg = Ui.text(this, tags, 13, 0xFFF2B84B, true);
             tg.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 4));
@@ -204,7 +204,7 @@ public class ChatActivity extends Activity {
 
     /** Done: Ashish Team asks which app the trade was done in (2 Dec 2026); Team Dhruv as before. */
     private void startDone() {
-        if (!BuildConfig.IS_AAROHI) { confirmStatus("done"); return; }
+        if (!BuildConfig.V24) { confirmStatus("done"); return; }
         String[] keys = { "choice", "angel", "hdfc", "others" };
         String[] labels = { "Choice", "Angel", "HDFC", "Others" };
         new AlertDialog.Builder(this).setTitle("✅ Trade done in which app?")
@@ -222,10 +222,10 @@ public class ChatActivity extends Activity {
                 JSONArray arr = j.optJSONArray("templates");
                 if (arr == null || arr.length() == 0) { Toast.makeText(ChatActivity.this, Ui.t("No campaign message is set", "Koi campaign message set nahi hai"), Toast.LENGTH_LONG).show(); return; }
                 paymentCustom = false;
-                if (arr.length() == 1 && !BuildConfig.IS_AAROHI) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
+                if (arr.length() == 1 && !BuildConfig.V24) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
                 String[] names = new String[arr.length()];
                 for (int i = 0; i < arr.length(); i++) names[i] = arr.optJSONObject(i).optString("name");
-                if (BuildConfig.IS_AAROHI) {
+                if (BuildConfig.V24) {
                     // Choice / Angel / HDFC / Others + "✍ Custom message" (then: for which app?)
                     String[] items = java.util.Arrays.copyOf(names, names.length + 1);
                     items[names.length] = "✍ Custom message";

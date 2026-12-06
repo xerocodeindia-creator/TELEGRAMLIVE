@@ -54,7 +54,7 @@ public class ListActivity extends Activity {
     // Activate tab: date of the last message. Payment / Done / Not Int tabs: date the status was set (1 Dec 2026).
     private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")} };
     // Ashish Team (2 Dec 2026): opens on All dates; Team Dhruv keeps This month (tests may change it).
-    static String DEFAULT_DATE = BuildConfig.IS_AAROHI ? "any" : "month";
+    static String DEFAULT_DATE = BuildConfig.V24 ? "any" : "month";
     private String dateKey = DEFAULT_DATE;
     private final List<TextView> dateChips = new ArrayList<>();
     private TextView filterBtn, clearBtn;
@@ -130,12 +130,12 @@ public class ListActivity extends Activity {
             TextView tv = Ui.text(this, t[1], 13, Ui.TEXT, true);
             tv.setGravity(Gravity.CENTER);
             tv.setSingleLine(true);
-            tv.setPadding(Ui.dp(this, BuildConfig.IS_AAROHI ? 2 : 4), Ui.dp(this, 6), Ui.dp(this, BuildConfig.IS_AAROHI ? 2 : 4), Ui.dp(this, 6));
+            tv.setPadding(Ui.dp(this, BuildConfig.V24 ? 2 : 4), Ui.dp(this, 6), Ui.dp(this, BuildConfig.V24 ? 2 : 4), Ui.dp(this, 6));
             String key = t[0];
             tv.setOnClickListener(v -> { tab = key; filter(); });
             tabViews.add(tv);
             // 2 Dec 2026: width follows the text (+ shared extra space) so "Activate 103" is never cut to "10".
-            tabRow.addView(tv, new LinearLayout.LayoutParams(BuildConfig.IS_AAROHI ? -2 : 0, -2, 1));
+            tabRow.addView(tv, new LinearLayout.LayoutParams(BuildConfig.V24 ? -2 : 0, -2, 1));
         }
         LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
         trp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 4));
@@ -452,7 +452,7 @@ public class ListActivity extends Activity {
             h.name.setText(u.name);
             h.time.setText(Ui.listTime(u.lastTime));
             h.time.setTextColor(u.unread > 0 ? Ui.GREEN : Ui.MUTED);
-            if (BuildConfig.IS_AAROHI) {
+            if (BuildConfig.V24) {
                 // Ashish Team (2 Dec 2026): last message always visible; app trade tags + status on their own line.
                 // Only what this user's message / trade is for — no app list, no reply status (2 Dec 2026, admin: keep it simple).
                 h.preview.setText(u.locked ? "🔒 Chat closed" : u.preview);

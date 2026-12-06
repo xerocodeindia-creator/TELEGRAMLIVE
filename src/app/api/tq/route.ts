@@ -65,7 +65,7 @@ async function messagesForChats(tableId: string, chatIds: string[], paths: strin
 async function viewFor(body: any, session: Session | null, bonusOnly = false, asMember = "") {
   const role = session?.role || "web";
   // Ashish Team (2 Dec 2026): the master admin opens one member's chats — only users given to that member.
-  if (role === "master" && asMember && !IS_AISHA) {
+  if (role === "master" && asMember) {
     if (bonusOnly) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
     return { ...body, users: (body.users as any[]).filter(u => sameName(u.assignedTo, asMember)), role, me: { name: asMember }, viewing: asMember };
   }

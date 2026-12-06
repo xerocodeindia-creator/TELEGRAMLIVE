@@ -1,10 +1,9 @@
-import { IS_AISHA } from "@/lib/brand";
-
 // Ashish Team (2 Dec 2026, Aarohi only): one user can need trades in more than one app.
 // client_progress.trade_apps keeps a small JSON map  app -> "pending" | "payment_sent" | "done",
 // e.g. {"choice":"done","angel":"pending"}. trade_status stays the user's overall status (tabs, lock, reports):
-// it becomes "done" only when no app is still pending / payment sent. Team Dhruv (Aisha) does not use this.
-export const TRADE_APPS_ON = !IS_AISHA;
+// it becomes "done" only when no app is still pending / payment sent. Team Dhruv (Aisha) too since v2.4 (6 Dec 2026,
+// aisha_client_progress.trade_apps).
+export const TRADE_APPS_ON = true;
 export const TRADE_APPS = ["choice", "angel", "hdfc", "others"] as const;
 export const PAY_APPS = ["choice", "angel", "hdfc"];
 export const APP_NAME: Record<string, string> = { choice: "Choice", angel: "Angel", hdfc: "HDFC", others: "Others" };

@@ -1,6 +1,6 @@
 import type { Row } from "@/lib/n8n";
 import { sameName } from "@/lib/auth";
-import { TEAM_APPS, IS_AISHA } from "@/lib/brand";
+import { TEAM_APPS } from "@/lib/brand";
 import { toMillis } from "@/lib/mappers";
 import { rangeFor, accounts, trades, inRange, type Range } from "@/lib/admin-data";
 import type { Member } from "@/lib/team";
@@ -37,7 +37,7 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   const lastEvent = (ev: string, who?: string) => {
     const m = new Map<string, (typeof tr)[number]>();
     // Ashish Team (2 Dec 2026): a user can have a trade in more than one app — count once per user AND app.
-    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who))) m.set(IS_AISHA ? x.id : x.id + "|" + (x.campaign || ""), x); });
+    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who))) m.set(x.id + "|" + (x.campaign || ""), x); });
     return [...m.values()].sort((a, b) => a.t - b.t).map(x => ({ id: x.id, name: x.name || String(byId.get(x.id)?.first_name || ""), phone: phoneOf(byId.get(x.id)), info: `${EVENT_NAME[x.event] || x.event}${x.by ? " · " + x.by : ""}${x.campaign ? " · " + x.campaign : ""}`, t: x.t }));
   };
   const trade = { payment: put("payment", lastEvent("payment_sent")), done: put("done", lastEvent("done")), notInt: put("notInt", lastEvent("not_interested")) };

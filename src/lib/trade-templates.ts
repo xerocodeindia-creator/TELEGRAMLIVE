@@ -15,22 +15,22 @@ const BASE: TradeTemplate[] = [
 
 // Ashish Team (2 Dec 2026): "Payment" asks which app the funds are for — Choice / Angel / HDFC / Others
 // (+ a custom message in the app). The admin can change each app's default message from the app (Admin → ⚙️):
-// saved in n8n table aarohi_trade_messages (client_id = app key, message). Team Dhruv keeps only Choice.
+// saved in n8n table aarohi_trade_messages (client_id = app key, message). Team Dhruv v2.4 (6 Dec 2026): same 4 apps,
+// saved in aisha_trade_messages.
 const BUY_STEPS = BASE[0].message;
-export const TRADE_TEMPLATES: TradeTemplate[] = IS_AISHA ? BASE : [
+export const TRADE_TEMPLATES: TradeTemplate[] = [
   { key: "choice", name: "Choice", message: BUY_STEPS },
   { key: "angel", name: "Angel", message: BUY_STEPS },
   { key: "hdfc", name: "HDFC", message: BUY_STEPS },
   { key: "others", name: "Others", message: BUY_STEPS },
 ];
-export const TRADE_MESSAGES_TABLE = "HEkaGwXG4Xvm7Z19";
+export const TRADE_MESSAGES_TABLE = IS_AISHA ? "vdl7EhHgquNtB18z" : "HEkaGwXG4Xvm7Z19";
 let saved: { at: number; map: Map<string, string> } | null = null;
 
 export function forgetSavedMessages() { saved = null; }
 
 /** Templates with the admin's saved messages (cached 60 s; on any error the defaults are used). */
 export async function getTemplates(): Promise<TradeTemplate[]> {
-  if (IS_AISHA) return TRADE_TEMPLATES;
   if (!saved || Date.now() - saved.at > 60_000) {
     try {
       const rows = await readRows(TRADE_MESSAGES_TABLE, { max: 50 });

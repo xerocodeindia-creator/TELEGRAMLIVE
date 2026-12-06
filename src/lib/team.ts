@@ -1,6 +1,5 @@
 import { n8nConfig, readRows, findByColumn, upsertByClientId, type Row } from "@/lib/n8n";
 import { getSession } from "@/lib/auth";
-import { IS_AISHA } from "@/lib/brand";
 import { waitUntil } from "@vercel/functions";
 
 // Ashish Team (Aarohi) team members: name, daily target, last login. n8n data table aarohi_team_members.
@@ -70,7 +69,7 @@ export function memberBlock(row: Row | undefined, role: string, name: string, is
  *  a Done user is refused, and an unassigned user becomes this member's (first one to message gets him).
  *  Master / website / Team Dhruv: always allowed, nothing changes. Returns an error text or "". */
 export async function memberGate(chatId: string): Promise<string> {
-  if (IS_AISHA) return "";
+  // Team Dhruv too since v2.4 (6 Dec 2026).
   const s = await getSession();
   if (!s || s.role !== "member") return "";
   const { tables } = n8nConfig();

@@ -200,7 +200,7 @@ public class AppFlowTest {
         View root = chat.getWindow().getDecorView();
         findText(root, "✅ Done").performClick();
         AlertDialog d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V24) {
             // Ashish Team (2 Dec 2026): first "Trade done in which app?" → Choice, then Yes.
             d.getListView().performItemClick(null, 0, 0);
             shadowOf(Looper.getMainLooper()).idle();
@@ -211,7 +211,7 @@ public class AppFlowTest {
         JSONObject call = server.statusCalls.get(0);
         assertEquals("7581773680", call.getString("chatId"));
         assertEquals("done", call.getString("status"));
-        if (BuildConfig.IS_AAROHI) assertEquals("choice", call.getString("app"));
+        if (BuildConfig.V24) assertEquals("choice", call.getString("app"));
         assertEquals("Rahul", call.getString("by"));
         if (BuildConfig.TEAM_ADMIN) {
             // Ashish Team: Done is final for a member — the chat closes (locked).
@@ -232,7 +232,7 @@ public class AppFlowTest {
         findText(lroot, "Done").performClick();
         assertEquals(List.of("Sofiya"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull("row shows who marked", findText(row, BuildConfig.IS_AAROHI ? "✅ Choice · Rahul" : "✅ Trade done · Rahul"));
+        assertNotNull("row shows who marked", findText(row, BuildConfig.V24 ? "✅ Choice · Rahul" : "✅ Trade done · Rahul"));
         c.pause().stop().destroy();
 
         // Undo (Ashish Team: a member can't; only the admin can)
@@ -374,7 +374,7 @@ public class AppFlowTest {
     }
 
     @Test public void aarohi_twoApps_doneInOneApp_keepsUserOpen_tagsAndLastMessageOnRow() throws Exception {
-        if (!BuildConfig.IS_AAROHI) return;
+        if (!BuildConfig.V24) return;
         loginSession("Rahul");
         server.trades.put("111", new JSONObject().put("choice", "pending").put("angel", "pending"));
         // List row: app tags + the user's last message both visible outside the chat
@@ -421,7 +421,7 @@ public class AppFlowTest {
         ChatActivity chat = cc.get();
         View root = chat.getWindow().getDecorView();
         findText(root, "💰 Payment").performClick();
-        if (BuildConfig.IS_AAROHI) {
+        if (BuildConfig.V24) {
             // "💰 Payment for which app?" → Choice (the list also has "✍ Custom message")
             waitFor("app picker", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
             AlertDialog ap = (AlertDialog) ShadowAlertDialog.getLatestDialog();
@@ -458,13 +458,13 @@ public class AppFlowTest {
         findText(lroot, "Payment").performClick();
         assertEquals(List.of("Ravi"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull(dump(row), findText(row, BuildConfig.IS_AAROHI ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
-        if (BuildConfig.IS_AAROHI) assertNotNull("last message still on the row" + dump(row), findText(row, "You: 💰 Payment screenshot"));
+        assertNotNull(dump(row), findText(row, BuildConfig.V24 ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
+        if (BuildConfig.V24) assertNotNull("last message still on the row" + dump(row), findText(row, "You: 💰 Payment screenshot"));
         c.pause().stop().destroy();
     }
 
     @Test public void aarohi_payment_customMessage_andAdminPaymentMessages() throws Exception {
-        if (!BuildConfig.IS_AAROHI) return;
+        if (!BuildConfig.V24) return;
         loginSession("Rahul");
         Intent in = new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "");
         ActivityController<ChatActivity> cc = Robolectric.buildActivity(ChatActivity.class, in).setup();
@@ -520,7 +520,7 @@ public class AppFlowTest {
     }
 
     @Test public void aarohi_adminSeesOneMembersChats_tabsShowFullCount_defaultAllDates() throws Exception {
-        if (!BuildConfig.IS_AAROHI) return;
+        if (!BuildConfig.V24) return;
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("cookie", FakeServer.TOKEN).putInt("auth_v", 2).putString("role", "master").putString("member", "Ashish").apply();
         ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         AdminActivity a = ac.get();
@@ -549,7 +549,7 @@ public class AppFlowTest {
     }
 
     @Test public void aarohi_memberLogsInWithId_andAdminCreatesIds() throws Exception {
-        if (!BuildConfig.IS_AAROHI) return;
+        if (!BuildConfig.V24) return;
         // Member: ID + password → name shown in the app comes from the server
         LoginActivity la = Robolectric.buildActivity(LoginActivity.class).setup().get();
         View root = la.getWindow().getDecorView();
@@ -710,7 +710,7 @@ public class AppFlowTest {
         AlertDialog b1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText && nums == null) nums = (EditText) t; // first box = numbers
         nums.setText("+91 98765 11111\n9876522222, 919876533333");
-        if (BuildConfig.IS_AAROHI) { for (View v : allViews(b1.getWindow().getDecorView())) if (v instanceof android.widget.Spinner) ((android.widget.Spinner) v).setSelection(2); } // Angel
+        if (BuildConfig.V24) { for (View v : allViews(b1.getWindow().getDecorView())) if (v instanceof android.widget.Spinner) ((android.widget.Spinner) v).setSelection(2); } // Angel
         b1.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         waitFor("dry run called", () -> server.bonusCalls.size() == 1);
         assertEquals("dry", server.bonusCalls.get(0).getString("step"));
@@ -726,7 +726,7 @@ public class AppFlowTest {
         waitFor("send called", () -> server.bonusCalls.size() == 2);
         assertEquals("send", server.bonusCalls.get(1).getString("step"));
         assertTrue(server.bonusCalls.get(1).getString("numbers").contains("98765 11111"));
-        if (BuildConfig.IS_AAROHI) { assertEquals("angel", server.bonusCalls.get(0).getString("app")); assertEquals("angel", server.bonusCalls.get(1).getString("app")); }
+        if (BuildConfig.V24) { assertEquals("angel", server.bonusCalls.get(0).getString("app")); assertEquals("angel", server.bonusCalls.get(1).getString("app")); }
         if (BuildConfig.V2) {
             // v2.0: custom message — own text to the pasted numbers
             shadowOf(android.os.Looper.getMainLooper()).idle();

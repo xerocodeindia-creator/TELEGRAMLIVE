@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
-import { IS_AISHA } from "@/lib/brand";
 import { upsertByClientId } from "@/lib/n8n";
 import { TRADE_TEMPLATES, TRADE_MESSAGES_TABLE, getTemplates, forgetSavedMessages } from "@/lib/trade-templates";
 
@@ -17,7 +16,6 @@ export async function GET() {
 export async function POST(req: Request) {
   const s = await getSession();
   if (!s || s.role !== "master") return jsonError("Admin only", 403);
-  if (IS_AISHA) return jsonError("Not available", 404);
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== new URL(req.url).host) return jsonError("Cross-origin request denied", 403);
   const b = await req.json().catch(() => ({}));
