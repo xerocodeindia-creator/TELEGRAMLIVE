@@ -41,6 +41,9 @@ export async function POST(request:Request){
    keptParams.push("subref="+affiliateId+"_"+perLeadSubId);
    redirectUrl=baseUrl+"?"+keptParams.join("&");
   }
+  // 7 Dec 2026: {last5} in a campaign's destination URL → last 5 digits of the lead's mobile number
+  // (e.g. source=san980_{last5} → source=san980_43210). Campaigns without {last5} are unchanged.
+  redirectUrl=redirectUrl.replace(/\{last5\}|%7Blast5%7D/gi,phone.slice(-5));
   return NextResponse.json({success:true,lead_id:data.id,redirect_url:redirectUrl});
  }catch(e){
   return NextResponse.json({error:e instanceof Error?e.message:"Unable to submit lead."},{status:500});
