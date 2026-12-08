@@ -147,6 +147,8 @@ export default function DashboardPage() {
       .then(d => { if (d?.messages) mergeMessages(d.messages); })
       .catch(() => historyLoaded.current.delete(selectedId));
   }, [selectedId, mergeMessages]);
+  // 8 Dec 2026: deep link ?chat=<telegram id> (used by watch.thetask.tech "Chat kholo").
+  useEffect(() => { try { const c = new URLSearchParams(location.search).get("chat"); if (c && /^\d+$/.test(c)) { setSelectedId(c); setMobileChatOpen(true); } } catch {} }, []);
 
   const chats: Chat[] = useMemo(() => {
     const ids = new Set<string>([...Object.keys(clients), ...Object.keys(messages)]);
