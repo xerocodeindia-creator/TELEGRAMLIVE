@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { getSession, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { upsertByClientId } from "@/lib/n8n";
 import { TRADE_TEMPLATES, TRADE_MESSAGES_TABLE, getTemplates, forgetSavedMessages } from "@/lib/trade-templates";
 
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const s = await getSession();
   if (!s || s.role !== "master") return jsonError("Admin only", 403);
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(req.url).host) return jsonError("Cross-origin request denied", 403);
+  if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);
   const b = await req.json().catch(() => ({}));
   const app = String(b.app || "");
   const message = String(b.message ?? "").trim();

@@ -1,3 +1,4 @@
+import { reqHost } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
   const secret = process.env.DASHBOARD_SESSION_SECRET;
   if (!password || !secret) return NextResponse.json({ error: "Admin login is not configured yet. Set server-side environment variables." }, { status: 503 });
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(req.url).host) return NextResponse.json({ error: "Cross-origin request denied." }, { status: 403 });
+  if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return NextResponse.json({ error: "Cross-origin request denied." }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
   const given = String(body.password || "");
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
 }
 export async function DELETE(req: Request) {
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(req.url).host) return NextResponse.json({ error: "Cross-origin request denied." }, { status: 403 });
+  if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return NextResponse.json({ error: "Cross-origin request denied." }, { status: 403 });
   const res = NextResponse.json({ authenticated: false });
   res.cookies.set(cookieName, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 0 });
   return res;

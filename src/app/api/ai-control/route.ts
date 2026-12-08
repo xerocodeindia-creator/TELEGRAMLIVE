@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { requireAdmin, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { n8nConfig, upsertByClientId, GLOBAL_CONTROL_ID } from "@/lib/n8n";
 import { BOT_NAME } from "@/lib/brand";
 
@@ -8,7 +8,7 @@ import { BOT_NAME } from "@/lib/brand";
 export async function POST(req: Request) {
   if (!(await requireAdmin())) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(req.url).host) return jsonError("Cross-origin request denied", 403);
+  if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);
 
   const body = await req.json().catch(() => ({}));
   const clientId = String(body.clientId || "").trim();

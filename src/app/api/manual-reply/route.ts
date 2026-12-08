@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { requireAdmin, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
 import { memberGate } from "@/lib/team";
 import { sendTelegram, logAdminMessage, pauseAfterHumanReply } from "@/lib/n8n";
@@ -7,7 +7,7 @@ import { sendTelegram, logAdminMessage, pauseAfterHumanReply } from "@/lib/n8n";
 export async function POST(req: Request) {
   if (!(await requireAdmin())) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(req.url).host) return jsonError("Cross-origin request denied", 403);
+  if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);
   const body = await req.json().catch(() => ({}));
   const chatId = String(body.chatId || "").trim();
   const text = String(body.text || "").replace(/\r\n/g, "\n").trim();

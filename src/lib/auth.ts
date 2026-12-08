@@ -43,3 +43,7 @@ export function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
 }
 export const privateJsonHeaders = { "Cache-Control": "no-store", "Vary": "Cookie" };
+/** 8 Dec 2026: host the browser used (behind Traefik / nginx proxy on the VPS req.url has the container host). */
+export function reqHost(req: Request) {
+  return (req.headers.get("x-forwarded-host") || req.headers.get("host") || new URL(req.url).host).split(",")[0].trim().toLowerCase();
+}

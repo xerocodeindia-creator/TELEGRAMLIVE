@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { getSession, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { ACCOUNTS_ON, listAccounts, saveAccount, hashPassword, normId, validId } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!s || s.role !== "master") return jsonError("Admin only", 403);
   if (!ACCOUNTS_ON) return jsonError("Not available", 404);
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(req.url).host) return jsonError("Cross-origin request denied", 403);
+  if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);
   const b = await req.json().catch(() => ({}));
   const action = String(b.action || "");
   const id = normId(b.id);
