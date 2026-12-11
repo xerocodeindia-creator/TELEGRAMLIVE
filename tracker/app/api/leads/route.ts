@@ -31,7 +31,8 @@ export async function POST(request:Request){
   let redirectUrl=String(form.target_url);
   // If the company destination URL already carries a fixed subref value (e.g. subref=8112, no {placeholder}),
   // keep the URL exactly as given and do not replace subref.
-  const fixedSubref=rawQuery.split("&").some(part=>{const [k,...v]=part.split("=");let key=k;try{key=decodeURIComponent(k)}catch{};const val=v.join("=");return key==="subref"&&val!==""&&!/[{}]|%7B|%7D/i.test(val)});
+  const fixedSubref=rawQuery.split("&").some(part=>{const [k,...v]=part.split("=");let key=k;try{key=decodeURIComponent(k)}catch{};const val=v.join("=");return key==="subref"&&val!==""&&(!/[{}]|%7B|%7D/i.test(val)||/\{last5\}|%7Blast5%7D/i.test(val))});
+  // 12 Dec 2026: a subref that carries {last5} (e.g. subref=7903_{last5}) is also kept as given; only {last5} is filled in below.
   if(affiliateId&&!fixedSubref){
    const keptParams=rawQuery.split("&").filter(Boolean).filter(part=>{
     const rawKey=part.split("=")[0];
