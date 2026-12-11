@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {randomBytes} from "crypto";
-import {q,one,isUnique,requireAdmin} from "@/lib/db";
+import {q,one,isUnique,requireAdmin,RESERVED} from "@/lib/db";
 export const runtime="nodejs";
 export async function GET(request:Request){
  if(!requireAdmin(request))return NextResponse.json({error:"Please sign in."},{status:401});
@@ -35,4 +35,20 @@ export async function DELETE(request:Request){
   await q("delete from tracking_links where id=$1",[id]);
   return NextResponse.json({ok:true,deleted:link.token});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not delete link."},{status:500})}
+}
+// 12 Dec 2026: rename a short link ending (go.thetask.tech/<ending>). Old ending stops working; leads and clicks stay.
+export async function PATCH(request:Request){
+ if(!requireAdmin(request))return NextResponse.json({error:"Please sign in."},{status:401});
+ try{
+  const b=await request.json().catch(()=>({}));const id=String(b.id||"").trim();const token=String(b.token||"").trim().toLowerCase();
+  if(!id||!token)return NextResponse.json({error:"Link id and new ending are required."},{status:400});
+  if(token.length<3||token.length>60||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(token))return NextResponse.json({error:"Link ending: 3-60 chhote letters, numbers aur hyphen (-) hi chalega."},{status:400});
+  if(RESERVED.has(token))return NextResponse.json({error:"Ye ending reserved hai, koi aur naam chuno."},{status:409});
+  const link=await one<{id:string;token:string}>("select id,token from tracking_links where id=$1",[id]);
+  if(!link)return NextResponse.json({error:"Link not found."},{status:404});
+  if(link.token===token)return NextResponse.json({ok:true,token,old:link.token});
+  try{await q("update tracking_links set token=$1 where id=$2",[token,id])}
+  catch(err){if(isUnique(err))return NextResponse.json({error:"Ye ending pehle se kisi aur link mein use ho rahi hai."},{status:409});throw err}
+  return NextResponse.json({ok:true,token,old:link.token});
+ }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not rename link."},{status:500})}
 }
