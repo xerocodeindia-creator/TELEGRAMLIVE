@@ -50,3 +50,37 @@ create index if not exists leads_created on leads(created_at desc);
 create index if not exists leads_form on leads(form_id);
 create index if not exists leads_click on leads((attribution->>'click_id'));
 create table if not exists logos(id text primary key, mime text not null, data bytea not null, created_at timestamptz not null default now());
+-- 18 Dec 2026: link change history. Every change to a campaign's destination link / slug / name, and every
+-- short-link create, rename or delete, is saved here with the time (DB triggers, so no change path is missed).
+create table if not exists change_log(
+ id bigserial primary key,
+ form_id uuid,
+ entity text not null,
+ field text not null,
+ old_value text,
+ new_value text,
+ changed_at timestamptz not null default now()
+);
+create index if not exists change_log_form on change_log(form_id,changed_at desc);
+create or replace function tt_log_form_change() returns trigger language plpgsql as $$
+begin
+ if new.target_url is distinct from old.target_url then insert into change_log(form_id,entity,field,old_value,new_value) values(new.id,'form','target_url',old.target_url,new.target_url); end if;
+ if new.slug is distinct from old.slug then insert into change_log(form_id,entity,field,old_value,new_value) values(new.id,'form','slug',old.slug,new.slug); end if;
+ if new.name is distinct from old.name then insert into change_log(form_id,entity,field,old_value,new_value) values(new.id,'form','name',old.name,new.name); end if;
+ if new.vendor_name is distinct from old.vendor_name then insert into change_log(form_id,entity,field,old_value,new_value) values(new.id,'form','vendor_name',old.vendor_name,new.vendor_name); end if;
+ return new;
+end $$;
+drop trigger if exists tt_forms_change on forms;
+create trigger tt_forms_change after update on forms for each row execute function tt_log_form_change();
+create or replace function tt_log_link_change() returns trigger language plpgsql as $$
+begin
+ if tg_op='INSERT' then insert into change_log(form_id,entity,field,old_value,new_value) values(new.form_id,'short_link','created',null,new.token);
+ elsif tg_op='DELETE' then insert into change_log(form_id,entity,field,old_value,new_value) values(old.form_id,'short_link','deleted',old.token,null); return old;
+ elsif new.token is distinct from old.token then insert into change_log(form_id,entity,field,old_value,new_value) values(new.form_id,'short_link','renamed',old.token,new.token);
+ end if;
+ return new;
+end $$;
+drop trigger if exists tt_links_change on tracking_links;
+create trigger tt_links_change after insert or update or delete on tracking_links for each row execute function tt_log_link_change();
+-- Starting point: the links as they were on 18 Dec 2026 (added once per campaign).
+insert into change_log(form_id,entity,field,old_value,new_value,changed_at) select f.id,'form','baseline',null,f.target_url,now() from forms f where f.created_at<'2026-12-19' and not exists(select 1 from change_log c where c.form_id=f.id and c.field='baseline');
