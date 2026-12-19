@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bot, LogOut, Moon, Sun, Hand, MessageCircle, LayoutGrid, WifiOff } from "lucide-react";
+import { Bot, LogOut, Moon, Sun, Hand, MessageCircle, LayoutGrid, WifiOff, IndianRupee } from "lucide-react";
 import styles from "./dashboard.module.css";
 import { ChatList } from "@/components/ChatList";
 import { ChatView, type ProofInput, type PhotoInput } from "@/components/ChatView";
@@ -291,6 +291,7 @@ export default function DashboardPage() {
         <nav className={styles.viewTabs}>
           <button className={view === "chats" ? styles.viewTabActive : styles.viewTab} onClick={() => setView("chats")}><MessageCircle size={16} /><span>Chats</span>{totalUnread > 0 && <b>{totalUnread}</b>}</button>
           <button className={view === "pipeline" ? styles.viewTabActive : styles.viewTab} onClick={() => setView("pipeline")}><LayoutGrid size={16} /><span>Tasks</span></button>
+          {!IS_AISHA && <a className={styles.viewTab} href="/revenue"><IndianRupee size={16} /><span>Revenue</span></a>}
         </nav>
         <div className={styles.topRight}>
           <button className={human ? styles.globalOff : styles.globalOn} onClick={toggleGlobal} disabled={globalBusy || !connected} title={human ? "Click karke AI wapas ON karo" : "Click karke AI sabke liye band karo (Human mode)"}>
