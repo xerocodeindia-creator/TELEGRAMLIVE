@@ -11,7 +11,7 @@ import { BOT_NAME, IS_AISHA } from "@/lib/brand";
 
 const POLL_VISIBLE = 1500;
 // Task 1 / Task 2 / Task 3 link messages (bot or admin). The first one marks the user as "qualified".
-const TASK_LINK_RE = IS_AISHA ? /Name:\s*HDFC SKY|Name:\s*CHOICE/i : /Name:\s*ANGEL ONE|TASK\s*-\s*2|TASK\s*-\s*3/i;
+const TASK_LINK_RE = IS_AISHA ? /Name:\s*ANGEL ONE|Name:\s*CHOICE|Name:\s*STOCKO|Name:\s*HDFC SKY/i : /Name:\s*ANGEL ONE|TASK\s*-\s*2|TASK\s*-\s*3/i;
 const POLL_HIDDEN = 8000;
 
 type Derived = { lastIn?: Msg; taskMsgIdx: number; lastOut: number; days: string[] };
