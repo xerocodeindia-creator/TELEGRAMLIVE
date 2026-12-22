@@ -13,19 +13,21 @@ export const REVENUE_ON = !IS_AISHA;
 export type AppRate = { app: string; report: number; trade: number; tradeRs: number; nonTradeRs: number };
 export type DayFix = Record<string, { opened?: number; reported?: number; traded?: number }>;
 
-// Ashish's numbers (19 Dec 2026). Percent values: report% of opened, trade% of reported.
+// Ashish's numbers (22 Dec 2026, replaces 19 Dec). Percent values: report% of opened, trade% of reported.
 export const DEFAULT_RATES: AppRate[] = [
-  { app: "Angel One", report: 25, trade: 40, tradeRs: 400, nonTradeRs: 300 },
+  { app: "Angel One", report: 25, trade: 50, tradeRs: 400, nonTradeRs: 300 },
   { app: "Choice FinX", report: 80, trade: 50, tradeRs: 300, nonTradeRs: 0 },
-  { app: "Stocko", report: 30, trade: 0, tradeRs: 0, nonTradeRs: 120 },
+  { app: "Upstox", report: 50, trade: 0, tradeRs: 0, nonTradeRs: 300 },
+  { app: "Stocko", report: 25, trade: 0, tradeRs: 0, nonTradeRs: 200 },
   { app: "HDFC SKY", report: 50, trade: 0, tradeRs: 0, nonTradeRs: 120 },
   { app: "5paisa", report: 0, trade: 0, tradeRs: 0, nonTradeRs: 0 },
   { app: "Bajaj", report: 0, trade: 0, tradeRs: 0, nonTradeRs: 0 },
 ];
 
-/** Which app a user's Task 3 slot was: Stocko / HDFC SKY from completed_tasks, else by task order. */
+/** Which app a user's Task 3 slot was: Upstox / Stocko / HDFC SKY from completed_tasks, else by task order. */
 function app3(c: Row) {
   const done = String(c.completed_tasks || "");
+  if (done.includes("task_3_upstox")) return "Upstox";
   if (done.includes("task_3_stocko")) return "Stocko";
   if (done.includes("task_3_hdfc")) return "HDFC SKY";
   return ["v3", "v4", "v5"].includes(String(c.task_order || "")) ? "HDFC SKY" : "Bajaj";

@@ -12,7 +12,7 @@ type DayFix = Record<string, Fix>;
 type Data = { range: { from: string; to: string; label: string }; counts: Record<string, Record<string, number>>; rates: AppRate[]; fixes: Record<string, DayFix> };
 type Calc = { opened: number; reported: number; traded: number; rs: number; edited: boolean };
 
-const COLORS: Record<string, string> = { "Angel One": "#1f8f5a", "Choice FinX": "#3b6fd8", "Stocko": "#e0892b", "HDFC SKY": "#8a4bd0", "5paisa": "#d04b6f", "Bajaj": "#5f6b7a" };
+const COLORS: Record<string, string> = { "Angel One": "#1f8f5a", "Choice FinX": "#3b6fd8", "Upstox": "#5a3fd6", "Stocko": "#e0892b", "HDFC SKY": "#8a4bd0", "5paisa": "#d04b6f", "Bajaj": "#5f6b7a" };
 const color = (app: string) => COLORS[app] || "#5f6b7a";
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 const n1 = (n: number) => Math.round(n).toLocaleString("en-IN");
@@ -77,7 +77,7 @@ export default function RevenuePage() {
     for (let d = data.range.from; d <= data.range.to && days.length < 400; d = addDays(d, 1)) days.push(d);
     const seen = new Set<string>();
     for (const d of days) { for (const a of Object.keys(data.counts[d] || {})) seen.add(a); for (const a of Object.keys(data.fixes[d] || {})) seen.add(a); }
-    const apps = data.rates.map(r => r.app).filter(a => seen.has(a) || (rateOf.get(a)!.report > 0 && ["Angel One", "Choice FinX", "Stocko", "HDFC SKY"].includes(a)));
+    const apps = data.rates.map(r => r.app).filter(a => seen.has(a) || (rateOf.get(a)!.report > 0 && ["Angel One", "Choice FinX", "Upstox", "Stocko", "HDFC SKY"].includes(a)));
     for (const a of seen) if (!apps.includes(a)) apps.push(a);
     const rows = days.map(d => {
       const per: Record<string, Calc> = {};
