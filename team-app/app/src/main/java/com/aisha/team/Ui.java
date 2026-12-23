@@ -21,17 +21,18 @@ final class Ui {
 
     static void look(boolean glass) {
         G = glass;
-        BG = G ? 0xFF1F484B : 0xFF0F141D;
-        CARD = G ? 0x2EFFFFFF : 0xFF172030;
-        TEXT = G ? 0xFFF4FAF9 : 0xFFE6ECF7;
-        MUTED = G ? 0xFFC3D5D3 : 0xFF8A97AE;
-        ACCENT = G ? 0xFFBDEFE0 : 0xFF5AA8F0;
-        GREEN = G ? 0xFF178A5C : 0xFF2FBF71;
-        GREEN_TEXT = G ? 0xFF93F2C4 : GREEN;
-        OUT = G ? 0xFF07363A : 0xFF2B5BB8;
-        IN = G ? 0x3DFFFFFF : 0xFF1E293B;
+        // v3.3 (24 Dec 2026): Ashish Team admin uses the dark look (black, dark tiles, blue accent) instead of teal glass.
+        BG = G ? 0xFF000000 : 0xFF0F141D;
+        CARD = G ? 0xFF1C1C1E : 0xFF172030;
+        TEXT = G ? 0xFFFFFFFF : 0xFFE6ECF7;
+        MUTED = G ? 0xFF8E8E93 : 0xFF8A97AE;
+        ACCENT = G ? 0xFF5AB8FF : 0xFF5AA8F0;
+        GREEN = G ? 0xFF1F9D5F : 0xFF2FBF71;
+        GREEN_TEXT = G ? 0xFF34C77B : GREEN;
+        OUT = G ? 0xFF1E96FF : 0xFF2B5BB8;
+        IN = G ? 0xFF2C2C2E : 0xFF1E293B;
         SEL = G ? 0xFFFFFFFF : OUT;
-        SEL_TEXT = G ? 0xFF07363A : 0xFFFFFFFF;
+        SEL_TEXT = G ? 0xFF000000 : 0xFFFFFFFF;
     }
 
     /** Call first in every onCreate: picks the look for who is logged in. */

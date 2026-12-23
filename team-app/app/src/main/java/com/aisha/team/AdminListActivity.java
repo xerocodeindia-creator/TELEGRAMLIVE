@@ -143,7 +143,9 @@ public class AdminListActivity extends Activity {
         root.addView(copyAll, clp);
         setContentView(root);
 
-        Api.get(this, "/api/admin/list?range=" + range + "&key=" + Api.enc(key == null ? "" : key), new Api.Done<JSONObject>() {
+        String q = getIntent().getStringExtra("query");
+        String rq = q != null && !q.isEmpty() ? q : "range=" + range;
+        Api.get(this, "/api/admin/list?" + rq + "&key=" + Api.enc(key == null ? "" : key), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) { fill(j); }
             public void fail(Exception e) {
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(AdminListActivity.this, LoginActivity.class)); finish(); return; }

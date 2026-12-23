@@ -675,21 +675,8 @@ public class AppFlowTest {
         if (BuildConfig.V2) {
             // v2.0: tap a number → the users behind it, with phone numbers
             findText(ar, "17").performClick();
-            if (Ui.G) {
-                // Ashish Team (glass, v3.x): the list is a dialog
-                waitFor("list asked", () -> server.listCalls.size() == 1);
-                assertTrue(server.listCalls.get(0), server.listCalls.get(0).contains("key=accounts"));
-                waitFor("list shown", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing() && ((AlertDialog) ShadowAlertDialog.getLatestDialog()).getListView() != null);
-                AlertDialog ld = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-                assertEquals(2, ld.getListView().getAdapter().getCount());
-                assertTrue(ld.getListView().getAdapter().getItem(0).toString().contains("9000011111"));
-                ld.getButton(AlertDialog.BUTTON_NEUTRAL).performClick();
-                shadowOf(Looper.getMainLooper()).idle();
-                android.content.ClipboardManager cm = (android.content.ClipboardManager) ac.get().getSystemService(Context.CLIPBOARD_SERVICE);
-                assertNotNull("numbers copied", cm.getPrimaryClip());
-                assertEquals("9000011111\n9000022222", cm.getPrimaryClip().getItemAt(0).getText().toString());
-            } else {
-                // Team Dhruv v2.7: the list opens on its own dark screen
+            {
+                // v2.7 / v3.3: the list opens on its own dark screen (both apps)
             Intent li = shadowOf(ac.get()).getNextStartedActivity();
             assertEquals(AdminListActivity.class.getName(), li.getComponent().getClassName());
             assertEquals("accounts", li.getStringExtra("key"));

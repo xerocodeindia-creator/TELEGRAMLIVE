@@ -21,8 +21,9 @@ import org.json.JSONObject;
 /** Ashish Team v3.0 (24 Dec 2026): teal glass look (gradient, see-through cards, Poppins), icons, bar chart, date range picker.
  *  Fonts and icons live in src/aarohi; without them (Team Dhruv) everything falls back to the system look. */
 final class Glass {
-    static final int INK = 0xFF07292C, INK2 = 0xFF35565A, DEEP = 0xFF07363A;
-    static final int CHOICE = 0xFF07363A, ANGEL = 0xFFE9862B;
+    // v3.3 (24 Dec 2026): admin asked for the dark look (like Team Dhruv v2.7) — black page, dark tiles, blue accent. Names kept, colors changed.
+    static final int INK = 0xFFFFFFFF, INK2 = 0xFF8E8E93, DEEP = 0xFF1E96FF;
+    static final int CHOICE = 0xFF1E96FF, ANGEL = 0xFFF29A3B;
 
     private static Typeface reg, bold;
     static Typeface font(Context c, boolean b) {
@@ -33,18 +34,18 @@ final class Glass {
         return b ? bold : reg;
     }
 
-    static Drawable background() { return new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ 0xFF55797A, 0xFF2A5558, 0xFF1A4144, 0xFF23504F, 0xFF486D6C }); }
+    static Drawable background() { return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ 0xFF0E3A50, 0xFF000000, 0xFF000000, 0xFF000000 }); }
 
     /** Bright glass card (dark text on it). */
     static GradientDrawable light(float r) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ 0xE6E3ECEA, 0xCCB9CAC8, 0xD9CBD8D6 });
-        g.setCornerRadius(r); g.setStroke(2, 0x66FFFFFF);
+        GradientDrawable g = new GradientDrawable(); g.setColor(0xFF1C1C1E);
+        g.setCornerRadius(r); g.setStroke(2, 0xFF2C2C2E);
         return g;
     }
     /** Faint glass (white text on it). */
     static GradientDrawable tint(float r) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ 0x40FFFFFF, 0x1FFFFFFF });
-        g.setCornerRadius(r); g.setStroke(2, 0x26FFFFFF);
+        GradientDrawable g = new GradientDrawable(); g.setColor(0xFF1C1C1E);
+        g.setCornerRadius(r); g.setStroke(2, 0xFF2C2C2E);
         return g;
     }
 
@@ -117,7 +118,7 @@ final class Glass {
         Bar(Context c, float f, int color) { super(c); this.f = Math.max(0, Math.min(1, f)); this.color = color; }
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth();
-            p.setColor(0x2607292C); c.drawRoundRect(new RectF(0, 0, w, h), h / 2, h / 2, p);
+            p.setColor(0x33FFFFFF); c.drawRoundRect(new RectF(0, 0, w, h), h / 2, h / 2, p);
             if (f > 0) { p.setColor(color); c.drawRoundRect(new RectF(0, 0, Math.max(h, w * f), h), h / 2, h / 2, p); }
         }
     }
@@ -139,7 +140,7 @@ final class Glass {
                 int[] v = { o.optInt("choice"), o.optInt("angel") }, col = { CHOICE, ANGEL };
                 for (int k = 0; k < 2; k++) {
                     float left = k == 0 ? cx - bw - gap / 2 : cx + gap / 2, h = v[k] == 0 ? gap : Math.max(gap * 2, (base - topPad) * v[k] / max);
-                    p.setColor(v[k] == 0 ? 0x3307292C : col[k]);
+                    p.setColor(v[k] == 0 ? 0x33FFFFFF : col[k]);
                     c.drawRoundRect(new RectF(left, base - h, left + bw, base), Math.min(r, h / 2), Math.min(r, h / 2), p);
                     if (v[k] > 0) { p.setColor(INK); c.drawText(String.valueOf(v[k]), left + bw / 2, base - h - Ui.dp(getContext(), 4), p); }
                 }

@@ -46,7 +46,7 @@ public class DarkShotTest {
 
     @Test public void adminScreens() throws Exception {
         String dir = System.getProperty("darkshots");
-        Assume.assumeTrue(dir != null && !dir.isEmpty() && !BuildConfig.IS_AAROHI);
+        Assume.assumeTrue(dir != null && !dir.isEmpty());
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("cookie", FakeServer.TOKEN).putString("role", "master").putInt("auth_v", Api.AUTH_V).apply();
         View a = Robolectric.buildActivity(AdminActivity.class).setup().get().getWindow().getDecorView();
@@ -55,7 +55,7 @@ public class DarkShotTest {
         draw(content, 1233, 2673, dir + "/admin.png");
         java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>(); q.add(content); android.widget.ScrollView sv = null;
         while (!q.isEmpty()) { View x = q.poll(); if (x instanceof android.widget.ScrollView) { sv = (android.widget.ScrollView) x; break; } if (x instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) x).getChildCount(); i++) q.add(((ViewGroup) x).getChildAt(i)); }
-        draw(sv.getChildAt(0), 1233, 0, dir + "/admin_full.png");
+        if (sv != null) draw(sv.getChildAt(0), 1233, 0, dir + "/admin_full.png");
 
         Intent li = new Intent(ctx, AdminListActivity.class).putExtra("key", "task:1").putExtra("title", "Task 1").putExtra("range", "yesterday").putExtra("count", 2);
         View l = Robolectric.buildActivity(AdminListActivity.class, li).setup().get().getWindow().getDecorView();

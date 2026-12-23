@@ -342,7 +342,7 @@ public class AdminActivity extends Activity {
         LinearLayout nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setPadding(dp(6), dp(6), dp(6), dp(6));
-        nav.setBackground(Ui.round(0xFF04272A, dp(32)));
+        nav.setBackground(Ui.tile(this, 0xFF1C1C1E, 0xFF2C2C2E, 32));
         nav.setElevation(dp(8));
         LinearLayout home = new LinearLayout(this);
         home.setGravity(Gravity.CENTER);
@@ -492,7 +492,7 @@ public class AdminActivity extends Activity {
         return c;
     }
 
-    private static final int DONE = 0xFF0B5E3C, FUNDS = 0xFF7A4300, NOT = 0xFF94201E;
+    private static final int DONE = 0xFF34C77B, FUNDS = 0xFFF2B84B, NOT = 0xFFFF6B6B; // v3.3 dark look
 
     private static String suffix(String a) { return a.isEmpty() ? "" : ":" + a; }
     private static String appTitle(String a) { return a.isEmpty() ? "All apps" : a.equals("other") ? "Other" : Ui.appName(a); }
@@ -582,7 +582,7 @@ public class AdminActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(7), dp(7), dp(16), dp(7));
         r.setBackground(Glass.tint(dp(26)));
-        r.addView(Glass.circle(this, icon, 0x4007363A, 0xFFFFFFFF, 38));
+        r.addView(Glass.circle(this, icon, 0x331E96FF, 0xFFFFFFFF, 38));
         TextView t = Ui.text(this, label, 14, Ui.TEXT, true);
         t.setPadding(dp(12), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
@@ -812,44 +812,8 @@ public class AdminActivity extends Activity {
 
     /** v2.7 (24 Dec 2026): the list opens on its own clean screen (search, app chips, call / WhatsApp / copy). */
     private void showList(String key, String title, int n) {
-        // v2.7 (24 Dec 2026): Team Dhruv opens the clean dark list screen; Ashish Team (glass, v3.x) keeps its own list as it is.
-        if (!Ui.G) { startActivity(new Intent(this, AdminListActivity.class).putExtra("key", key).putExtra("title", title).putExtra("range", range).putExtra("count", n)); return; }
-        Toast.makeText(this, "Loading " + n + "…", Toast.LENGTH_SHORT).show();
-        Api.get(this, "/api/admin/list?" + rangeQuery() + "&key=" + Api.enc(key), new Api.Done<JSONObject>() {
-            public void ok(JSONObject j) {
-                JSONArray rows = j.optJSONArray("rows");
-                int cnt = rows == null ? 0 : rows.length();
-                String[] lines = new String[cnt];
-                StringBuilder nums = new StringBuilder();
-                for (int i = 0; i < cnt; i++) {
-                    JSONObject o = rows.optJSONObject(i);
-                    String ph = o.optString("phone");
-                    long t = o.optLong("t");
-                    lines[i] = (i + 1) + ". " + o.optString("name") + "  —  " + (ph.isEmpty() ? "no number" : ph) + "\n     " + o.optString("info") + (t > 0 ? " · " + Ui.listTime(t) : "");
-                    if (!ph.isEmpty()) nums.append(ph).append("\n");
-                }
-                JSONObject r = j.optJSONObject("range");
-                AlertDialog.Builder ab = new AlertDialog.Builder(AdminActivity.this)
-                    .setTitle(title + " — " + cnt + (r == null ? "" : " (" + r.optString("label") + ")"))
-                    .setPositiveButton("Close", null);
-                if (cnt == 0) ab.setMessage("Nobody in this list.");
-                else {
-                    ab.setItems(lines, (d, w) -> {
-                        JSONObject o = rows.optJSONObject(w);
-                        startActivity(new Intent(AdminActivity.this, ChatActivity.class).putExtra("id", o.optString("id")).putExtra("name", o.optString("name")).putExtra("phone", o.optString("phone")).putExtra("apps", "")
-                            .putExtra("tradeStatus", o.optString("status")).putExtra("tradeBy", o.optString("statusBy")).putExtra("tradeAt", Ui.parse(o.optString("statusAt"))));
-                    });
-                    String all = nums.toString().trim();
-                    ab.setNeutralButton("Copy numbers", (d, w) -> {
-                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText("numbers", all));
-                        Toast.makeText(AdminActivity.this, "Numbers copied ✅", Toast.LENGTH_SHORT).show();
-                    });
-                }
-                ab.show();
-            }
-            public void fail(Exception e) { Toast.makeText(AdminActivity.this, "Could not load the list: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
-        });
+        // v2.7 / v3.3 (24 Dec 2026): both apps open the clean dark list screen (Ashish Team passes its custom dates too).
+        startActivity(new Intent(this, AdminListActivity.class).putExtra("key", key).putExtra("title", title).putExtra("range", range).putExtra("count", n).putExtra("query", Ui.G ? rangeQuery() : ""));
     }
 
     // ---------- Bonus campaign (28 Nov 2026) + custom message (Ashish Team v2.0, 1 Dec 2026) ----------

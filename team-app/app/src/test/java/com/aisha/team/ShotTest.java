@@ -51,10 +51,14 @@ public class ShotTest {
         View r = a.getWindow().getDecorView();
         idle(30);
         assertNotNull(find(r, "58")); assertNotNull(find(r, "49"));
-        find(r, "41").performClick(); idle(15);
-        assertTrue(server.listCalls.toString(), server.listCalls.get(0).contains("done%3Achoice") || server.listCalls.get(0).contains("done:choice"));
-        find(r, "30").performClick(); idle(15); // Ashu: open users 30 or Angel done 30
-        org.robolectric.shadows.ShadowAlertDialog.getLatestDialog().dismiss();
+        // v3.3: a number opens the list screen (AdminListActivity) with the same key and dates.
+        find(r, "41").performClick(); idle(5);
+        android.content.Intent li = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+        assertEquals(AdminListActivity.class.getName(), li.getComponent().getClassName());
+        assertTrue(li.getStringExtra("key"), li.getStringExtra("key").contains("done:choice"));
+        assertTrue(li.getStringExtra("query"), li.getStringExtra("query").startsWith("range="));
+        find(r, "30").performClick(); idle(5); // Ashu: open users 30 or Angel done 30
+        assertEquals(AdminListActivity.class.getName(), org.robolectric.Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());
         find(r, "Custom").performClick(); idle(3);
         android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog();
         find(d.getWindow().getDecorView(), "From").performClick(); idle(3);
@@ -64,7 +68,7 @@ public class ShotTest {
         d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertTrue(server.log.toString(), server.log.stream().anyMatch(x -> x.contains("range=custom&from=2026-11-27&to=" + Ui.day(System.currentTimeMillis()))));
         assertNotNull(find(r, "27 Nov – "));
-        assertTrue("admin gets the glass look", Ui.G);
+        assertTrue("admin gets the admin (dark) look", Ui.G);
         // Older dashboard without the split: joint numbers, not zeros.
         java.lang.reflect.Method render = AdminActivity.class.getDeclaredMethod("render", JSONObject.class); render.setAccessible(true);
         render.invoke(a, new JSONObject("{\"trade\":{\"payment\":107,\"done\":100,\"notInt\":4},\"members\":[{\"name\":\"Abhay\",\"payment\":66,\"done\":61}]}"));
