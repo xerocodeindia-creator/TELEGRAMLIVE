@@ -27,6 +27,7 @@ public class ShotTest {
         server.trades.put("222", new JSONObject().put("choice", "pending"));
         ListActivity l = Robolectric.buildActivity(ListActivity.class).setup().get();
         for (int i = 0; i < 60; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); }
+        assertFalse("team members keep the old look", Ui.G); assertEquals(0xFF0F141D, Ui.BG);
         save(l.getWindow().getDecorView(), out + "/list.png");
         ChatActivity c = Robolectric.buildActivity(ChatActivity.class, new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "").putExtra("trades", server.trades.get("111").toString())).setup().get();
         for (int i = 0; i < 60; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); }
@@ -63,6 +64,11 @@ public class ShotTest {
         d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertTrue(server.log.toString(), server.log.stream().anyMatch(x -> x.contains("range=custom&from=2026-11-27&to=" + Ui.day(System.currentTimeMillis()))));
         assertNotNull(find(r, "27 Nov – "));
+        assertTrue("admin gets the glass look", Ui.G);
+        // Older dashboard without the split: joint numbers, not zeros.
+        java.lang.reflect.Method render = AdminActivity.class.getDeclaredMethod("render", JSONObject.class); render.setAccessible(true);
+        render.invoke(a, new JSONObject("{\"trade\":{\"payment\":107,\"done\":100,\"notInt\":4},\"members\":[{\"name\":\"Abhay\",\"payment\":66,\"done\":61}]}"));
+        assertNotNull(find(r, "107")); assertNotNull(find(r, "All apps")); assertNotNull(find(r, "66"));
         String out = System.getenv("SHOT_DIR"); if (out == null) return;
         find(r, "Today").performClick(); idle(15);
         int w = 720; v0(r, w, 1500, out + "/admin.png");

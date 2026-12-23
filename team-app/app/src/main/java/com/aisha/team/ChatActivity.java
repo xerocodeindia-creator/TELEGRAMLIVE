@@ -61,6 +61,7 @@ public class ChatActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
+        Ui.use(this);
         super.onCreate(b);
         chatId = getIntent().getStringExtra("id");
         name = getIntent().getStringExtra("name");

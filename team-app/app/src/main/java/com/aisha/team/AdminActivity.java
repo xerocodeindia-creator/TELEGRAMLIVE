@@ -34,6 +34,7 @@ public class AdminActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
+        Ui.use(this);
         super.onCreate(b);
         if (!Api.hasSession(this) || !Api.isMaster(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Ui.G) { glassShell(); return; }
@@ -375,8 +376,10 @@ public class AdminActivity extends Activity {
 
         head("Trade / Funds", null, null);
         JSONObject split = j.optJSONObject("tradeByApp");
-        for (String a : new String[]{ "choice", "angel", "hdfc", "other" }) {
-            JSONObject o = split == null ? null : split.optJSONObject(a);
+        // An older dashboard does not send the split yet: show its joint numbers as "All apps", never a wrong 0.
+        if (split == null) { JSONObject all = j.optJSONObject("trade"); tradeCard("", all == null ? new JSONObject() : all); }
+        else for (String a : new String[]{ "choice", "angel", "hdfc", "other" }) {
+            JSONObject o = split.optJSONObject(a);
             boolean main = a.equals("choice") || a.equals("angel");
             if (!main && (o == null || o.optInt("payment") + o.optInt("done") + o.optInt("notInt") == 0)) continue; // HDFC / Other only when used
             tradeCard(a, o == null ? new JSONObject() : o);
@@ -451,7 +454,8 @@ public class AdminActivity extends Activity {
 
     private static final int DONE = 0xFF0B5E3C, FUNDS = 0xFF7A4300, NOT = 0xFF94201E;
 
-    private static String appTitle(String a) { return a.equals("other") ? "Other" : Ui.appName(a); }
+    private static String suffix(String a) { return a.isEmpty() ? "" : ":" + a; }
+    private static String appTitle(String a) { return a.isEmpty() ? "All apps" : a.equals("other") ? "Other" : Ui.appName(a); }
 
     private void tradeCard(String a, JSONObject o) {
         LinearLayout c = glassCard();
@@ -472,9 +476,9 @@ public class AdminActivity extends Activity {
         LinearLayout n = new LinearLayout(this);
         n.setPadding(0, dp(10), 0, dp(10));
         String t = appTitle(a) + " — ";
-        n.addView(number("Funds sent", pay, 24, FUNDS, "payment:" + a, t + "funds sent"), new LinearLayout.LayoutParams(0, -2, 1));
-        n.addView(number("Trade done", done, 24, DONE, "done:" + a, t + "trade done"), new LinearLayout.LayoutParams(0, -2, 1));
-        n.addView(number("Not interested", o.optInt("notInt"), 24, NOT, "notInt:" + a, t + "not interested"), new LinearLayout.LayoutParams(0, -2, 1));
+        n.addView(number("Funds sent", pay, 24, FUNDS, "payment" + suffix(a), t + "funds sent"), new LinearLayout.LayoutParams(0, -2, 1));
+        n.addView(number("Trade done", done, 24, DONE, "done" + suffix(a), t + "trade done"), new LinearLayout.LayoutParams(0, -2, 1));
+        n.addView(number("Not interested", o.optInt("notInt"), 24, NOT, "notInt" + suffix(a), t + "not interested"), new LinearLayout.LayoutParams(0, -2, 1));
         c.addView(n);
         c.addView(new Glass.Bar(this, pay == 0 ? 0 : done / (float) pay, a.equals("angel") ? Glass.ANGEL : Glass.CHOICE), new LinearLayout.LayoutParams(-1, dp(7)));
     }
@@ -504,10 +508,10 @@ public class AdminActivity extends Activity {
         c.addView(h);
         if (tg > 0) { LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(6)); pl.topMargin = dp(10); c.addView(new Glass.Bar(this, today / (float) tg, DONE), pl); }
         JSONObject by = m.optJSONObject("byApp");
-        for (String a : new String[]{ "choice", "angel", "hdfc", "other" }) {
-            JSONObject o = by == null ? null : by.optJSONObject(a);
+        for (String a : by == null ? new String[]{ "" } : new String[]{ "choice", "angel", "hdfc", "other" }) {
+            JSONObject o = by == null ? m : by.optJSONObject(a);
             if (o == null) o = new JSONObject();
-            if (!a.equals("choice") && !a.equals("angel") && o.optInt("payment") + o.optInt("done") + o.optInt("notInt") == 0) continue;
+            if (!a.isEmpty() && !a.equals("choice") && !a.equals("angel") && o.optInt("payment") + o.optInt("done") + o.optInt("notInt") == 0) continue;
             LinearLayout b = new LinearLayout(this);
             b.setGravity(Gravity.CENTER_VERTICAL);
             b.setPadding(dp(12), dp(8), dp(8), dp(8));
@@ -518,9 +522,9 @@ public class AdminActivity extends Activity {
             b.addView(d, dl);
             b.addView(Ui.text(this, appTitle(a), 14, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1.1f));
             String k = "member:" + name + ":", t = name + " — " + appTitle(a) + " ";
-            b.addView(number("Funds", o.optInt("payment"), 17, FUNDS, k + "payment:" + a, t + "funds sent"), new LinearLayout.LayoutParams(0, -2, 1));
-            b.addView(number("Done", o.optInt("done"), 17, DONE, k + "done:" + a, t + "trade done"), new LinearLayout.LayoutParams(0, -2, 1));
-            b.addView(number("Not int", o.optInt("notInt"), 17, NOT, k + "notInt:" + a, t + "not interested"), new LinearLayout.LayoutParams(0, -2, 1));
+            b.addView(number("Funds", o.optInt("payment"), 17, FUNDS, k + "payment" + suffix(a), t + "funds sent"), new LinearLayout.LayoutParams(0, -2, 1));
+            b.addView(number("Done", o.optInt("done"), 17, DONE, k + "done" + suffix(a), t + "trade done"), new LinearLayout.LayoutParams(0, -2, 1));
+            b.addView(number("Not int", o.optInt("notInt"), 17, NOT, k + "notInt" + suffix(a), t + "not interested"), new LinearLayout.LayoutParams(0, -2, 1));
             c.addView(b, bl);
         }
     }

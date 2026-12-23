@@ -38,7 +38,8 @@ android {
             // 6 Dec 2026 (v2.6, versionCode 17): own domain dash.thetask.tech (old hstgr.cloud link still works).
             // 24 Dec 2026 (v2.7, versionCode 18): app tags in brackets with words, e.g. [⏳ Choice: Pending]  [✅ Angel: Done].
             // 24 Dec 2026 (v3.0, versionCode 19): glass theme, custom dates, Choice / Angel apart in funds and per member, 7-day chart, bottom bar.
-            versionCode 19; versionName "3.0"
+            // v3.1 (versionCode 20): the glass look only for the admin login; team members keep the old look.
+            versionCode 20; versionName "3.1"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'

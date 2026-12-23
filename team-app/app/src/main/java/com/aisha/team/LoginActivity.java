@@ -14,6 +14,7 @@ import android.widget.TextView;
 public class LoginActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
+        Ui.use(this);
         super.onCreate(b);
         int pad = Ui.dp(this, 24);
         LinearLayout root = new LinearLayout(this);

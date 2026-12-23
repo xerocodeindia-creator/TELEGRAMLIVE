@@ -1,6 +1,6 @@
 <resources>
-    <!-- Ashish Team v3.0 (24 Dec 2026): glass theme. Team Dhruv keeps src/main/res/values/styles.xml. -->
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+    <!-- Ashish Team v3.0 (24 Dec 2026): glass theme for the admin login only. Team members use AppTheme from src/main/res/values/styles.xml. -->
+    <style name="GlassTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#4C7071</item>
         <item name="android:navigationBarColor">#1A4144</item>
         <item name="android:windowBackground">#1F484B</item>

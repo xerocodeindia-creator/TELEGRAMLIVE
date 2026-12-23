@@ -69,6 +69,7 @@ public class ListActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
+        Ui.use(this);
         super.onCreate(b);
         if (!Api.hasSession(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Api.isMaster(this) && !getIntent().getBooleanExtra("fromAdmin", false)) { startActivity(new Intent(this, AdminActivity.class)); finish(); return; }
