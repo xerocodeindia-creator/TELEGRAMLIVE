@@ -6,6 +6,7 @@ import { warmAdmin } from "@/lib/admin-data";
 import { n8nConfig, readRows, listRows, type Row } from "@/lib/n8n";
 import { toMillis, mapMessage } from "@/lib/mappers";
 import { IS_AISHA } from "@/lib/brand";
+import { noteReply } from "@/lib/reply-times";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -146,6 +147,15 @@ export async function GET(req: Request) {
       let lastOut = -1;
       for (let i = list.length - 1; i >= 0; i--) if (list[i].direction !== "in") { lastOut = i; break; }
       const unread = list.slice(lastOut + 1).filter(m => m.direction === "in").length;
+      // Ashish Team (24 Dec 2026): "Replied" = a message from the user after the last bonus message (bonus_status is set to
+      // step2 / angel already when the message is sent, so it cannot say who answered).
+      let shownBonus = bonus;
+      if (!IS_AISHA && bonus) {
+        const lastIn = Math.max(0, ...list.filter(m => m.direction === "in").map(m => toMillis(m.time)));
+        const sent = [...list].reverse().find(m => m.direction !== "in" && String(m.text || "").includes("Bonus Ready"));
+        if (lastIn) noteReply(id, lastIn);
+        shownBonus = lastIn > (sent ? toMillis(sent.time) : 0) ? "step2" : "step1";
+      }
       users.push({
         id,
         name: String(r.first_name || "Telegram user"),
@@ -153,7 +163,7 @@ export async function GET(req: Request) {
         apps: (IS_AISHA
           ? [completed.includes("task_2_choice_finx") ? "Choice" : "", completed.includes("task_1_angel_one") ? "HDFC" : "", completed.includes("task_3") ? "3rd (Axis)" : ""]
           : [completed.includes("task_1_angel_one") ? "Angel One" : "", completed.includes("task_2_5paisa") ? "5paisa Alpha" : completed.includes("task_2_choice_finx") ? "Choice FinX" : "", completed.includes("task_3_hdfc") ? "HDFC SKY" : completed.includes("task_3") ? "Bajaj" : ""]).filter(Boolean),
-        bonus,
+        bonus: shownBonus,
         // "" = in the Trade Qualified list; "done" / "not_interested" = moved out by the team.
         tradeStatus: String(r.trade_status || ""),
         tradeStatusAt: String(r.trade_status_at || ""),

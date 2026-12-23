@@ -39,7 +39,8 @@ android {
             // 24 Dec 2026 (v2.7, versionCode 18): app tags in brackets with words, e.g. [⏳ Choice: Pending]  [✅ Angel: Done].
             // 24 Dec 2026 (v3.0, versionCode 19): glass theme, custom dates, Choice / Angel apart in funds and per member, 7-day chart, bottom bar.
             // v3.1 (versionCode 20): the glass look only for the admin login; team members keep the old look.
-            versionCode 20; versionName "3.1"
+            // v3.2 (versionCode 21): Give users / Take back show the full open count, not only the chosen dates.
+            versionCode 21; versionName "3.2"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'

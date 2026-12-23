@@ -4,11 +4,12 @@ import { TEAM_APPS, IS_AISHA } from "@/lib/brand";
 import { toMillis } from "@/lib/mappers";
 import { rangeFor, accounts, trades, inRange, istDay, type Range } from "@/lib/admin-data";
 import type { Member } from "@/lib/team";
+import { lastReply } from "@/lib/reply-times";
 
 // Ashish Team master admin numbers (1 Dec 2026). Every number follows the chosen date filter, and every number
 // has a list behind it (/api/admin/list?key=…) so the admin can tap it and see exactly those people + phone numbers.
 export type ListRow = { id: string; name: string; phone: string; info: string; t: number; status?: string; statusBy?: string; statusAt?: string };
-type Data = { from?: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number> };
+type Data = { from?: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number>; bonusTimes?: Map<string, number[]> };
 
 const phoneOf = (c?: Row) => String(c?.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
 // Ashish Team v3.0 (24 Dec 2026): funds / done / not interested are shown per trade app, never mixed.
@@ -65,17 +66,25 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   const status = (c: Row) => String(c.trade_status || "");
   const bonusAll = d.clients.filter(c => String(c.bonus_status || "") && /^\d+$/.test(String(c.client_id || "")));
   // Team Dhruv too (1 Dec 2026): Aisha logs the send in aisha_conversation_messages (event_key …_out_bonus_step1_…).
-  const bonusIn = bonusAll.filter(c => inRange(d.bonusSent.get(String(c.client_id)) || 0, r));
+  // Ashish Team (24 Dec 2026): a second bonus (Angel after Choice) counts on its own day too, and "Replied" is a real
+  // message from the user after it. bonus_status is only the fallback until the first chat load after a restart.
+  const sentAt = (c: Row) => { const id = String(c.client_id); return (IS_AISHA ? undefined : d.bonusTimes?.get(id)?.filter(t => inRange(t, r)).sort((a, b) => a - b)[0]) || d.bonusSent.get(id) || 0; };
+  const replied = (c: Row) => IS_AISHA || !lastReply.size ? c.bonus_status === "step2" : (lastReply.get(String(c.client_id)) || 0) > sentAt(c);
+  const bonusIn = bonusAll.filter(c => inRange(sentAt(c), r));
   const bRow = (c: Row) => ({ id: String(c.client_id), name: String(c.first_name || ""), phone: phoneOf(c),
-    info: [c.bonus_status === "step2" ? "Replied" : "No reply", status(c) ? EVENT_NAME[status(c)] || status(c) : "Open", String(c.assigned_to || "") ? "👤 " + c.assigned_to : ""].filter(Boolean).join(" · "),
-    t: d.bonusSent.get(String(c.client_id)) || 0 });
+    info: [replied(c) ? "Replied" : "No reply", status(c) ? EVENT_NAME[status(c)] || status(c) : "Open", String(c.assigned_to || "") ? "👤 " + c.assigned_to : ""].filter(Boolean).join(" · "),
+    t: sentAt(c) });
   const open = bonusIn.filter(c => !["done", "not_interested"].includes(status(c)));
+  const openAll = bonusAll.filter(c => !["done", "not_interested"].includes(status(c)));
   const bonus = {
     total: put("bonus:sent", bonusIn.map(bRow)),
-    replied: put("bonus:replied", bonusIn.filter(c => c.bonus_status === "step2").map(bRow)),
-    noReply: put("bonus:noReply", bonusIn.filter(c => c.bonus_status === "step1").map(bRow)),
+    replied: put("bonus:replied", bonusIn.filter(replied).map(bRow)),
+    noReply: put("bonus:noReply", bonusIn.filter(c => IS_AISHA ? c.bonus_status === "step1" : !replied(c)).map(bRow)),
     active: put("bonus:open", open.map(bRow)),
     unassigned: put("bonus:unassigned", open.filter(c => !String(c.assigned_to || "").trim()).map(bRow)),
+    // "Give users" works on every open user, not only on the chosen dates: the app shows these numbers before it asks "Sure?".
+    allActive: openAll.length,
+    allUnassigned: openAll.filter(c => !String(c.assigned_to || "").trim()).length,
   };
 
   // Team members (same date filter). "Open users" = bonus users of this range given to the member and not finished.
@@ -95,6 +104,7 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
       payment: put(k("payment"), lastEvent("payment_sent", n)),
       done: put(k("done"), lastEvent("done", n)),
       notInt: put(k("notInt"), lastEvent("not_interested", n)),
+      openAll: openAll.filter(c => sameName(String(c.assigned_to || ""), n)).length,
       byApp: perApp(`member:${n}:`, n),
       target: members.find(m => sameName(m.name, n))?.target || 0,
       todayDone,

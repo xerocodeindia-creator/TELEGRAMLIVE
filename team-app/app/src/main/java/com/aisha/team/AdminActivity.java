@@ -653,7 +653,7 @@ public class AdminActivity extends Activity {
                 for (int i = 0; i < arr.length; i++) if (on[i]) pick.put(arr[i]);
                 if (pick.length() == 0) { Toast.makeText(this, Ui.t("No member chosen", "Koi member nahi chuna"), Toast.LENGTH_SHORT).show(); return; }
                 JSONObject bo = last == null ? null : last.optJSONObject("bonus");
-                int un = bo == null ? 0 : bo.optInt("unassigned"), act = bo == null ? 0 : bo.optInt("active");
+                int un = bo == null ? 0 : bo.optInt("allUnassigned", bo.optInt("unassigned")), act = bo == null ? 0 : bo.optInt("allActive", bo.optInt("active"));
                 String[] scopes = { Ui.t("Only users not given to anyone (", "Sirf jo kisi ko nahi diye (") + un + ")", Ui.t("All open users again (", "Sab open users dobara baanto (") + act + ")" };
                 new AlertDialog.Builder(this).setTitle(Ui.t("Which users?", "Kaun se users?"))
                     .setItems(scopes, (d2, which) -> {
@@ -670,16 +670,17 @@ public class AdminActivity extends Activity {
 
     private void memberDialog(JSONObject m) {
         String name = m.optString("name");
+        int open = m.optInt("openAll", m.optInt("assigned")); // every open user of his: that is what Give / Take back changes
         String[] opts = BuildConfig.V2
             ? new String[] { "🎯 Set daily target (now " + m.optInt("target") + ")", "➡ Give these users to another member", "↩ Take these users back (everyone sees them)" }
             : new String[] { "🎯 Daily target set karo (abhi " + m.optInt("target") + ")", "➡ Iske users dusre member ko do", "↩ Iske users wapas lo (sab dekh payenge)" };
         if (BuildConfig.V24) { opts = java.util.Arrays.copyOf(opts, opts.length + 1); opts[opts.length - 1] = "👁 See " + name + "'s chats"; }
-        new AlertDialog.Builder(this).setTitle(name + " · " + m.optInt("assigned") + " users")
+        new AlertDialog.Builder(this).setTitle(name + " · " + open + " open users")
             .setItems(opts, (d, which) -> {
                 if (which == 3) { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name)); return; }
                 if (which == 0) targetDialog(name, m.optInt("target"));
-                else if (which == 1) moveDialog(name, m.optInt("assigned"));
-                else new AlertDialog.Builder(this).setMessage(BuildConfig.V2 ? "Take back " + name + "'s open users? Everyone will see them." : name + " ke " + m.optInt("assigned") + " open users wapas lein? Woh sab members ko dikhenge.")
+                else if (which == 1) moveDialog(name, open);
+                else new AlertDialog.Builder(this).setMessage(BuildConfig.V2 ? "Take back " + name + "'s " + open + " open users? Everyone will see them." : name + " ke " + open + " open users wapas lein? Woh sab members ko dikhenge.")
                     .setNegativeButton(Ui.t("No", "Nahi"), null)
                     .setPositiveButton(Ui.t("Yes", "Haan"), (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
             }).show();

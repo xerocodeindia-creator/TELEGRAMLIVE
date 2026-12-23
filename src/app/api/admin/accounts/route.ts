@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
+import { forgetMembers } from "@/lib/team";
 import { ACCOUNTS_ON, listAccounts, saveAccount, hashPassword, normId, validId } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
       await saveAccount(id, { active: action === "enable" ? "1" : "0" }, by);
     } else return jsonError("Unknown action");
     console.log(`[accounts] ${action} ${id} by ${by}`);
+    forgetMembers();
     const fresh = await listAccounts(true);
     return NextResponse.json({ ok: true, accounts: fresh.map(a => ({ id: a.id, name: a.name, active: a.active })) }, { headers: privateJsonHeaders });
   } catch (e) {

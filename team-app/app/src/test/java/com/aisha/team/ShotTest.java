@@ -68,6 +68,11 @@ public class ShotTest {
         // Older dashboard without the split: joint numbers, not zeros.
         java.lang.reflect.Method render = AdminActivity.class.getDeclaredMethod("render", JSONObject.class); render.setAccessible(true);
         render.invoke(a, new JSONObject("{\"trade\":{\"payment\":107,\"done\":100,\"notInt\":4},\"members\":[{\"name\":\"Abhay\",\"payment\":66,\"done\":61}]}"));
+        // Member menu: the count is every open user (openAll), because Give / Take back changes all of them.
+        java.lang.reflect.Method md = AdminActivity.class.getDeclaredMethod("memberDialog", JSONObject.class); md.setAccessible(true);
+        md.invoke(a, new JSONObject("{\"name\":\"Abhay\",\"assigned\":2,\"openAll\":171}"));
+        android.app.AlertDialog mm = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog();
+        assertNotNull(find(mm.getWindow().getDecorView(), "Abhay · 171 open users")); mm.dismiss();
         assertNotNull(find(r, "107")); assertNotNull(find(r, "All apps")); assertNotNull(find(r, "66"));
         String out = System.getenv("SHOT_DIR"); if (out == null) return;
         find(r, "Today").performClick(); idle(15);

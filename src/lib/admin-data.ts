@@ -35,7 +35,7 @@ const APPS = TEAM_APPS;
 // Speed (28 Nov 2026): one shared data set covers every range button (this month + last 7 days), read in parallel
 // (one small query per day + per task/bonus column instead of ~14 pages one after another), kept 2 min, and refreshed
 // in the background (stale-while-revalidate + keep-warm ping), so Aaj / Kal / 7 din / Mahina open at once.
-type Data = { from: string; at: number; clients: Row[]; history: Row[]; bonusSent: Map<string, number> };
+type Data = { from: string; at: number; clients: Row[]; history: Row[]; bonusSent: Map<string, number>; bonusTimes: Map<string, number[]> };
 let data: Data | null = null;
 let loadingP: Promise<Data> | null = null;
 
@@ -68,8 +68,8 @@ async function readClients(from: string): Promise<Row[]> {
 
 /** When each user first got the Bonus Ready message (n8n "Bonus Campaign - Log" rows, task_id bonus_campaign). 1 Dec 2026:
  *  the admin bonus numbers follow the chosen date filter, so a bonus user counts on the day the message went out. */
-async function readBonusSent(): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+async function readBonusSent(): Promise<{ first: Map<string, number>; all: Map<string, number[]> }> {
+  const out = new Map<string, number>(), all = new Map<string, number[]>();
   // Aisha (Team Dhruv): "Bonus Campaign - Log" writes task_id "" and event_key "<chat>_out_bonus_step1_<msg id>" (both modes).
   const filters = IS_AISHA
     ? [{ columnName: "event_key", condition: "like", value: "%_out_bonus_step1_%" }, { columnName: "direction", condition: "eq", value: "outbound" }]
@@ -79,9 +79,10 @@ async function readBonusSent(): Promise<Map<string, number>> {
     if (String(r.send_status || "sent") !== "sent") continue;
     const id = String(r.chat_id || r.user_id || "");
     const t = toMillis(r.event_time) || toMillis(r.createdAt);
+    if (id && t) all.set(id, [...(all.get(id) || []), t]);
     if (id && t && (!out.has(id) || t < out.get(id)!)) out.set(id, t);
   }
-  return out;
+  return { first: out, all };
 }
 
 async function readAll(from: string): Promise<Data> {
@@ -94,8 +95,8 @@ async function readAll(from: string): Promise<Data> {
     readRows(TRADE_HISTORY_TABLE, { filter: histFilter, max: 20000 }).catch(() => [] as Row[]),
     readBonusSent(),
   ]);
-  console.log(`[admin-data] read from ${from}: clients=${clients.length} history=${history.length} bonusSent=${bonusSent.size} ${Date.now() - t0} ms`);
-  return { from, at: Date.now(), clients, history, bonusSent };
+  console.log(`[admin-data] read from ${from}: clients=${clients.length} history=${history.length} bonusSent=${bonusSent.first.size} ${Date.now() - t0} ms`);
+  return { from, at: Date.now(), clients, history, bonusSent: bonusSent.first, bonusTimes: bonusSent.all };
 }
 
 /** Earliest day any range button needs: start of this month or 6 days ago, whichever is earlier. */
@@ -115,7 +116,7 @@ export function patchAssigned(changes: Map<string, string>) {
 /** Warm the shared data in the background (keep-warm ping). */
 export function warmAdmin() { if (!data || Date.now() - data.at > 90000) return refresh(coverFrom()).then(() => undefined); return Promise.resolve(); }
 
-export async function loadData(r: Range, fresh = false): Promise<{ from: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number> }> {
+export async function loadData(r: Range, fresh = false): Promise<{ from: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number>; bonusTimes: Map<string, number[]> }> {
   const need = r.from < coverFrom() ? r.from : coverFrom();
   if (fresh) return refresh(data && data.from < need ? data.from : need);
   if (data && data.from <= need) {
