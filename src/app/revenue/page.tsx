@@ -108,7 +108,7 @@ export default function RevenuePage() {
   return (
     <main className={s.page}>
       <header className={s.top}>
-        <div className={s.brand}><span className={s.logo}><Bot size={18} /></span><b>Aarohi</b></div>
+        <div className={s.brand}><span className={s.logo}><Bot size={18} /></span><b>XeroCode</b></div>
         <nav className={s.nav}>
           <Link href="/" className={s.navItem}><MessageCircle size={15} />Chats</Link>
           <span className={s.navActive}><IndianRupee size={15} />Revenue</span>

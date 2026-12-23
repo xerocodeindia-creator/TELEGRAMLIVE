@@ -1,6 +1,9 @@
 import { readReportToken } from "@/lib/report-token";
-import { TEAM_APPS } from "@/lib/brand";
+import { BOT_NAME, IS_AISHA, TEAM_APPS } from "@/lib/brand";
 import { rangeFor, loadData, accounts, trades, leads, istDay } from "@/lib/admin-data";
+
+// Name on the report file. 23 Dec 2026: Aarohi shows as XeroCode; the Aisha dashboard output is left as it was.
+const REPORT_NAME = IS_AISHA ? "Aarohi" : BOT_NAME;
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +20,7 @@ export async function GET(req: Request) {
   const { clients, history } = await loadData(r);
   const acc = accounts(clients, r), tr = trades(history, r);
   const lines: unknown[][] = [];
-  lines.push([`Aarohi report — ${r.label} (${r.from} se ${r.to})`]);
+  lines.push([`${REPORT_NAME} report — ${r.label} (${r.from} se ${r.to})`]);
   lines.push([]);
   lines.push(["Naye leads", leads(clients, r)]);
   lines.push(["Accounts total", acc.length]);
@@ -39,5 +42,5 @@ export async function GET(req: Request) {
   lines.push(["Date", "Time", "Naam", "Telegram ID", "Kya hua", "Kisne kiya", "Campaign"]);
   for (const x of tr) lines.push([istDay(x.t), hm(x.t), x.name, x.id, EVENT[x.event] || x.event, x.by, x.campaign]);
   const csv = "﻿" + lines.map(l => l.map(cell).join(",")).join("\r\n");
-  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="Aarohi_Report_${r.from}_to_${r.to}.csv"`, "Cache-Control": "no-store" } });
+  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${REPORT_NAME}_Report_${r.from}_to_${r.to}.csv"`, "Cache-Control": "no-store" } });
 }

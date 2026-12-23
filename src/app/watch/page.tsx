@@ -40,7 +40,7 @@ export default function WatchPage() {
       <div style={{ maxWidth: 900, margin: "0 auto" }}>
         <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 12, letterSpacing: 1, color: "#6b7280", fontWeight: 600 }}>AAROHI BOT</div>
+            <div style={{ fontSize: 12, letterSpacing: 1, color: "#6b7280", fontWeight: 600 }}>XEROCODE BOT</div>
             <h1 style={{ margin: "2px 0 0", fontSize: 24 }}>🛡️ Watchdog</h1>
             <div style={{ fontSize: 13, color: "#6b7280" }}>Galat / missing reply alerts · har 10 min check · no AI cost</div>
           </div>
