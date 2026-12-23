@@ -38,49 +38,65 @@ public class AdminActivity extends Activity {
         super.onCreate(b);
         if (!Api.hasSession(this) || !Api.isMaster(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Ui.G) { glassShell(); return; }
+        getWindow().setStatusBarColor(Ui.A_HERO_TOP);
+        getWindow().setNavigationBarColor(Ui.A_BG);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackgroundColor(Ui.A_BG);
 
+        // v2.7 (24 Dec 2026): dark header like the reference — deep teal-blue fading into black.
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ Ui.A_HERO_TOP, Ui.A_BG }));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(14), dp(12), dp(10), dp(6));
-        TextView title = Ui.text(this, "📊 Admin", 20, Ui.TEXT, true);
-        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView chats = pill("💬 Chats", Ui.OUT);
+        top.setPadding(dp(18), dp(16), dp(14), dp(10));
+        LinearLayout tcol = new LinearLayout(this);
+        tcol.setOrientation(LinearLayout.VERTICAL);
+        TextView title = Ui.text(this, BuildConfig.APP_TITLE, 26, Ui.A_TEXT, true);
+        tcol.addView(title);
+        tcol.addView(Ui.text(this, "Admin", 13, Ui.A_MUTED, false));
+        top.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView chats = pill("Chats", 0);
         chats.setOnClickListener(v -> startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)));
         top.addView(chats);
-        TextView logout = Ui.text(this, "⏻", 18, Ui.MUTED, false);
-        logout.setPadding(dp(12), dp(4), dp(4), dp(4));
+        android.widget.ImageView logout = new android.widget.ImageView(this);
+        logout.setImageResource(R.drawable.ic_a_logout);
+        logout.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.A_TEXT));
+        logout.setPadding(dp(10), dp(10), dp(10), dp(10));
+        logout.setContentDescription("Log out");
+        logout.setBackground(Ui.tile(this, 0x33FFFFFF, 0x33FFFFFF, 20));
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(40), dp(40)); llp.leftMargin = dp(8);
         logout.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(Ui.t("Log out?", "Logout karein?")).setNegativeButton(Ui.t("No", "Nahi"), null)
             .setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
-        top.addView(logout);
-        root.addView(top);
+        top.addView(logout, llp);
+        header.addView(top);
 
         LinearLayout chipsRow = new LinearLayout(this);
-        chipsRow.setBackground(Ui.round(Ui.CARD, dp(10)));
-        chipsRow.setPadding(dp(3), dp(3), dp(3), dp(3));
+        chipsRow.setBackground(Ui.tile(this, 0x26FFFFFF, 0x1FFFFFFF, 22));
+        chipsRow.setPadding(dp(4), dp(4), dp(4), dp(4));
         for (String[] r : RANGES) {
-            TextView tv = Ui.text(this, r[1], 13, Ui.TEXT, true);
+            TextView tv = Ui.text(this, r[1], 13, Ui.A_TEXT, true);
             tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(4), dp(7), dp(4), dp(7));
+            tv.setPadding(dp(4), dp(8), dp(4), dp(8));
             String key = r[0];
             tv.setOnClickListener(v -> { range = key; paintChips(); if (!showCached(key)) body.setAlpha(0.5f); load(); });
             rangeChips.add(tv);
             chipsRow.addView(tv, new LinearLayout.LayoutParams(0, -2, 1));
         }
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
-        clp.setMargins(dp(10), 0, dp(10), dp(4));
-        root.addView(chipsRow, clp);
+        clp.setMargins(dp(16), 0, dp(16), dp(6));
+        header.addView(chipsRow, clp);
+        root.addView(header);
 
-        status = Ui.text(this, "Loading…", 12, Ui.MUTED, false);
-        status.setPadding(dp(14), dp(2), dp(14), dp(4));
+        status = Ui.text(this, "Loading…", 12, Ui.A_MUTED, false);
+        status.setPadding(dp(20), dp(2), dp(20), dp(6));
         root.addView(status);
 
         ScrollView sv = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(10), 0, dp(10), dp(24));
+        body.setPadding(dp(16), 0, dp(16), dp(32));
         sv.addView(body);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -117,18 +133,21 @@ public class AdminActivity extends Activity {
 
     private int dp(float v) { return Ui.dp(this, v); }
 
+    /** v2.7: color 0 = glass pill on the header, else a solid button; Ui.A_TILE = quiet dark button. */
     private TextView pill(String s, int color) {
-        TextView t = Ui.text(this, s, 13, 0xFFFFFFFF, true);
-        t.setPadding(dp(12), dp(7), dp(12), dp(7));
-        t.setBackground(Ui.round(color, dp(10)));
+        TextView t = Ui.text(this, s, 14, Ui.A_TEXT, true);
+        t.setPadding(dp(16), dp(10), dp(16), dp(10));
+        if (color == 0) t.setBackground(Ui.tile(this, 0x33FFFFFF, 0x33FFFFFF, 20));
+        else if (color == Ui.A_TILE) t.setBackground(Ui.tile(this, Ui.A_TILE, Ui.A_TILE_LINE, 16));
+        else t.setBackground(Ui.vgrad(this, color, color == Ui.A_BLUE ? Ui.A_BLUE_DARK : color, 0, 16));
         return t;
     }
 
     private void paintChips() {
         for (int i = 0; i < RANGES.length; i++) {
             boolean on = RANGES[i][0].equals(range);
-            rangeChips.get(i).setTextColor(on ? 0xFFFFFFFF : Ui.MUTED);
-            rangeChips.get(i).setBackground(on ? Ui.round(Ui.OUT, dp(8)) : null);
+            rangeChips.get(i).setTextColor(on ? 0xFF000000 : 0xCCFFFFFF);
+            rangeChips.get(i).setBackground(on ? Ui.round(0xFFFFFFFF, dp(18)) : null);
         }
     }
 
@@ -166,64 +185,85 @@ public class AdminActivity extends Activity {
         body.removeAllViews();
         if (Ui.G) { renderGlass(j); return; }
         JSONObject r = j.optJSONObject("range");
-        status.setText((r == null ? "" : r.optString("label") + "  ·  " + r.optString("from") + (r.optString("from").equals(r.optString("to")) ? "" : Ui.t(" to ", " se ") + r.optString("to"))) + "  ·  " + Ui.t("updated ", "") + Ui.time(System.currentTimeMillis()) + Ui.t("", " update") + (BuildConfig.V2 ? "  ·  tap a number to see the list" : ""));
+        String label = r == null ? "" : r.optString("label");
+        status.setText((r == null ? "" : r.optString("from") + (r.optString("from").equals(r.optString("to")) ? "" : Ui.t(" to ", " se ") + r.optString("to")) + "  ·  ") + Ui.t("updated ", "") + Ui.time(System.currentTimeMillis()) + Ui.t("", " update"));
         JSONObject acc = j.optJSONObject("accounts"), app = acc == null ? null : acc.optJSONObject("byApp");
         JSONArray task = acc == null ? null : acc.optJSONArray("byTask");
         JSONObject tr = j.optJSONObject("trade"), bo = j.optJSONObject("bonus");
 
-        section("Accounts");
-        row(card(Ui.t("New leads", "Naye leads"), j.optInt("leads"), Ui.ACCENT, "leads"), card("Accounts", acc == null ? 0 : acc.optInt("total"), Ui.GREEN, "accounts"));
-        // App names come from the server (Ashish Team: Angel One / Choice FinX / Bajaj; Team Dhruv: HDFC SKY / Choice / Axis Direct).
+        // v2.7 (24 Dec 2026): hero card — the big number is accounts, the three tiles under it are tasks 1–3.
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(16), dp(18), dp(16), dp(16));
+        hero.setBackground(Ui.vgrad(this, Ui.A_HERO_TOP, Ui.A_HERO_BOTTOM, Ui.A_HERO_LINE, 26));
+        LinearLayout big = new LinearLayout(this);
+        big.setGravity(Gravity.CENTER_VERTICAL);
+        int total = acc == null ? 0 : acc.optInt("total");
+        TextView bigN = Ui.text(this, String.valueOf(total), 54, Ui.A_TEXT, true);
+        bigN.setIncludeFontPadding(false);
+        big.addView(bigN);
+        TextView bigL = Ui.text(this, "Accounts\n" + (label.isEmpty() ? "" : label.toLowerCase(java.util.Locale.ROOT)) + "  ›", 18, Ui.A_TEXT, true);
+        bigL.setLineSpacing(0, 0.95f);
+        bigL.setPadding(dp(12), 0, 0, 0);
+        big.addView(bigL);
+        if (BuildConfig.V2) { View.OnClickListener open = v -> showList("accounts", "Accounts", total); big.setOnClickListener(open); bigN.setOnClickListener(open); bigL.setOnClickListener(open); }
+        hero.addView(big);
+        LinearLayout heroTiles = new LinearLayout(this);
+        heroTiles.setPadding(0, dp(14), 0, 0);
+        for (int t = 0; t < 3; t++) {
+            int n = task == null ? 0 : task.optInt(t);
+            View tl = tile("Task " + (t + 1), n, Ui.A_TEXT, "task:" + (t + 1), 0xCC0B141B, 0xFF1F3A4A);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (t < 2) lp.rightMargin = dp(8);
+            heroTiles.addView(tl, lp);
+        }
+        hero.addView(heroTiles);
+        body.addView(hero);
+
+        section(Ui.t("Overview", "Overview"));
         JSONArray names = acc == null ? null : acc.optJSONArray("apps");
         if (names == null || names.length() == 0) names = new JSONArray().put("Angel One").put("Choice FinX").put("HDFC SKY");
-        View[] cards = new View[names.length()];
-        for (int i = 0; i < names.length(); i++) cards[i] = card(names.optString(i), app == null ? 0 : app.optInt(names.optString(i)), Ui.TEXT, "app:" + names.optString(i));
-        row(cards);
-        row(card("Task 1", task == null ? 0 : task.optInt(0), Ui.TEXT, "task:1"), card("Task 2", task == null ? 0 : task.optInt(1), Ui.TEXT, "task:2"), card("Task 3", task == null ? 0 : task.optInt(2), Ui.TEXT, "task:3"));
+        List<View> ov = new ArrayList<>();
+        ov.add(highlight(Ui.t("New leads", "Naye leads"), j.optInt("leads"), "leads"));
+        for (int i = 0; i < names.length(); i++) ov.add(tile(names.optString(i), app == null ? 0 : app.optInt(names.optString(i)), Ui.A_TEXT, "app:" + names.optString(i)));
+        grid(ov);
 
         section("Trade / Funds");
-        row(card(Ui.t("💰 Funds sent", "💰 Funds bheja"), tr == null ? 0 : tr.optInt("payment"), 0xFFF2B84B, "payment"), card("✅ Done", tr == null ? 0 : tr.optInt("done"), Ui.GREEN, "done"), card("🚫 Not int", tr == null ? 0 : tr.optInt("notInt"), 0xFFFF8A8A, "notInt"));
+        row(tile(Ui.t("Funds sent", "Funds bheja"), tr == null ? 0 : tr.optInt("payment"), Ui.A_AMBER, "payment"), tile(Ui.t("Trade done", "Trade done"), tr == null ? 0 : tr.optInt("done"), Ui.A_GREEN, "done"), tile(Ui.t("Not interested", "Not int"), tr == null ? 0 : tr.optInt("notInt"), Ui.A_RED, "notInt"));
 
-        section(Ui.t("Bonus users (message sent in this period)", "Bonus users (abhi tak)"));
-        row(card(Ui.t("Sent", "Bheje"), bo == null ? 0 : bo.optInt("total"), Ui.TEXT, "bonus:sent"), card(Ui.t("Replied", "Reply aaya"), bo == null ? 0 : bo.optInt("replied"), Ui.GREEN, "bonus:replied"), card(Ui.t("No reply", "Reply nahi"), bo == null ? 0 : bo.optInt("noReply"), 0xFFF2B84B, "bonus:noReply"));
-        row(card(Ui.t("Open (Activate/Payment)", "Activate/Payment mein"), bo == null ? 0 : bo.optInt("active"), Ui.TEXT, "bonus:open"), card(Ui.t("Not given to anyone", "Kisi ko nahi diye"), bo == null ? 0 : bo.optInt("unassigned"), Ui.ACCENT, "bonus:unassigned"));
+        section(Ui.t("Bonus users", "Bonus users"));
+        List<View> bv = new ArrayList<>();
+        bv.add(tile(Ui.t("Sent", "Bheje"), bo == null ? 0 : bo.optInt("total"), Ui.A_TEXT, "bonus:sent"));
+        bv.add(tile(Ui.t("Replied", "Reply aaya"), bo == null ? 0 : bo.optInt("replied"), Ui.A_GREEN, "bonus:replied"));
+        bv.add(tile(Ui.t("No reply", "Reply nahi"), bo == null ? 0 : bo.optInt("noReply"), Ui.A_AMBER, "bonus:noReply"));
+        bv.add(tile(Ui.t("Open", "Open"), bo == null ? 0 : bo.optInt("active"), Ui.A_TEXT, "bonus:open"));
+        bv.add(tile(Ui.t("Not given to anyone", "Kisi ko nahi diye"), bo == null ? 0 : bo.optInt("unassigned"), Ui.A_BLUE, "bonus:unassigned"));
+        grid(bv);
 
+        section(Ui.t("Actions", "Actions"));
         LinearLayout actions = new LinearLayout(this);
-        actions.setPadding(0, dp(10), 0, 0);
-        TextView excel = pill("📥 Excel report", 0xFF1F6F4A);
+        TextView excel = pill("Excel report", Ui.A_BLUE);
         excel.setGravity(Gravity.CENTER);
         excel.setOnClickListener(v -> openReport());
-        TextView split = pill(Ui.t("👥 Give users", "👥 Users baanto"), Ui.OUT);
+        TextView split = pill(Ui.t("Give users", "Users baanto"), Ui.A_TILE);
         split.setGravity(Gravity.CENTER);
         split.setOnClickListener(v -> splitDialog());
         LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, -2, 1); a1.rightMargin = dp(8);
         actions.addView(excel, a1);
         actions.addView(split, new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(actions);
-        TextView bonus = pill(Ui.t("📣 Send bonus / custom message (paste numbers)", "📣 Bonus message bhejo (numbers paste karo)"), 0xFFB7791F);
-        bonus.setGravity(Gravity.CENTER);
-        bonus.setOnClickListener(v -> bonusDialog(""));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2); blp.topMargin = dp(8);
-        body.addView(bonus, blp);
+        actionRow(Ui.t("Send bonus / custom message", "Bonus message bhejo"), v -> bonusDialog(""));
         if (BuildConfig.V24) {
             // 2 Dec 2026: the message that goes after the payment screenshot — one per app, changed here.
-            TextView pm = pill("⚙️ Payment messages (Choice / Angel / HDFC / Others)", Ui.OUT);
-            pm.setGravity(Gravity.CENTER);
-            pm.setOnClickListener(v -> paymentMessages());
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2); plp.topMargin = dp(8);
-            body.addView(pm, plp);
+            actionRow(Ui.t("Payment messages", "Payment messages"), v -> paymentMessages());
             // 2 Dec 2026: each team member gets his own ID + password from here.
-            TextView ids = pill("👤 Team IDs (create / password / disable)", 0xFF1F6F4A);
-            ids.setGravity(Gravity.CENTER);
-            ids.setOnClickListener(v -> teamIds());
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2); ilp.topMargin = dp(8);
-            body.addView(ids, ilp);
+            actionRow(Ui.t("Team IDs", "Team IDs"), v -> teamIds());
         }
 
-        section("Team members");
+        section(Ui.t("Team members", "Team members"));
         JSONArray ms = j.optJSONArray("members");
-        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, Ui.t("No team members yet. Anyone who logs in to the app with a name shows here.", "Abhi koi team member nahi. Jo bhi app mein naam se login karega, yahan aa jayega."), 13, Ui.MUTED, false));
-        LinearLayout head = memberRow(Ui.t("Name", "Naam"), Ui.t("Open", "Users"), "Funds", "Done", "N.I.", Ui.t("Today/Target", "Aaj/Target"), true, null);
+        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, Ui.t("No team members yet. Anyone who logs in to the app with a name shows here.", "Abhi koi team member nahi. Jo bhi app mein naam se login karega, yahan aa jayega."), 13, Ui.A_MUTED, false));
+        LinearLayout head = memberRow(Ui.t("Name", "Naam"), Ui.t("Open", "Users"), "Funds", "Done", "N.I.", Ui.t("Today", "Aaj"), true, null);
         body.addView(head);
         for (int i = 0; ms != null && i < ms.length(); i++) {
             JSONObject m = ms.optJSONObject(i);
@@ -233,7 +273,7 @@ public class AdminActivity extends Activity {
             rw.setOnClickListener(v -> memberDialog(m));
             body.addView(rw);
         }
-        TextView hint = Ui.text(this, Ui.t("Tap a name: set target, give users to someone else or take them back. Tap a number: see those users.", "Member pe tap karo: target set karo, users dusre ko do ya wapas lo."), 12, Ui.MUTED, false);
+        TextView hint = Ui.text(this, Ui.t("Tap a name for target / users. Tap a number to see those people.", "Member pe tap karo: target set karo, users dusre ko do ya wapas lo."), 12, Ui.A_MUTED, false);
         hint.setPadding(dp(4), dp(8), dp(4), 0);
         body.addView(hint);
     }
@@ -553,30 +593,67 @@ public class AdminActivity extends Activity {
     }
 
     private void section(String s) {
-        TextView t = Ui.text(this, s, 13, Ui.ACCENT, true);
-        t.setPadding(dp(4), dp(14), 0, dp(6));
+        TextView t = Ui.text(this, s, 16, Ui.A_TEXT, true);
+        t.setPadding(dp(4), dp(22), 0, dp(10));
         body.addView(t);
     }
 
-    private View card(String label, int n, int color) { return card(label, n, color, null); }
+    /** One full-width quiet row in the Actions section. */
+    private void actionRow(String label, View.OnClickListener l) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(16), dp(14), dp(16), dp(14));
+        r.setBackground(Ui.tile(this, Ui.A_TILE, Ui.A_TILE_LINE, 16));
+        TextView tl = Ui.text(this, label, 14, Ui.A_TEXT, true);
+        tl.setOnClickListener(l);
+        r.addView(tl, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(Ui.text(this, "›", 18, Ui.A_MUTED, false));
+        r.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
+        body.addView(r, lp);
+    }
 
-    /** A number box. With a list key (Ashish Team) a tap opens exactly those users with their phone numbers. */
-    private View card(String label, int n, int color, String key) {
+    private View tile(String label, int n, int color, String key) { return tile(label, n, color, key, Ui.A_TILE, Ui.A_TILE_LINE); }
+
+    /** v2.7: a dark number tile — label on top, big number under it. With a list key a tap opens those people. */
+    private View tile(String label, int n, int color, String key, int fill, int line) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(12), dp(10), dp(12), dp(10));
-        c.setBackground(Ui.round(Ui.CARD, dp(12)));
-        TextView num = Ui.text(this, String.valueOf(n), 22, color, true);
+        c.setPadding(dp(14), dp(12), dp(12), dp(14));
+        c.setBackground(Ui.tile(this, fill, line, 20));
+        TextView l = Ui.text(this, label, 12, Ui.A_MUTED, false);
+        l.setSingleLine(true);
+        l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        c.addView(l);
+        TextView num = Ui.text(this, String.valueOf(n), 26, color, true);
+        num.setPadding(0, dp(4), 0, 0);
         c.addView(num);
-        TextView l = Ui.text(this, label, 12, Ui.MUTED, false);
+        if (key != null && BuildConfig.V2) { View.OnClickListener open = v -> showList(key, label, n); c.setOnClickListener(open); num.setOnClickListener(open); l.setOnClickListener(open); }
+        return c;
+    }
+
+    /** v2.7: the one bright blue tile (like "Training Load" in the reference). */
+    private View highlight(String label, int n, String key) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(12), dp(14));
+        c.setBackground(Ui.vgrad(this, 0xFF3AA6FF, Ui.A_BLUE_DARK, 0, 20));
+        TextView l = Ui.text(this, label, 12, 0xE6FFFFFF, true);
         l.setSingleLine(true);
         c.addView(l);
-        if (key != null && BuildConfig.V2) {
-            View.OnClickListener open = v -> showList(key, label, n);
-            c.setOnClickListener(open); num.setOnClickListener(open); l.setOnClickListener(open);
-            l.setText(label + " ›");
-        }
+        TextView num = Ui.text(this, String.valueOf(n), 26, Ui.A_TEXT, true);
+        num.setPadding(0, dp(4), 0, 0);
+        c.addView(num);
+        if (key != null && BuildConfig.V2) { View.OnClickListener open = v -> showList(key, label, n); c.setOnClickListener(open); num.setOnClickListener(open); l.setOnClickListener(open); }
         return c;
+    }
+
+    /** Tiles two per row. */
+    private void grid(List<View> tiles) {
+        for (int i = 0; i < tiles.size(); i += 2) {
+            if (i + 1 < tiles.size()) row(tiles.get(i), tiles.get(i + 1));
+            else { View sp = new View(this); row(tiles.get(i), sp); }
+        }
     }
 
     private void row(View... cards) {
@@ -593,18 +670,19 @@ public class AdminActivity extends Activity {
     private LinearLayout memberRow(String name, String users, String funds, String done, String ni, String tgt, boolean head, JSONObject m) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(10), dp(head ? 6 : 11), dp(10), dp(head ? 6 : 11));
-        if (!head) r.setBackground(Ui.round(Ui.CARD, dp(10)));
-        int col = head ? Ui.MUTED : Ui.TEXT;
+        r.setPadding(dp(14), dp(head ? 4 : 13), dp(10), dp(head ? 6 : 13));
+        if (!head) r.setBackground(Ui.tile(this, Ui.A_TILE, Ui.A_TILE_LINE, 16));
+        int col = head ? Ui.A_MUTED : Ui.A_TEXT;
         float sz = head ? 11 : 14;
         TextView n = Ui.text(this, name, sz, col, !head); n.setSingleLine(true);
+        n.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(n, new LinearLayout.LayoutParams(0, -2, 2.2f));
         String[] vals = { users, funds, done, ni, tgt };
         float[] w = { 1, 1, 1, 0.9f, 1.5f };
         String[] keys = { "assigned", "payment", "done", "notInt", null };
         String[] what = { Ui.t("open users", "users"), Ui.t("funds sent", "funds"), Ui.t("trades done", "done"), Ui.t("not interested", "not int"), null };
         for (int i = 0; i < vals.length; i++) {
-            TextView t = Ui.text(this, vals[i], sz, head ? col : i == 2 ? Ui.GREEN : col, i == 2 && !head);
+            TextView t = Ui.text(this, vals[i], sz, head ? col : i == 2 ? Ui.A_GREEN : col, i == 2 && !head);
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
             if (m != null && keys[i] != null && BuildConfig.V2) {
@@ -732,7 +810,10 @@ public class AdminActivity extends Activity {
     // ---------- Number lists (Ashish Team v2.0, 1 Dec 2026) ----------
     // Tap any number → the same users the number counts, with phone numbers. Tap a user → open the chat.
 
+    /** v2.7 (24 Dec 2026): the list opens on its own clean screen (search, app chips, call / WhatsApp / copy). */
     private void showList(String key, String title, int n) {
+        // v2.7 (24 Dec 2026): Team Dhruv opens the clean dark list screen; Ashish Team (glass, v3.x) keeps its own list as it is.
+        if (!Ui.G) { startActivity(new Intent(this, AdminListActivity.class).putExtra("key", key).putExtra("title", title).putExtra("range", range).putExtra("count", n)); return; }
         Toast.makeText(this, "Loading " + n + "…", Toast.LENGTH_SHORT).show();
         Api.get(this, "/api/admin/list?" + rangeQuery() + "&key=" + Api.enc(key), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {

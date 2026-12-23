@@ -101,6 +101,8 @@ public final class Api {
         String text = new String(raw, StandardCharsets.UTF_8);
         JSONObject json;
         try { json = new JSONObject(text); } catch (Exception e) { json = new JSONObject(); }
+        // v2.7 (24 Dec 2026): an expired admin login used to come back as 403 "Admin only" — treat it as logged out, go to login.
+        if (code == 403 && "Admin only".equals(json.optString("error"))) { clearSession(c); throw new Unauthorized(); }
         if (code >= 400) {
             String msg = json.optString("error", "Server error " + code);
             String detail = json.optString("detail", "");

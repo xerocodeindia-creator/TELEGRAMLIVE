@@ -2,7 +2,7 @@ plugins { id "com.android.application" }
 android {
     namespace "com.aisha.team"
     compileSdk 34
-    defaultConfig { applicationId "com.aisha.team"; minSdk 24; targetSdk 34; versionCode 17; versionName "2.6" }
+    defaultConfig { applicationId "com.aisha.team"; minSdk 24; targetSdk 34; versionCode 18; versionName "2.7" }
     buildFeatures { buildConfig true }
     // Two apps from one code: "aisha" = Team Dhruv (unchanged package, Aisha server),
     // "aarohi" = Ashish Team (Aarohi bot) (own package so both install side by side, Aarohi server, own signing key).
@@ -63,7 +63,7 @@ android {
     buildTypes { release { minifyEnabled false } } // signing comes from the flavor
     productFlavors.aisha { if (ks.exists()) signingConfig signingConfigs.release }
     productFlavors.aarohi { if (aks.exists()) signingConfig signingConfigs.aarohiRelease }
-    testOptions { unitTests { includeAndroidResources = true; returnDefaultValues = true; all { maxHeapSize = "2g" } } }
+    testOptions { unitTests { includeAndroidResources = true; returnDefaultValues = true; all { maxHeapSize = "2g"; if (System.getProperty("darkshots")) systemProperty "darkshots", System.getProperty("darkshots") } } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 

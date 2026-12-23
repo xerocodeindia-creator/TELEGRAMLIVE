@@ -41,6 +41,31 @@ final class Ui {
         int t = a.getResources().getIdentifier("GlassTheme", "style", a.getPackageName());
         if (t != 0) a.setTheme(t);
     }
+
+    // Admin dashboard dark theme (24 Dec 2026, v2.7): black page, deep teal-blue header, dark rounded tiles, one blue accent.
+    static final int A_BG = 0xFF000000;
+    static final int A_TILE = 0xFF1C1C1E;
+    static final int A_TILE_LINE = 0xFF2C2C2E;
+    static final int A_TEXT = 0xFFFFFFFF;
+    static final int A_MUTED = 0xFF8E8E93;
+    static final int A_BLUE = 0xFF1E96FF;
+    static final int A_BLUE_DARK = 0xFF0A6FE0;
+    static final int A_HERO_TOP = 0xFF0E3A50;
+    static final int A_HERO_BOTTOM = 0xFF0A1820;
+    static final int A_HERO_LINE = 0xFF24506A;
+    static final int A_GREEN = 0xFF34C77B;
+    static final int A_RED = 0xFFFF6B6B;
+    static final int A_AMBER = 0xFFF2B84B;
+
+    static GradientDrawable tile(Context c, int fill, int line, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(c, radiusDp)); g.setStroke(Math.max(1, dp(c, 1)), line); return g;
+    }
+    static GradientDrawable vgrad(Context c, int top, int bottom, int line, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ top, bottom }); g.setCornerRadius(dp(c, radiusDp));
+        if (line != 0) g.setStroke(Math.max(1, dp(c, 1)), line);
+        return g;
+    }
+
     private static final int[] AVATARS = { 0xFFE17076, 0xFF7BC862, 0xFFE5A64E, 0xFF65AADD, 0xFFA695E7, 0xFFEE7AAE, 0xFF6EC9CB, 0xFFFAA774 };
     private static final TimeZone IST = TimeZone.getTimeZone("Asia/Kolkata");
 

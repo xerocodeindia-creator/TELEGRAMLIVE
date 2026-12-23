@@ -9,5 +9,6 @@
         <activity android:name=".ChatActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PhotoActivity" android:exported="false" />
         <activity android:name=".AdminActivity" android:exported="false" />
+        <activity android:name=".AdminListActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
