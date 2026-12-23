@@ -176,6 +176,7 @@ public class ChatActivity extends Activity {
         String tags = BuildConfig.V24 ? Ui.tradeTags(trades) : "";
         if (!tags.isEmpty()) {
             TextView tg = Ui.text(this, tags, 13, 0xFFF2B84B, true);
+            tg.setText(Ui.colorTags(tags));
             tg.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 4));
             actions.addView(tg);
         }

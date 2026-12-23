@@ -232,7 +232,7 @@ public class AppFlowTest {
         findText(lroot, "Done").performClick();
         assertEquals(List.of("Sofiya"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull("row shows who marked", findText(row, BuildConfig.V24 ? "✅ Choice · Rahul" : "✅ Trade done · Rahul"));
+        assertNotNull("row shows who marked", findText(row, BuildConfig.V24 ? (BuildConfig.IS_AAROHI ? "[✅ Choice: Done] · Rahul" : "✅ Choice · Rahul") : "✅ Trade done · Rahul"));
         c.pause().stop().destroy();
 
         // Undo (Ashish Team: a member can't; only the admin can)
@@ -384,7 +384,7 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         int ravi = rowNames(lv).indexOf("Ravi");
         View row = lv.getAdapter().getView(ravi, null, lv);
-        assertNotNull("pending app tags" + dump(row), findText(row, "⏳ Choice · ⏳ Angel"));
+        assertNotNull("pending app tags" + dump(row), findText(row, (BuildConfig.IS_AAROHI ? "[⏳ Choice: Pending]  [⏳ Angel: Pending]" : "⏳ Choice · ⏳ Angel")));
         assertNotNull("last message", findText(row, "UPI: ravi@ybl"));
         for (TextView t : texts(row)) if (t.getText().toString().contains("Reply") || t.getText().toString().startsWith("Choice")) assertEquals("no app list / reply status on the row: " + t.getText(), View.GONE, t.getVisibility());
         c.pause().stop().destroy();
@@ -393,7 +393,7 @@ public class AppFlowTest {
         ActivityController<ChatActivity> cc = Robolectric.buildActivity(ChatActivity.class, in).setup();
         ChatActivity chat = cc.get();
         View root = chat.getWindow().getDecorView();
-        assertNotNull("tags in chat", findText(root, "⏳ Choice · ⏳ Angel"));
+        assertNotNull("tags in chat", findText(root, (BuildConfig.IS_AAROHI ? "[⏳ Choice: Pending]  [⏳ Angel: Pending]" : "⏳ Choice · ⏳ Angel")));
         findText(root, "✅ Done").performClick();
         AlertDialog d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         d.getListView().performItemClick(null, 0, 0);
@@ -401,7 +401,7 @@ public class AppFlowTest {
         ((AlertDialog) ShadowAlertDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         waitFor("status saved", () -> server.statusCalls.size() == 1);
         assertEquals("choice", server.statusCalls.get(0).getString("app"));
-        waitFor("tags updated", () -> findText(root, "✅ Choice · ⏳ Angel") != null);
+        waitFor("tags updated", () -> findText(root, (BuildConfig.IS_AAROHI ? "[✅ Choice: Done]  [⏳ Angel: Pending]" : "✅ Choice · ⏳ Angel")) != null);
         assertFalse("chat stays open", chat.isFinishing());
         assertNotNull("buttons still there", findText(root, "💰 Payment"));
         cc.pause().stop().destroy();
@@ -410,7 +410,7 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv2.getAdapter().getCount() > 0);
         assertTrue("still in Activate", rowNames(lv2).contains("Ravi"));
         View row2 = lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2);
-        waitFor("row shows Choice done, Angel pending", () -> findText(lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2), "✅ Choice · ⏳ Angel") != null);
+        waitFor("row shows Choice done, Angel pending", () -> findText(lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2), (BuildConfig.IS_AAROHI ? "[✅ Choice: Done]  [⏳ Angel: Pending]" : "✅ Choice · ⏳ Angel")) != null);
         c2.pause().stop().destroy();
     }
 
@@ -458,7 +458,7 @@ public class AppFlowTest {
         findText(lroot, "Payment").performClick();
         assertEquals(List.of("Ravi"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull(dump(row), findText(row, BuildConfig.V24 ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
+        assertNotNull(dump(row), findText(row, BuildConfig.IS_AAROHI ? "[💰 Choice: Payment sent] · Rahul" : BuildConfig.V24 ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
         if (BuildConfig.V24) assertNotNull("last message still on the row" + dump(row), findText(row, "You: 💰 Payment screenshot"));
         c.pause().stop().destroy();
     }

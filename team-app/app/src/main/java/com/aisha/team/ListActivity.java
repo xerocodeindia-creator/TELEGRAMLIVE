@@ -462,7 +462,7 @@ public class ListActivity extends Activity {
                 else if ("done".equals(u.tradeStatus)) st = (st.isEmpty() ? "✅ Trade done" + (u.tradeCampaign.isEmpty() ? "" : " · " + Ui.appName(u.tradeCampaign)) : st) + who;
                 else if ("payment_sent".equals(u.tradeStatus)) st = (st.isEmpty() ? Ui.statusLabel(u.tradeStatus, u.tradeCampaign) : st) + who;
                 if (Api.isMaster(ListActivity.this) && !u.assignedTo.isEmpty()) st = (st.isEmpty() ? "" : st + " · ") + "👤 " + u.assignedTo;
-                h.trade.setText(st);
+                h.trade.setText(Ui.colorTags(st));
                 h.trade.setVisibility(st.isEmpty() ? View.GONE : View.VISIBLE);
                 h.tags.setVisibility(View.GONE);
             } else if (u.locked) h.preview.setText("🔒 " + Ui.statusLabel(u.tradeStatus, u.tradeCampaign) + (u.tradeAt > 0 ? " · " + Ui.listTime(u.tradeAt) : "") + " · chat band");
@@ -512,7 +512,7 @@ public class ListActivity extends Activity {
             line2.addView(preview, new LinearLayout.LayoutParams(0, -2, 1));
             line2.addView(badge);
             tags = Ui.text(ListActivity.this, "", 12, Ui.ACCENT, false);
-            trade = Ui.text(ListActivity.this, "", 12, 0xFFF2B84B, true); trade.setSingleLine(true); trade.setEllipsize(TextUtils.TruncateAt.END); trade.setVisibility(View.GONE);
+            trade = Ui.text(ListActivity.this, "", 12, 0xFFF2B84B, true); if (BuildConfig.IS_AAROHI) trade.setMaxLines(2); else trade.setSingleLine(true); trade.setEllipsize(TextUtils.TruncateAt.END); trade.setVisibility(View.GONE);
             body.addView(line1); body.addView(line2); body.addView(trade); body.addView(tags);
             row.addView(body, new LinearLayout.LayoutParams(0, -2, 1));
             FrameLayout wrap = new FrameLayout(ListActivity.this);

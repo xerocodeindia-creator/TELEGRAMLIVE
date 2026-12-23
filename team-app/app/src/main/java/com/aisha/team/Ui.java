@@ -79,11 +79,30 @@ final class Ui {
             for (String k : new String[]{ "choice", "angel", "hdfc", "others" }) {
                 String st = o.optString(k);
                 if (st.isEmpty()) continue;
+                if (BuildConfig.IS_AAROHI) {
+                    // Ashish Team v2.7 (24 Dec 2026, admin): each app in its own bracket with the status in words.
+                    if (sb.length() > 0) sb.append("  ");
+                    sb.append(st.equals("done") ? "[✅ " : st.equals("payment_sent") ? "[💰 " : "[⏳ ").append(appName(k))
+                      .append(st.equals("done") ? ": Done]" : st.equals("payment_sent") ? ": Payment sent]" : ": Pending]");
+                    continue;
+                }
                 if (sb.length() > 0) sb.append(" · ");
                 sb.append(st.equals("done") ? "✅ " : st.equals("payment_sent") ? "💰 " : "⏳ ").append(appName(k));
             }
             return sb.toString();
         } catch (Exception e) { return ""; }
+    }
+
+    /** Ashish Team v2.7: Done brackets green, the others keep the line's own colour. */
+    static CharSequence colorTags(String s) {
+        if (!BuildConfig.IS_AAROHI || !s.contains("[✅")) return s;
+        android.text.SpannableString sp = new android.text.SpannableString(s);
+        for (int i = s.indexOf("[✅"); i >= 0; i = s.indexOf("[✅", i + 1)) {
+            int e = s.indexOf(']', i);
+            if (e < 0) break;
+            sp.setSpan(new android.text.style.ForegroundColorSpan(GREEN), i, e + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return sp;
     }
 
     static String appName(String key) {
