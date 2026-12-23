@@ -121,6 +121,14 @@ class FakeServer {
                         .put("members", new JSONArray()
                             .put(new JSONObject().put("name", "Rahul").put("assigned", 30).put("payment", 2).put("done", 2).put("notInt", 0).put("target", 5).put("todayDone", 2))
                             .put(new JSONObject().put("name", "Ashu").put("assigned", 30).put("payment", 2).put("done", 1).put("notInt", 1).put("target", 0).put("todayDone", 1)));
+                    // Ashish Team v3.0: per-app numbers + chart
+                    java.util.function.Function<int[], JSONObject> n3 = a -> { try { return new JSONObject().put("payment", a[0]).put("done", a[1]).put("notInt", a[2]); } catch (Exception e) { return null; } };
+                    st.put("tradeByApp", new JSONObject().put("choice", n3.apply(new int[]{ 58, 41, 6 })).put("angel", n3.apply(new int[]{ 49, 37, 3 })).put("hdfc", n3.apply(new int[3])).put("other", n3.apply(new int[3])));
+                    st.getJSONArray("members").getJSONObject(0).put("byApp", new JSONObject().put("choice", n3.apply(new int[]{ 32, 21, 2 })).put("angel", n3.apply(new int[]{ 9, 7, 1 })));
+                    st.getJSONArray("members").getJSONObject(1).put("byApp", new JSONObject().put("choice", n3.apply(new int[]{ 26, 20, 4 })).put("angel", n3.apply(new int[]{ 40, 30, 2 })));
+                    int[][] dd = { {4, 0}, {9, 3}, {12, 8}, {2, 0}, {15, 11}, {18, 22}, {7, 13} };
+                    JSONArray days = new JSONArray(); for (int i = 0; i < 7; i++) days.put(new JSONObject().put("d", "2026-12-" + (18 + i)).put("choice", dd[i][0]).put("angel", dd[i][1]));
+                    st.put("daily", days);
                     return send(200, st);
                 }
                 case "/api/admin/bonus": {

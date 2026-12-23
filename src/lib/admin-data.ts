@@ -26,6 +26,10 @@ export function rangeFor(key: string, from?: string, to?: string): Range {
   return { from: today, to: today, label: "Today" };
 }
 
+/** Aarohi (24 Dec 2026): the Task 3 slot holds different apps; completed_tasks says which one ("" = decide by the older rules). */
+const TASK3_NAME: [string, string][] = [["task_3_upstox", "Upstox"], ["task_3_zerodha", "Zerodha"], ["task_3_stocko", "Stocko"], ["task_3_hdfc", "HDFC SKY"]];
+const task3App = (c: Row) => { if (IS_AISHA) return ""; const d = String(c.completed_tasks || ""); return TASK3_NAME.find(([k]) => d.includes(`"${k}"`))?.[1] || ""; };
+
 const APPS = TEAM_APPS;
 
 // Speed (28 Nov 2026): one shared data set covers every range button (this month + last 7 days), read in parallel
@@ -111,14 +115,16 @@ export function patchAssigned(changes: Map<string, string>) {
 /** Warm the shared data in the background (keep-warm ping). */
 export function warmAdmin() { if (!data || Date.now() - data.at > 90000) return refresh(coverFrom()).then(() => undefined); return Promise.resolve(); }
 
-export async function loadData(r: Range, fresh = false): Promise<{ clients: Row[]; history: Row[]; bonusSent: Map<string, number> }> {
+export async function loadData(r: Range, fresh = false): Promise<{ from: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number> }> {
   const need = r.from < coverFrom() ? r.from : coverFrom();
   if (fresh) return refresh(data && data.from < need ? data.from : need);
   if (data && data.from <= need) {
     if (Date.now() - data.at > 120000) refresh(data.from).catch(() => undefined); // answer now, update in background
     return data;
   }
-  return refresh(need);
+  const d = await refresh(need);
+  // A custom date can start before a load that was already running: read again from the day that is needed.
+  return d.from <= need ? d : refresh(need);
 }
 
 export const inRange = (t: number, r: Range) => { if (!t) return false; const d = istDay(t); return d >= r.from && d <= r.to; };
@@ -130,7 +136,7 @@ export function accounts(clients: Row[], r: Range): AccountRow[] {
     const id = String(c.client_id || "");
     if (!/^\d+$/.test(id)) continue;
     const oldT3 = OLD_TASK3_APP && col3Old(c);
-    const done = APPS.map(([col, app]) => ({ t: toMillis(c[col]), app: oldT3 && col === "task_3_completed_at" ? OLD_TASK3_APP : col2FivePaisa(c) && col === "task_2_completed_at" ? "5paisa Alpha" : app })).filter(x => x.t).sort((a, b) => a.t - b.t);
+    const done = APPS.map(([col, app]) => ({ t: toMillis(c[col]), app: col === "task_3_completed_at" && task3App(c) ? task3App(c) : oldT3 && col === "task_3_completed_at" ? OLD_TASK3_APP : col2FivePaisa(c) && col === "task_2_completed_at" ? "5paisa Alpha" : app })).filter(x => x.t).sort((a, b) => a.t - b.t);
     done.forEach((x, i) => {
       if (inRange(x.t, r)) out.push({ t: x.t, name: String(c.first_name || ""), id, phone: String(c.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""), app: x.app, taskNo: i + 1, assigned: String(c.assigned_to || "") });
     });

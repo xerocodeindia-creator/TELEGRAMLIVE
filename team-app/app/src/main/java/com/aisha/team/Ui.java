@@ -13,15 +13,20 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 final class Ui {
-    static final int BG = Color.parseColor("#0F141D");
-    static final int CARD = Color.parseColor("#172030");
+    /** Ashish Team v3.0 (24 Dec 2026): teal glass theme. Team Dhruv keeps the old dark blue one. */
+    static final boolean G = BuildConfig.IS_AAROHI;
+    static final int BG = G ? 0xFF1F484B : Color.parseColor("#0F141D");
+    static final int CARD = G ? 0x2EFFFFFF : Color.parseColor("#172030");
     static final int LINE = Color.parseColor("#243047");
-    static final int TEXT = Color.parseColor("#E6ECF7");
-    static final int MUTED = Color.parseColor("#8A97AE");
-    static final int ACCENT = Color.parseColor("#5AA8F0");
-    static final int GREEN = Color.parseColor("#2FBF71");
-    static final int OUT = Color.parseColor("#2B5BB8");
-    static final int IN = Color.parseColor("#1E293B");
+    static final int TEXT = G ? 0xFFF4FAF9 : Color.parseColor("#E6ECF7");
+    static final int MUTED = G ? 0xFFC3D5D3 : Color.parseColor("#8A97AE");
+    static final int ACCENT = G ? 0xFFBDEFE0 : Color.parseColor("#5AA8F0");
+    static final int GREEN = G ? 0xFF178A5C : Color.parseColor("#2FBF71");
+    static final int GREEN_TEXT = G ? 0xFF93F2C4 : GREEN;
+    static final int OUT = G ? 0xFF07363A : Color.parseColor("#2B5BB8");
+    static final int IN = G ? 0x3DFFFFFF : Color.parseColor("#1E293B");
+    // Chosen tab / chip.
+    static final int SEL = G ? 0xFFFFFFFF : OUT, SEL_TEXT = G ? 0xFF07363A : 0xFFFFFFFF;
     private static final int[] AVATARS = { 0xFFE17076, 0xFF7BC862, 0xFFE5A64E, 0xFF65AADD, 0xFFA695E7, 0xFFEE7AAE, 0xFF6EC9CB, 0xFFFAA774 };
     private static final TimeZone IST = TimeZone.getTimeZone("Asia/Kolkata");
 
@@ -29,10 +34,13 @@ final class Ui {
 
     static GradientDrawable round(int color, float radiusPx) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(radiusPx); return g; }
 
+    /** Whole-screen background: gradient in the glass theme, one colour otherwise. */
+    static void root(android.view.View v) { if (G) v.setBackground(Glass.background()); else v.setBackgroundColor(BG); }
+
     static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s); t.setTextSize(sp); t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        if (G) t.setTypeface(Glass.font(c, bold)); else if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
 
@@ -100,7 +108,7 @@ final class Ui {
         for (int i = s.indexOf("[✅"); i >= 0; i = s.indexOf("[✅", i + 1)) {
             int e = s.indexOf(']', i);
             if (e < 0) break;
-            sp.setSpan(new android.text.style.ForegroundColorSpan(GREEN), i, e + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sp.setSpan(new android.text.style.ForegroundColorSpan(GREEN_TEXT), i, e + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return sp;
     }

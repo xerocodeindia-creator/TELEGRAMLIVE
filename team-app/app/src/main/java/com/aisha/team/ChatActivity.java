@@ -75,7 +75,7 @@ public class ChatActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        Ui.root(root);
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -102,7 +102,7 @@ public class ChatActivity extends Activity {
         actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         actions.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        actions.setBackgroundColor(Ui.BG);
+        if (!Ui.G) actions.setBackgroundColor(Ui.BG);
         root.addView(actions);
         renderActions();
 
@@ -137,7 +137,7 @@ public class ChatActivity extends Activity {
         input.setHintTextColor(Ui.MUTED);
         input.setTextColor(Ui.TEXT);
         input.setMaxLines(5);
-        input.setBackground(Ui.round(Ui.BG, Ui.dp(this, 20)));
+        input.setBackground(Ui.round(Ui.G ? 0x33000000 : Ui.BG, Ui.dp(this, 20)));
         input.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
         bar.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         sendBtn = Ui.text(this, "➤", 20, 0xFFFFFFFF, true);
@@ -175,7 +175,7 @@ public class ChatActivity extends Activity {
         LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(0, -2, 1);
         String tags = BuildConfig.V24 ? Ui.tradeTags(trades) : "";
         if (!tags.isEmpty()) {
-            TextView tg = Ui.text(this, tags, 13, 0xFFF2B84B, true);
+            TextView tg = Ui.text(this, tags, 13, Ui.G ? 0xFFFFD58A : 0xFFF2B84B, true);
             tg.setText(Ui.colorTags(tags));
             tg.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 4));
             actions.addView(tg);
@@ -186,7 +186,7 @@ public class ChatActivity extends Activity {
             row.addView(actionButton("🚫 Not int", 0xFFB84A4A, () -> confirmStatus("not_interested")), last);
         } else {
             String label = Ui.statusLabel(tradeStatus, tradeCampaign) + (tradeBy.isEmpty() ? "" : " · " + tradeBy) + (tradeAt > 0 ? " · " + Ui.listTime(tradeAt) : "");
-            TextView st = Ui.text(this, label, 13, tradeStatus.equals("not_interested") ? 0xFFFF8A8A : tradeStatus.equals("payment_sent") ? 0xFFF2B84B : Ui.GREEN, true);
+            TextView st = Ui.text(this, label, 13, tradeStatus.equals("not_interested") ? 0xFFFF8A8A : tradeStatus.equals("payment_sent") ? (Ui.G ? 0xFFFFD58A : 0xFFF2B84B) : Ui.GREEN_TEXT, true);
             st.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 6));
             actions.addView(st);
             if (tradeStatus.equals("payment_sent")) {

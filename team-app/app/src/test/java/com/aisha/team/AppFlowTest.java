@@ -346,7 +346,7 @@ public class AppFlowTest {
         AlertDialog d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         RadioGroup what = null, when = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup) { if (what == null) what = (RadioGroup) v; else when = (RadioGroup) v; }
-        assertEquals(5, when.getChildCount());
+        assertEquals(Ui.G ? 6 : 5, when.getChildCount());
         assertTrue(((RadioButton) when.getChildAt(4)).getText().toString().startsWith(Ui.t("This month", "Is mahine")));
         ((RadioButton) when.getChildAt(4)).setChecked(true);
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -502,8 +502,8 @@ public class AppFlowTest {
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
         ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         View ar = ac.get().getWindow().getDecorView();
-        waitFor("admin loaded", () -> findText(ar, "⚙️ Payment messages") != null);
-        findText(ar, "⚙️ Payment messages").performClick();
+        waitFor("admin loaded", () -> findText(ar, Ui.G ? "Payment messages" : "⚙️ Payment messages") != null);
+        findText(ar, Ui.G ? "Payment messages" : "⚙️ Payment messages").performClick();
         waitFor("app list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing() && findText(ShadowAlertDialog.getLatestDialog().getWindow().getDecorView(), "⚙️") != null);
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         l.getListView().performItemClick(null, 1, 1); // Angel
@@ -566,8 +566,8 @@ public class AppFlowTest {
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
         ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         View ar = ac.get().getWindow().getDecorView();
-        waitFor("admin loaded", () -> findText(ar, "👤 Team IDs") != null);
-        findText(ar, "👤 Team IDs").performClick();
+        waitFor("admin loaded", () -> findText(ar, Ui.G ? "Team IDs" : "👤 Team IDs") != null);
+        findText(ar, Ui.G ? "Team IDs" : "👤 Team IDs").performClick();
         waitFor("ID list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         assertEquals("➕ New member ID", l.getListView().getAdapter().getItem(0).toString());
@@ -690,7 +690,7 @@ public class AppFlowTest {
         findText(ar, Ui.t("Yesterday", "Kal")).performClick();
         waitFor("yesterday loaded", () -> server.log.contains("GET /api/admin/stats?range=yesterday"));
         // Split users: pick both members, "only not given", confirm
-        findText(ar, Ui.t("👥 Give users", "👥 Users baanto")).performClick();
+        findText(ar, Ui.G ? "Give users" : Ui.t("👥 Give users", "👥 Users baanto")).performClick();
         AlertDialog d1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         d1.getListView().performItemClick(null, 0, 0);
         d1.getListView().performItemClick(null, 1, 1);
@@ -706,7 +706,7 @@ public class AppFlowTest {
         assertEquals("unassigned", call.getString("scope"));
         assertEquals(2, call.getJSONArray("members").length());
         // Bonus message: paste → Check (dry) → Bhejo → Pakka → send
-        findText(ar, Ui.t("📣 Send bonus", "📣 Bonus message bhejo")).performClick();
+        findText(ar, Ui.G ? "Send bonus" : Ui.t("📣 Send bonus", "📣 Bonus message bhejo")).performClick();
         AlertDialog b1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText && nums == null) nums = (EditText) t; // first box = numbers
         nums.setText("+91 98765 11111\n9876522222, 919876533333");
@@ -730,7 +730,7 @@ public class AppFlowTest {
         if (BuildConfig.V2) {
             // v2.0: custom message — own text to the pasted numbers
             shadowOf(android.os.Looper.getMainLooper()).idle();
-            findText(ar, "📣 Send bonus").performClick();
+            findText(ar, Ui.G ? "Send bonus" : "📣 Send bonus").performClick();
             AlertDialog c1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
             List<EditText> eds = new ArrayList<>(); for (TextView t : texts(c1.getWindow().getDecorView())) if (t instanceof EditText) eds.add((EditText) t);
             eds.get(0).setText("9876511111");

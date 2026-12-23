@@ -52,7 +52,9 @@ public class ListActivity extends Activity {
     private final List<TextView> tabViews = new ArrayList<>();
     // Date filter on the last message (IST day).
     // Activate tab: date of the last message. Payment / Done / Not Int tabs: date the status was set (1 Dec 2026).
-    private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")} };
+    private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")}, {"custom", "Custom dates"} };
+    // Ashish Team v3.0: own from – to dates (yyyy-MM-dd, IST) for the "custom" choice.
+    private String from = "", to = "";
     // Ashish Team (2 Dec 2026): opens on All dates; Team Dhruv keeps This month (tests may change it).
     static String DEFAULT_DATE = BuildConfig.V24 ? "any" : "month";
     private String dateKey = DEFAULT_DATE;
@@ -74,7 +76,7 @@ public class ListActivity extends Activity {
         int p = Ui.dp(this, 14);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        Ui.root(root);
 
         // Row 1: search + Filter + logout (compact).
         LinearLayout top = new LinearLayout(this);
@@ -103,15 +105,22 @@ public class ListActivity extends Activity {
         top.addView(filterBtn, flp);
         TextView logout = Ui.text(this, "⏻", 18, Ui.MUTED, false);
         logout.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        logout.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setMessage(Ui.t("Log out?", "Logout karein?")).setNegativeButton(Ui.t("No", "Nahi"), null)
-            .setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
+        View.OnClickListener bye = v -> new android.app.AlertDialog.Builder(this).setMessage(Ui.t("Log out?", "Logout karein?")).setNegativeButton(Ui.t("No", "Nahi"), null)
+            .setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show();
+        logout.setOnClickListener(bye);
         if (Api.isMaster(this)) {
             TextView adm = Ui.text(this, "📊", 18, Ui.TEXT, false);
             adm.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
             adm.setOnClickListener(v -> startActivity(new Intent(this, AdminActivity.class)));
             top.addView(adm);
         }
-        top.addView(logout);
+        if (Ui.G) {
+            View out = Glass.circle(this, "power", 0x26FFFFFF, 0xFFFFFFFF, 40);
+            out.setContentDescription("Log out");
+            ((LinearLayout.LayoutParams) out.getLayoutParams()).leftMargin = Ui.dp(this, 8);
+            out.setOnClickListener(bye);
+            top.addView(out);
+        } else top.addView(logout);
         root.addView(top);
 
         banner = Ui.text(this, "", 13, 0xFFFFFFFF, true);
@@ -281,6 +290,7 @@ public class ListActivity extends Activity {
             case "yday": return d.equals(Ui.day(now - 86400000L));
             case "3d": return d.compareTo(Ui.day(now - 2 * 86400000L)) >= 0;
             case "month": return d.startsWith(Ui.day(now).substring(0, 8));
+            case "custom": return !from.isEmpty() && d.compareTo(from) >= 0 && d.compareTo(to) <= 0;
             default: return true;
         }
     }
@@ -326,9 +336,10 @@ public class ListActivity extends Activity {
         wh.setPadding(0, Ui.dp(this, 10), 0, 0);
         box.addView(wh);
         for (int i = 0; i < DATES.length; i++) {
+            if (DATES[i][0].equals("custom") && !Ui.G) continue;
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
             int n = 0; for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, DATES[i][0]) && matches(u, filterKey)) n++;
-            rb.setId(200 + i); rb.setText(BuildConfig.V2 ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
+            rb.setId(200 + i); rb.setText(DATES[i][0].equals("custom") ? (from.isEmpty() ? "Custom dates…" : Glass.span(from, to) + "  (" + n + ")") : BuildConfig.V2 ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
             when.addView(rb);
         }
         box.addView(when);
@@ -341,7 +352,10 @@ public class ListActivity extends Activity {
             .setPositiveButton(Ui.t("Apply", "Lagao"), (d, w) -> {
                 int a = what.getCheckedRadioButtonId(), b2 = when.getCheckedRadioButtonId();
                 if (a >= 100 && a < 100 + FILTERS.length) filterKey = FILTERS[a - 100][0];
-                if (b2 >= 200 && b2 < 200 + DATES.length) dateKey = DATES[b2 - 200][0];
+                if (b2 >= 200 && b2 < 200 + DATES.length) {
+                    if (DATES[b2 - 200][0].equals("custom")) { Glass.pickRange(this, from, to, (f, t) -> { from = f; to = t; dateKey = "custom"; filter(); }); return; }
+                    dateKey = DATES[b2 - 200][0];
+                }
                 filter();
             })
             .show();
@@ -360,8 +374,8 @@ public class ListActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             boolean on = TABS[i][0].equals(tab);
             tabViews.get(i).setText(TABS[i][1] + "  " + tabCount[i]);
-            tabViews.get(i).setTextColor(on ? 0xFFFFFFFF : Ui.MUTED);
-            tabViews.get(i).setBackground(on ? Ui.round(Ui.OUT, Ui.dp(this, 8)) : null);
+            tabViews.get(i).setTextColor(on ? Ui.SEL_TEXT : Ui.MUTED);
+            tabViews.get(i).setBackground(on ? Ui.round(Ui.SEL, Ui.dp(this, 8)) : null);
         }
         for (int i = 0; i < dateChips.size(); i++) {
             boolean on = DATES[i][0].equals(dateKey);
@@ -382,15 +396,15 @@ public class ListActivity extends Activity {
         // "Is mahine" is the default, so only other choices count as an active filter.
         boolean active = !filterKey.equals("all") || !dateKey.equals(DEFAULT_DATE);
         String label = "";
-        if (!dateKey.equals(DEFAULT_DATE)) for (String[] d : DATES) if (d[0].equals(dateKey)) label = d[1];
+        if (!dateKey.equals(DEFAULT_DATE)) for (String[] d : DATES) if (d[0].equals(dateKey)) label = d[0].equals("custom") ? Glass.span(from, to) : d[1];
         if (!filterKey.equals("all")) for (String[] f : FILTERS) if (f[0].equals(filterKey)) label = label.isEmpty() ? f[1] : label + " · " + f[1];
         int unreadShown = 0; for (User u : shown) if (u.unread > 0) unreadShown++;
         status.setText((asMember != null ? "👁 " + asMember + "  ·  " : "") + (active ? label + "  —  " : "") + shown.size() + " users" + (unreadShown > 0 ? "  ·  " + unreadShown + " unread" : ""));
         clearBtn.setVisibility(active ? View.VISIBLE : View.GONE);
         int nActive = (filterKey.equals("all") ? 0 : 1) + (dateKey.equals(DEFAULT_DATE) ? 0 : 1);
         filterBtn.setText(nActive > 0 ? "Filter " + nActive : "Filter");
-        filterBtn.setTextColor(nActive > 0 ? 0xFFFFFFFF : Ui.TEXT);
-        filterBtn.setBackground(Ui.round(nActive > 0 ? Ui.OUT : Ui.CARD, Ui.dp(this, 10)));
+        filterBtn.setTextColor(nActive > 0 ? Ui.SEL_TEXT : Ui.TEXT);
+        filterBtn.setBackground(Ui.round(nActive > 0 ? Ui.SEL : Ui.CARD, Ui.dp(this, 10)));
         for (int i = 0; i < chips.size(); i++) {
             String key = FILTERS[i][0];
             int n = 0; for (User u : base) if (matches(u, key)) n++;
@@ -417,11 +431,11 @@ public class ListActivity extends Activity {
             if (inDay(u.tradeAt, dateKey)) n++;
         }
         String when = "";
-        for (String[] d : DATES) if (d[0].equals(dateKey)) when = d[1];
+        for (String[] d : DATES) if (d[0].equals(dateKey)) when = d[0].equals("custom") ? Glass.span(from, to) : d[1];
         String t = BuildConfig.V2 ? "🏆 Your trades done: " + n + " (" + when + ")" : "🏆 Aapne " + n + " trade karwaye (" + when + ")";
         if (target > 0) t += Ui.t("   ·   Today ", "   ·   Aaj ") + today + "/" + target + (today >= target ? " 🎯" : "");
         banner.setText(t);
-        banner.setBackground(Ui.round(target > 0 && today >= target ? 0xFF1F6F4A : 0xFF2A3B5C, Ui.dp(this, 10)));
+        banner.setBackground(Ui.round(target > 0 && today >= target ? 0xFF1F6F4A : Ui.G ? Ui.OUT : 0xFF2A3B5C, Ui.dp(this, 10)));
         banner.setVisibility(View.VISIBLE);
     }
 
@@ -434,6 +448,7 @@ public class ListActivity extends Activity {
             case "yday": return d.equals(Ui.day(now - 86400000L));
             case "3d": return d.compareTo(Ui.day(now - 2 * 86400000L)) >= 0;
             case "month": return d.startsWith(Ui.day(now).substring(0, 8));
+            case "custom": return !from.isEmpty() && d.compareTo(from) >= 0 && d.compareTo(to) <= 0;
             default: return true;
         }
     }
@@ -451,7 +466,7 @@ public class ListActivity extends Activity {
             h.avatar.setText(Ui.initials(u.name));
             h.name.setText(u.name);
             h.time.setText(Ui.listTime(u.lastTime));
-            h.time.setTextColor(u.unread > 0 ? Ui.GREEN : Ui.MUTED);
+            h.time.setTextColor(u.unread > 0 ? Ui.GREEN_TEXT : Ui.MUTED);
             if (BuildConfig.V24) {
                 // Ashish Team (2 Dec 2026): last message always visible; app trade tags + status on their own line.
                 // Only what this user's message / trade is for — no app list, no reply status (2 Dec 2026, admin: keep it simple).
@@ -487,6 +502,7 @@ public class ListActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(p, p, p, p);
+            if (Ui.G) row.setBackground(Glass.tint(Ui.dp(ListActivity.this, 20)));
             avatar = Ui.text(ListActivity.this, "", 16, 0xFFFFFFFF, true);
             avatar.setGravity(Gravity.CENTER);
             GradientDrawable circle = new GradientDrawable(); circle.setShape(GradientDrawable.OVAL); avatar.setBackground(circle);
@@ -512,11 +528,12 @@ public class ListActivity extends Activity {
             line2.addView(preview, new LinearLayout.LayoutParams(0, -2, 1));
             line2.addView(badge);
             tags = Ui.text(ListActivity.this, "", 12, Ui.ACCENT, false);
-            trade = Ui.text(ListActivity.this, "", 12, 0xFFF2B84B, true); if (BuildConfig.IS_AAROHI) trade.setMaxLines(2); else trade.setSingleLine(true); trade.setEllipsize(TextUtils.TruncateAt.END); trade.setVisibility(View.GONE);
+            trade = Ui.text(ListActivity.this, "", 12, Ui.G ? 0xFFFFD58A : 0xFFF2B84B, true); if (BuildConfig.IS_AAROHI) trade.setMaxLines(2); else trade.setSingleLine(true); trade.setEllipsize(TextUtils.TruncateAt.END); trade.setVisibility(View.GONE);
             body.addView(line1); body.addView(line2); body.addView(trade); body.addView(tags);
             row.addView(body, new LinearLayout.LayoutParams(0, -2, 1));
             FrameLayout wrap = new FrameLayout(ListActivity.this);
             wrap.addView(row);
+            if (Ui.G) wrap.setPadding(Ui.dp(ListActivity.this, 10), Ui.dp(ListActivity.this, 4), Ui.dp(ListActivity.this, 10), Ui.dp(ListActivity.this, 4));
             return wrap;
         }
     }

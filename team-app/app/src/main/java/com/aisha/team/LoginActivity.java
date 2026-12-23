@@ -20,7 +20,7 @@ public class LoginActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setPadding(pad, pad, pad, pad);
-        root.setBackgroundColor(Ui.BG);
+        Ui.root(root);
 
         TextView title = Ui.text(this, BuildConfig.APP_TITLE, 26, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);

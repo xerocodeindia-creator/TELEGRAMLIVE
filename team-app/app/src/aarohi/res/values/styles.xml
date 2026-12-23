@@ -1,0 +1,22 @@
+<resources>
+    <!-- Ashish Team v3.0 (24 Dec 2026): glass theme. Team Dhruv keeps src/main/res/values/styles.xml. -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#4C7071</item>
+        <item name="android:navigationBarColor">#1A4144</item>
+        <item name="android:windowBackground">#1F484B</item>
+        <item name="android:colorAccent">#A9E8D4</item>
+        <item name="android:textColorPrimary">#F4FAF9</item>
+        <item name="android:alertDialogTheme">@style/GlassDialog</item>
+        <item name="android:datePickerDialogTheme">@style/GlassDate</item>
+    </style>
+    <style name="GlassDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_glass</item>
+        <item name="android:colorAccent">#A9E8D4</item>
+        <item name="android:textColorPrimary">#F4FAF9</item>
+    </style>
+    <style name="GlassDate" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_glass</item>
+        <item name="android:colorAccent">#7FD6BB</item>
+        <item name="android:colorBackgroundFloating">#173B3E</item>
+    </style>
+</resources>

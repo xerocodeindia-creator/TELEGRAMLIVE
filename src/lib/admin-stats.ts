@@ -1,16 +1,19 @@
 import type { Row } from "@/lib/n8n";
 import { sameName } from "@/lib/auth";
-import { TEAM_APPS } from "@/lib/brand";
+import { TEAM_APPS, IS_AISHA } from "@/lib/brand";
 import { toMillis } from "@/lib/mappers";
-import { rangeFor, accounts, trades, inRange, type Range } from "@/lib/admin-data";
+import { rangeFor, accounts, trades, inRange, istDay, type Range } from "@/lib/admin-data";
 import type { Member } from "@/lib/team";
 
 // Ashish Team master admin numbers (1 Dec 2026). Every number follows the chosen date filter, and every number
 // has a list behind it (/api/admin/list?key=…) so the admin can tap it and see exactly those people + phone numbers.
 export type ListRow = { id: string; name: string; phone: string; info: string; t: number; status?: string; statusBy?: string; statusAt?: string };
-type Data = { clients: Row[]; history: Row[]; bonusSent: Map<string, number> };
+type Data = { from?: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number> };
 
 const phoneOf = (c?: Row) => String(c?.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+// Ashish Team v3.0 (24 Dec 2026): funds / done / not interested are shown per trade app, never mixed.
+const SPLIT_APPS = ["choice", "angel", "hdfc", "other"] as const;
+const splitApp = (campaign: string) => { const c = campaign.trim().toLowerCase(); return c === "choice" || c === "angel" || c === "hdfc" ? c : "other"; };
 const EVENT_NAME: Record<string, string> = { payment_sent: "Funds sent", done: "Trade done", not_interested: "Not interested" };
 
 export function buildAdmin(d: Data, r: Range, members: Member[]) {
@@ -26,7 +29,7 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   const accRow = (a: (typeof acc)[number]) => ({ id: a.id, name: a.name, phone: a.phone, info: `${a.app} · Task ${a.taskNo}`, t: a.t });
   put("leads", leadRows);
   put("accounts", acc.map(accRow));
-  const apps = [...TEAM_APPS.map(([, a]) => a), ...[...new Set(acc.map(a => a.app))].filter(a => !TEAM_APPS.some(([, x]) => x === a))];
+  const apps = [...TEAM_APPS.map(([, a]) => a).filter(a => IS_AISHA || a !== "HDFC SKY" || acc.some(x => x.app === a)), ...[...new Set(acc.map(a => a.app))].filter(a => !TEAM_APPS.some(([, x]) => x === a))];
   const byApp: Record<string, number> = {};
   for (const app of apps) byApp[app] = put("app:" + app, acc.filter(a => a.app === app).map(accRow));
   const byTask = [1, 2, 3].map(n => put("task:" + n, acc.filter(a => Math.min(3, a.taskNo) === n).map(accRow)));
@@ -34,13 +37,29 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   // Trade / funds: one row per user and event (the last time it happened in the range).
   const tr = trades(d.history, r);
   // Both apps (Team Dhruv too since 1 Dec 2026): each user counts once per event.
-  const lastEvent = (ev: string, who?: string) => {
+  const lastEvent = (ev: string, who?: string, app?: string) => {
     const m = new Map<string, (typeof tr)[number]>();
     // Ashish Team (2 Dec 2026): a user can have a trade in more than one app — count once per user AND app.
-    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who))) m.set(x.id + "|" + (x.campaign || ""), x); });
+    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who)) && (!app || splitApp(x.campaign) === app)) m.set(x.id + "|" + (x.campaign || ""), x); });
     return [...m.values()].sort((a, b) => a.t - b.t).map(x => ({ id: x.id, name: x.name || String(byId.get(x.id)?.first_name || ""), phone: phoneOf(byId.get(x.id)), info: `${EVENT_NAME[x.event] || x.event}${x.by ? " · " + x.by : ""}${x.campaign ? " · " + x.campaign : ""}`, t: x.t }));
   };
   const trade = { payment: put("payment", lastEvent("payment_sent")), done: put("done", lastEvent("done")), notInt: put("notInt", lastEvent("not_interested")) };
+  // Same numbers per app, each with its own list: "done:choice", "member:<name>:done:choice" …
+  const perApp = (prefix: string, who?: string) => Object.fromEntries(SPLIT_APPS.map(a => [a, {
+    payment: put(`${prefix}payment:${a}`, lastEvent("payment_sent", who, a)),
+    done: put(`${prefix}done:${a}`, lastEvent("done", who, a)),
+    notInt: put(`${prefix}notInt:${a}`, lastEvent("not_interested", who, a)),
+  }]));
+  const tradeByApp = perApp("");
+  // Trades done per day (up to 7 days ending on the last day of the range), Choice and Angel apart, for the chart.
+  const daily: { d: string; choice: number; angel: number; accounts: number }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const day = istDay(Date.parse(r.to + "T12:00:00Z") - i * 86400000);
+    if (d.from && day < d.from) continue;
+    const one = { from: day, to: day, label: day }, set = { choice: new Set<string>(), angel: new Set<string>() };
+    for (const x of trades(d.history, one)) { const a = splitApp(x.campaign); if (x.event === "done" && (a === "choice" || a === "angel")) set[a].add(x.id); }
+    daily.push({ d: day, choice: set.choice.size, angel: set.angel.size, accounts: accounts(d.clients, one).length });
+  }
 
   // Bonus users: counted on the day their Bonus Ready message went out.
   const status = (c: Row) => String(c.trade_status || "");
@@ -76,6 +95,7 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
       payment: put(k("payment"), lastEvent("payment_sent", n)),
       done: put(k("done"), lastEvent("done", n)),
       notInt: put(k("notInt"), lastEvent("not_interested", n)),
+      byApp: perApp(`member:${n}:`, n),
       target: members.find(m => sameName(m.name, n))?.target || 0,
       todayDone,
       lastLogin: members.find(m => sameName(m.name, n))?.lastLogin || "",
@@ -87,6 +107,6 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     const c = byId.get(x.id);
     if (c) { x.status = String(c.trade_status || ""); x.statusBy = String(c.trade_status_by || ""); x.statusAt = String(c.trade_status_at || ""); }
   }
-  const body = { range: r, leads: leadRows.length, accounts: { total: acc.length, byApp, byTask, apps }, trade, bonus, members: perMember };
+  const body = { range: r, leads: leadRows.length, accounts: { total: acc.length, byApp, byTask, apps }, trade, tradeByApp, daily, bonus, members: perMember };
   return { body, lists };
 }

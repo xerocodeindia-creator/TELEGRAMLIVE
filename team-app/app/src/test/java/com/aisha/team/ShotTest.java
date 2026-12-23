@@ -32,4 +32,47 @@ public class ShotTest {
         for (int i = 0; i < 60; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); }
         save(c.getWindow().getDecorView(), out + "/chat.png");
     }
+
+    private static java.util.List<TextView> tv(View v) { java.util.List<TextView> o = new java.util.ArrayList<>(); if (v instanceof TextView) o.add((TextView) v); if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) o.addAll(tv(((ViewGroup) v).getChildAt(i))); return o; }
+    private static TextView find(View r, String s) { for (TextView t : tv(r)) if (t.getText().toString().startsWith(s)) return t; return null; }
+    private static void idle(int n) throws Exception { for (int i = 0; i < n; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); } }
+
+    /** v3.0: Choice and Angel apart, each number asks for its own list, custom dates reach the server. */
+    @Test public void adminGlass() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        FakeServer server = new FakeServer(); Api.BASE = server.base(); Api.clearSession(ctx);
+        java.util.concurrent.atomic.AtomicBoolean in = new java.util.concurrent.atomic.AtomicBoolean();
+        Api.setMemberName(ctx, "Ashish");
+        Api.login(ctx, FakeServer.ADMIN_PASSWORD, "Ashish", new Api.Done<Boolean>() { public void ok(Boolean v) { in.set(true); } public void fail(Exception e) { } });
+        idle(25); assertTrue(in.get());
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get();
+        View r = a.getWindow().getDecorView();
+        idle(30);
+        assertNotNull(find(r, "58")); assertNotNull(find(r, "49"));
+        find(r, "41").performClick(); idle(15);
+        assertTrue(server.listCalls.toString(), server.listCalls.get(0).contains("done%3Achoice") || server.listCalls.get(0).contains("done:choice"));
+        find(r, "30").performClick(); idle(15); // Ashu: open users 30 or Angel done 30
+        org.robolectric.shadows.ShadowAlertDialog.getLatestDialog().dismiss();
+        find(r, "Custom").performClick(); idle(3);
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog();
+        find(d.getWindow().getDecorView(), "From").performClick(); idle(3);
+        android.app.DatePickerDialog p = (android.app.DatePickerDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog();
+        p.updateDate(2026, 10, 27); p.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(3);
+        assertNotNull(find(d.getWindow().getDecorView(), "From:  27 Nov 2026"));
+        d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
+        assertTrue(server.log.toString(), server.log.stream().anyMatch(x -> x.contains("range=custom&from=2026-11-27&to=" + Ui.day(System.currentTimeMillis()))));
+        assertNotNull(find(r, "27 Nov – "));
+        String out = System.getenv("SHOT_DIR"); if (out == null) return;
+        find(r, "Today").performClick(); idle(15);
+        int w = 720; v0(r, w, 1500, out + "/admin.png");
+        View body = ((ViewGroup) ((ViewGroup) find(r, "Welcome").getParent().getParent()).getParent());
+        body.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        v0(r, w, body.getMeasuredHeight(), out + "/admin_full.png");
+    }
+    private static void v0(View v, int w, int h, String f) throws Exception {
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+    }
 }
