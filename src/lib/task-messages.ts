@@ -24,11 +24,11 @@ const HDFC_AS_SECOND = "📌2ND\n\nReward - 500₹\n\n📝 Name: ANGEL ONE ✅\n
 const CHOICE_PLAIN = "Reward - 500₹\n\n📌 Name: CHOICE ✅\n\n🔗 Link: https://go.thetask.tech/choice-aisha\n\n✅ Link pe Click karke Account open krke screenshot dijiye. Koi problem aaye to screenshot bhej dena, mai guide kr dungi";
 
 export const TASK3_PRE = IS_AISHA
-  ? "Apka 2nd task complete ho gya hai ✅\n\nAb aapka 3rd task 👇" // 20 Dec 2026: Task 3 = Stocko
+  ? "Apka 2nd task complete ho gya hai ✅\n\n3rd task jald hi aapko yahin mil jayega 🙏 Tab tak WhatsApp group join karke rakhiye, saare updates wahin milenge." // 23 Dec 2026: Task 3 (Stocko) OFF
   : "Apka 2nd task complete ho gya hai , mai apko 3rd task ka link deta hu wait";
 
 export const TASK3_LINK = IS_AISHA
-  ? "📌 TASK - 3 \n\nReward - 500₹\n\n📝 Name: STOCKO ✅\n\n🔗 Link: https://uprisemedia.org/click?pub_id=22&camp_id=29\n\n\n✅ Link pe click karke account open karke screenshot dijiye. Account opening bilkul FREE hai, koi paisa nahi lagta. Koi problem aaye to screenshot bhej dijiye, mai guide kar dungi."
+  ? "Aapka 3rd task abhi available nahi hai 🙂 Jald hi aapko yahin mil jayega 🙏 Tab tak WhatsApp group join karke rakhiye, saare updates wahin milenge." // 23 Dec 2026: Task 3 OFF (Stocko text kept in git history)
   : "📌 TASK - 3\n📝 Name: BAJAJ ✅ \n\n\n🔗 Link: https://formtracker.in/form?id=254&ref=NASA1\n\n✅ Link pe Click karke Account open krke screenshot dijiye. Koi problem aaye to screenshot bhej dena, mai guide kr dungi";
 
 export const BAJAJ_DONE = (IS_AISHA ? "✅ Aapka 3rd task bhi complete ho gaya hai!" : "✅ Bajaj task complete ho gaya hai!") + "\n\n📩 Aage ke updates WhatsApp group par milenge. Group join karke rakhein.\n\nNote: Account activation aur payment ka final status provider/admin ke update par depend karega.";
@@ -58,13 +58,13 @@ export type TaskId = (typeof TASK_IDS)[number];
 export const TASK_COMPLETION: Record<TaskId, { next: { current_task: string; flow_step: string; next_task_allowed: boolean }; stampColumn: string; messages: string[] }> = {
   task_1_angel_one: { next: { current_task: "task_2_choice_finx", flow_step: "task_2_active", next_task_allowed: true }, stampColumn: "task_1_completed_at", messages: [WHATSAPP_GROUP, TASK2_LINK] },
   task_2_choice_finx: IS_AISHA
-    ? { next: { current_task: "task_3", flow_step: "task_3_active", next_task_allowed: true }, stampColumn: "task_2_completed_at", messages: [TASK3_PRE, TASK3_LINK] }
+    ? { next: { current_task: "task_3", flow_step: "task_3_waiting", next_task_allowed: false }, stampColumn: "task_2_completed_at", messages: [TASK3_PRE] }
     : { next: { current_task: "task_3", flow_step: "task_3_active", next_task_allowed: true }, stampColumn: "task_2_completed_at", messages: [TASK3_PRE, TASK3_LINK] },
   task_3: { next: { current_task: "completed", flow_step: "all_tasks_completed", next_task_allowed: false }, stampColumn: "task_3_completed_at", messages: [BAJAJ_DONE] },
 };
 
 type Plan = (typeof TASK_COMPLETION)[TaskId];
-const WAIT_NEXT = { current_task: "task_3", flow_step: "task_3_active", next_task_allowed: true }; // 20 Dec 2026: Stocko link goes at once
+const WAIT_NEXT = { current_task: "task_3", flow_step: "task_3_waiting", next_task_allowed: false }; // 23 Dec 2026: Task 3 OFF
 const DONE_NEXT = { current_task: "completed", flow_step: "all_tasks_completed", next_task_allowed: false };
 const HDFC_NEXT = { current_task: "task_1_angel_one", flow_step: "task_1_active", next_task_allowed: true };
 const CHOICE_NEXT = { current_task: "task_2_choice_finx", flow_step: "task_2_active", next_task_allowed: true };
@@ -108,11 +108,11 @@ export function completionPlan(taskId: TaskId, completed: string[] = [], skipped
   }
   if (taskId === "task_1_angel_one") {
     if (open("task_2_choice_finx")) return { next: CHOICE_NEXT, stampColumn, messages: withGroup(isFirst ? TASK2_LINK : choiceTask(label)) };
-    if (open("task_3")) return { next: WAIT_NEXT, stampColumn, messages: [TASK3_PRE, TASK3_LINK] };
+    if (open("task_3")) return { next: WAIT_NEXT, stampColumn, messages: [TASK3_PRE] };
     return { next: DONE_NEXT, stampColumn, messages: [ALL_DONE] };
   }
   if (open("task_1_angel_one")) return { next: HDFC_NEXT, stampColumn, messages: [WHATSAPP_GROUP, HDFC_AS_SECOND] };
-  if (open("task_3")) return { next: WAIT_NEXT, stampColumn, messages: [TASK3_PRE, TASK3_LINK] };
+  if (open("task_3")) return { next: WAIT_NEXT, stampColumn, messages: [TASK3_PRE] };
   return { next: DONE_NEXT, stampColumn, messages: [ALL_DONE] };
 }
 
@@ -125,7 +125,7 @@ export function nextTextFor(taskId: TaskId, completed: string[] = [], skipped: s
   const next = plan.next.current_task;
   if (next === "task_1_angel_one") return group + "Angel One link";
   if (next === "task_2_choice_finx") return group + "Choice link";
-  if (next === "task_3") return "\"2nd task complete\" + Stocko (3rd task) link";
+  if (next === "task_3") return "\"2nd task complete\" + 3rd task jald milega (no link)";
   return taskId === "task_3" ? "Task 3 completion message" : "All tasks complete message";
 }
 
@@ -133,7 +133,7 @@ export function nextTextFor(taskId: TaskId, completed: string[] = [], skipped: s
 export const QUICK_REPLIES: { label: string; text: string }[] = [
   { label: IS_AISHA ? "Angel One link" : "Task 1 link", text: TASK1_LINK },
   { label: IS_AISHA ? "Choice link" : "Task 2 link", text: IS_AISHA ? CHOICE_PLAIN : TASK2_LINK },
-  { label: IS_AISHA ? "Stocko link" : "Task 3 link (Bajaj, purane users)", text: TASK3_LINK },
+  { label: IS_AISHA ? "3rd task (hold)" : "Task 3 link (Bajaj, purane users)", text: TASK3_LINK },
   { label: "Task 3 link (HDFC SKY, naye users)", text: V3_HDFC },
   { label: "App login", text: "Play Store se Angel One app download karke uske Home Page ka screenshot bhej dijiye.\n\n📲 Play Store Link: https://play.google.com/store/apps/details?id=com.msf.angelmobile&hl=en" },
   { label: "Group link", text: "WhatsApp group join kar lijiye, saare updates yahin milenge ✅\n🔗 " + GROUP_LINK },
