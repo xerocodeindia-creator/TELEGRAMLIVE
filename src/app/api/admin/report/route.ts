@@ -1,5 +1,10 @@
 import { readReportToken } from "@/lib/report-token";
 import { BOT_NAME, IS_AISHA, TEAM_APPS } from "@/lib/brand";
+import { buildAdmin } from "@/lib/admin-stats";
+import { listMembers } from "@/lib/team";
+import { sameName } from "@/lib/auth";
+import { computeRevenue, countByDay, loadSettings } from "@/lib/revenue";
+import { memberWorkbook, revenueWorkbook, teamWorkbook } from "@/lib/report-xlsx";
 import { rangeFor, loadData, accounts, trades, leads, istDay } from "@/lib/admin-data";
 
 // Name on the report file. 23 Dec 2026: Aarohi shows as XeroCode; the Aisha dashboard output is left as it was.
@@ -17,7 +22,24 @@ export async function GET(req: Request) {
   const tok = readReportToken(new URL(req.url).searchParams.get("t") || "");
   if (!tok) return new Response("Link expire ho gaya. App se dobara Excel report dabao.", { status: 403 });
   const r = rangeFor(tok.range, tok.from, tok.to);
-  const { clients, history } = await loadData(r);
+  const data = await loadData(r), { clients, history } = data;
+  // Ashish Team v4.0 (25 Dec 2026): real Excel files with Angel and Choice on their own sheets. Team Dhruv keeps the CSV below.
+  if (!IS_AISHA) {
+    try {
+      const file = (b: Buffer, name: string) => new Response(new Uint8Array(b), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Cache-Control": "no-store",
+        "Content-Disposition": `attachment; filename="${name.replace(/[^A-Za-z0-9_-]+/g, "_")}_${r.from}${r.from === r.to ? "" : "_to_" + r.to}.xlsx"` } });
+      if (tok.kind === "revenue") { const set = await loadSettings(r); return file(revenueWorkbook(r, computeRevenue(r, countByDay(clients, r), set.rates, set.fixes)), "Revenue"); }
+      const { body, lists } = buildAdmin(data, r, await listMembers());
+      if (tok.member) {
+        const m = body.members.find(x => sameName(x.name, tok.member!));
+        return m ? file(await memberWorkbook(m.name, r, lists), m.name) : new Response("Member not found", { status: 404 });
+      }
+      return file(await teamWorkbook(r, lists, body.members as any, [["New leads", body.leads], ["Accounts opened", body.accounts.total], ...Object.entries(body.accounts.byApp).filter(([, n]) => n > 0), ["Funds sent", body.trade.payment], ["Trades done", body.trade.done], ["Not interested", body.trade.notInt]]), "Ashish_Team");
+    } catch (e) {
+      console.log("[report] " + (e instanceof Error ? e.message : e));
+      return new Response("The report could not be made. Please try again from the app.", { status: 502 });
+    }
+  }
   const acc = accounts(clients, r), tr = trades(history, r);
   const lines: unknown[][] = [];
   lines.push([`${REPORT_NAME} report — ${r.label} (${r.from} se ${r.to})`]);

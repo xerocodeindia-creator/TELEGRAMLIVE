@@ -117,6 +117,6 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     const c = byId.get(x.id);
     if (c) { x.status = String(c.trade_status || ""); x.statusBy = String(c.trade_status_by || ""); x.statusAt = String(c.trade_status_at || ""); }
   }
-  const body = { range: r, leads: leadRows.length, accounts: { total: acc.length, byApp, byTask, apps }, trade, tradeByApp, daily, bonus, members: perMember };
+  const body = { range: r, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps }, trade, tradeByApp, daily, bonus, members: perMember };
   return { body, lists };
 }

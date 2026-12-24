@@ -286,31 +286,40 @@ public class AdminActivity extends Activity {
     private void glassShell() {
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
         Ui.root(frame);
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(16), dp(14), dp(16), dp(104));
+        page = new ScrollView(this);
+        page.setVerticalScrollBarEnabled(false);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(14), dp(16), dp(108));
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout hello = new LinearLayout(this);
         hello.setOrientation(LinearLayout.VERTICAL);
         String me = Api.memberName(this).trim();
-        hello.addView(Ui.text(this, "Welcome, " + (me.isEmpty() ? "Admin" : me) + "!", 22, Ui.TEXT, true));
-        hello.addView(Ui.text(this, "Here is your team snapshot", 14, Ui.MUTED, false));
+        TextView hi = Ui.text(this, "Hi, " + (me.isEmpty() ? "Admin" : me), 22, Ui.TEXT, true);
+        hi.setSingleLine(true); hi.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        hello.addView(hi);
+        when = Ui.text(this, Ui.dayLabel(System.currentTimeMillis()), 13, Ui.MUTED, false);
+        hello.addView(when);
         top.addView(hello, new LinearLayout.LayoutParams(0, -2, 1));
-        View cal = Glass.circle(this, "calendar", 0x26FFFFFF, 0xFFFFFFFF, 44);
+        // v4.0: Revenue (own password every time), then dates, then log out.
+        View rev = Glass.circle(this, "rupee", Glass.ANGEL, Glass.NAVY, 44);
+        rev.setContentDescription("Revenue");
+        rev.setOnClickListener(v -> startActivity(new Intent(this, RevenueActivity.class)));
+        top.addView(rev);
+        View cal = Glass.circle(this, "calendar", Glass.CARD, Glass.INK, 44);
         cal.setContentDescription("Custom dates");
+        ((LinearLayout.LayoutParams) cal.getLayoutParams()).leftMargin = dp(8);
         cal.setOnClickListener(v -> pickCustom());
         top.addView(cal);
-        View out = Glass.circle(this, "power", 0x26FFFFFF, 0xFFFFFFFF, 44);
+        View out = Glass.circle(this, "power", Glass.CARD, Glass.INK, 44);
         out.setContentDescription("Log out");
         ((LinearLayout.LayoutParams) out.getLayoutParams()).leftMargin = dp(8);
         out.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage("Log out?").setNegativeButton("No", null)
             .setPositiveButton("Yes", (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show());
         top.addView(out);
-        page.addView(top);
+        col.addView(top);
 
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
@@ -327,51 +336,67 @@ public class AdminActivity extends Activity {
         customChip.setOnClickListener(v -> pickCustom());
         chips.addView(customChip, 2); // after Yesterday, so it is seen without scrolling
         hs.addView(chips);
-        page.addView(hs);
+        col.addView(hs);
 
         status = Ui.text(this, "Loading…", 12, Ui.MUTED, false);
-        status.setPadding(dp(2), dp(6), 0, 0);
-        page.addView(status);
+        status.setPadding(dp(2), dp(6), 0, dp(8));
+        col.addView(status);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        page.addView(body);
-        sv.addView(page);
-        frame.addView(sv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        col.addView(body);
+        page.addView(col);
+        frame.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
-        // Floating bar at the bottom: Home, Chats, Bonus, Team IDs, Excel.
-        LinearLayout nav = new LinearLayout(this);
+        // Bar at the bottom: dark like the cards, soft blue icons, gold for the page that is open.
+        nav = new LinearLayout(this);
         nav.setGravity(Gravity.CENTER_VERTICAL);
-        nav.setPadding(dp(6), dp(6), dp(6), dp(6));
-        nav.setBackground(Ui.tile(this, 0xFF1C1C1E, 0xFF2C2C2E, 32));
+        nav.setPadding(dp(8), dp(6), dp(8), dp(6));
+        nav.setBackground(Ui.tile(this, 0xFF133B72, Glass.LINE, 31));
         nav.setElevation(dp(8));
-        LinearLayout home = new LinearLayout(this);
-        home.setGravity(Gravity.CENTER);
-        home.setPadding(dp(16), 0, dp(18), 0);
-        home.setBackground(Ui.round(0xFFFFFFFF, dp(24)));
-        home.addView(Glass.icon(this, "home", Glass.DEEP, 20));
-        TextView ht = Ui.text(this, "Home", 14, Glass.DEEP, true);
-        ht.setPadding(dp(8), dp(2), 0, 0);
-        home.addView(ht);
-        home.setOnClickListener(v -> sv.smoothScrollTo(0, 0));
-        nav.addView(home, new LinearLayout.LayoutParams(-2, dp(48)));
-        navItem(nav, "chat", "Chats", () -> startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)));
-        navItem(nav, "send", "Bonus message", () -> bonusDialog(""));
-        navItem(nav, "person", "Team IDs", this::teamIds);
-        navItem(nav, "download", "Excel report", this::openReport);
-        android.widget.FrameLayout.LayoutParams nlp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        nlp.bottomMargin = dp(16);
+        android.widget.FrameLayout.LayoutParams nlp = new android.widget.FrameLayout.LayoutParams(-1, dp(62), Gravity.BOTTOM);
+        nlp.setMargins(dp(16), 0, dp(16), dp(16));
         frame.addView(nav, nlp);
+        paintNav();
         setContentView(frame);
         paintGlassChips();
         showCached("today");
     }
 
-    private void navItem(LinearLayout nav, String icon, String label, Runnable go) {
-        View b = Glass.circle(this, icon, 0xFFFFFFFF, Glass.DEEP, 48);
+    private ScrollView page;
+    private LinearLayout nav;
+    private TextView when;
+    private boolean teamTab; // false = Home, true = Team
+
+    private void paintNav() {
+        nav.removeAllViews();
+        navItem("home", "Home", !teamTab, () -> openTab(false));
+        navItem("group", "Team", teamTab, () -> openTab(true));
+        navItem("chat", "Chats", false, () -> startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)));
+        navItem("send", "Bonus message", false, () -> bonusDialog(""));
+        navItem("excel", "Excel report", false, this::openReport);
+    }
+
+    private void navItem(String icon, String label, boolean on, Runnable go) {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER);
         b.setContentDescription(label);
-        ((LinearLayout.LayoutParams) b.getLayoutParams()).leftMargin = dp(6);
+        b.addView(Glass.icon(this, icon, on ? Glass.GOLD : Glass.SKY, 22));
+        if (on) {
+            TextView t = Ui.text(this, label, 14, Glass.GOLD, true); t.setPadding(dp(8), dp(2), 0, 0); t.setSingleLine(true);
+            b.addView(t);
+            b.setBackground(Ui.round(Glass.NAVY, dp(25)));
+        }
         b.setOnClickListener(v -> go.run());
-        nav.addView(b);
+        nav.addView(b, new LinearLayout.LayoutParams(0, dp(48), on ? 1.9f : 1));
+    }
+
+    private void openTab(boolean team) {
+        page.smoothScrollTo(0, 0);
+        if (teamTab == team) return;
+        teamTab = team;
+        paintNav();
+        page.scrollTo(0, 0);
+        if (last != null) render(last);
     }
 
     private TextView chip(String s) {
@@ -399,26 +424,30 @@ public class AdminActivity extends Activity {
     private void renderGlass(JSONObject j) {
         JSONObject r = j.optJSONObject("range");
         String f = r == null ? "" : r.optString("from"), t = r == null ? "" : r.optString("to");
-        status.setText((f.isEmpty() ? "" : Glass.span(f, t) + "  ·  ") + "updated " + Ui.time(System.currentTimeMillis()) + "  ·  tap a number for its list");
+        if (!f.isEmpty()) when.setText(Glass.span(f, t));
+        status.setText("Updated " + Ui.time(System.currentTimeMillis()) + "  ·  tap a number for its list");
+        if (teamTab) { teamPage(j); return; }
 
         JSONObject acc = j.optJSONObject("accounts"), byApp = acc == null ? null : acc.optJSONObject("byApp");
         JSONArray task = acc == null ? null : acc.optJSONArray("byTask"), names = acc == null ? null : acc.optJSONArray("apps");
         if (names == null || names.length() == 0) names = byApp == null || byApp.names() == null ? new JSONArray() : byApp.names();
-        head("Accounts", null, null);
-        row(stat("New leads", j.optInt("leads"), 26, "leads"), stat("Accounts opened", acc == null ? 0 : acc.optInt("total"), 26, "accounts"));
-        for (int i = 0; i < names.length(); i += 3) {
-            int n = Math.min(3, names.length() - i);
-            View[] v = new View[n];
-            for (int k = 0; k < n; k++) v[k] = stat(names.optString(i + k), byApp == null ? 0 : byApp.optInt(names.optString(i + k)), 20, "app:" + names.optString(i + k));
-            row(v);
+        goalCard(j, acc == null ? 0 : acc.optInt("total"), days(f, t));
+        // Apps that got accounts, plus Angel and Choice always: a row of zeros for old apps only confuses.
+        List<View> apps = new ArrayList<>();
+        for (int i = 0; i < names.length(); i++) {
+            String n = names.optString(i), k = Glass.appKey(n);
+            int c = byApp == null ? 0 : byApp.optInt(n);
+            if (c > 0 || k.equals("angel") || k.equals("choice")) apps.add(k.equals("angel") ? 0 : apps.size(), appTile(n, k, c)); // Angel first everywhere
         }
-        row(stat("Task 1", task == null ? 0 : task.optInt(0), 20, "task:1"), stat("Task 2", task == null ? 0 : task.optInt(1), 20, "task:2"), stat("Task 3", task == null ? 0 : task.optInt(2), 20, "task:3"));
+        for (int i = 0; i < apps.size(); i += 3) row(apps.subList(i, Math.min(apps.size(), i + 3)).toArray(new View[0]));
+
+        whoDid(j.optJSONArray("members"));
 
         head("Trade / Funds", null, null);
         JSONObject split = j.optJSONObject("tradeByApp");
         // An older dashboard does not send the split yet: show its joint numbers as "All apps", never a wrong 0.
         if (split == null) { JSONObject all = j.optJSONObject("trade"); tradeCard("", all == null ? new JSONObject() : all); }
-        else for (String a : new String[]{ "choice", "angel", "hdfc", "other" }) {
+        else for (String a : new String[]{ "angel", "choice", "hdfc", "other" }) {
             JSONObject o = split.optJSONObject(a);
             boolean main = a.equals("choice") || a.equals("angel");
             if (!main && (o == null || o.optInt("payment") + o.optInt("done") + o.optInt("notInt") == 0)) continue; // HDFC / Other only when used
@@ -431,28 +460,194 @@ public class AdminActivity extends Activity {
             LinearLayout c = glassCard();
             LinearLayout legend = new LinearLayout(this);
             legend.setGravity(Gravity.CENTER_VERTICAL);
-            dot(legend, "Choice", Glass.CHOICE); dot(legend, "Angel", Glass.ANGEL);
+            dot(legend, "Angel", Glass.ANGEL); dot(legend, "Choice", Glass.CHOICE);
             c.addView(legend);
             c.addView(new Glass.Chart(this, daily), new LinearLayout.LayoutParams(-1, dp(150)));
         }
+
+        head("Accounts by task", null, null);
+        row(stat("Task 1", task == null ? 0 : task.optInt(0), 20, "task:1"), stat("Task 2", task == null ? 0 : task.optInt(1), 20, "task:2"), stat("Task 3", task == null ? 0 : task.optInt(2), 20, "task:3"));
 
         JSONObject bo = j.optJSONObject("bonus"); if (bo == null) bo = new JSONObject();
         head("Bonus users", null, null);
         row(stat("Sent", bo.optInt("total"), 20, "bonus:sent"), stat("Replied", bo.optInt("replied"), 20, "bonus:replied"), stat("No reply", bo.optInt("noReply"), 20, "bonus:noReply"));
         row(stat("Open", bo.optInt("active"), 20, "bonus:open"), stat("Not given to anyone", bo.optInt("unassigned"), 20, "bonus:unassigned"));
 
-        JSONArray ms = j.optJSONArray("members");
-        head("Team members", "Give users", v -> splitDialog());
-        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, "No team members yet. Anyone who logs in to the app with a name shows here.", 13, Ui.MUTED, false));
-        for (int i = 0; ms != null && i < ms.length(); i++) memberCard(ms.optJSONObject(i));
-
         head("Tools", null, null);
         tool("send", "Send bonus or custom message", v -> bonusDialog(""));
         tool("group", "Give users to members", v -> splitDialog());
         tool("chat", "Payment messages", v -> paymentMessages());
         tool("person", "Team IDs", v -> teamIds());
-        tool("download", "Excel report", v -> openReport());
+        tool("excel", "Excel report", v -> openReport());
     }
+
+    private void teamPage(JSONObject j) {
+        JSONArray ms = j.optJSONArray("members");
+        head("Team members", "Give users", v -> splitDialog());
+        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, "No team members yet. Anyone who logs in to the app with a name shows here.", 13, Ui.MUTED, false));
+        for (JSONObject m : byDone(ms)) memberCard(m);
+        head("Tools", null, null);
+        tool("group", "Give users to members", v -> splitDialog());
+        tool("person", "Team IDs", v -> teamIds());
+        tool("excel", "Excel report of the whole team", v -> openReport());
+    }
+
+    /** All apps together, always equal to the app blocks next to it. */
+    private static int sum(JSONObject m, String k) { return m.optJSONObject("byApp") == null ? m.optInt(k) : app(m, "angel", k) + app(m, "choice", k) + app(m, "hdfc", k) + app(m, "other", k); }
+
+    /** Members, most trades done first. */
+    private static List<JSONObject> byDone(JSONArray ms) {
+        List<JSONObject> l = new ArrayList<>();
+        for (int i = 0; ms != null && i < ms.length(); i++) if (ms.optJSONObject(i) != null) l.add(ms.optJSONObject(i));
+        java.util.Collections.sort(l, (a, b) -> sum(b, "done") - sum(a, "done"));
+        return l;
+    }
+
+    private static int days(String f, String t) {
+        try {
+            java.text.SimpleDateFormat d = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US); d.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            return (int) Math.max(1, (d.parse(t).getTime() - d.parse(f).getTime()) / 86400000L + 1);
+        } catch (Exception e) { return 1; }
+    }
+
+    private static float waterAt; // where the water stood last time, so a refresh only moves the difference
+    private static String num(int n) { return String.format(java.util.Locale.US, "%,d", n); }
+
+    /** Accounts opened against the goal: the water rises with every account. Several days = goal per day × days. */
+    private void goalCard(JSONObject j, int n, int days) {
+        int perDay = j.optInt("goal", 700), goal = Math.max(1, perDay * days), left = goal - n;
+        float level = Math.min(1f, n / (float) goal);
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        f.addView(new Glass.Water(this, waterAt, level), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        waterAt = level;
+        LinearLayout in = new LinearLayout(this);
+        in.setOrientation(LinearLayout.VERTICAL);
+        in.setPadding(dp(18), dp(12), dp(10), dp(16));
+        LinearLayout a = new LinearLayout(this);
+        a.setGravity(Gravity.CENTER_VERTICAL);
+        a.addView(Ui.text(this, "Accounts opened", 14, 0xFFFFFFFF, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView g = Ui.text(this, "Goal " + num(goal) + "  ✎", 13, 0xFFFFFFFF, true);
+        g.setPadding(dp(12), dp(8), dp(8), dp(8));
+        g.setContentDescription("Change goal");
+        g.setOnClickListener(v -> goalDialog(perDay));
+        a.addView(g);
+        in.addView(a);
+        TextView big = Ui.text(this, num(n), 72, 0xFFFFFFFF, true);
+        big.setIncludeFontPadding(false); big.setSingleLine(true); big.setLetterSpacing(-0.04f);
+        if (android.os.Build.VERSION.SDK_INT >= 26) big.setAutoSizeTextTypeUniformWithConfiguration(30, 72, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        in.addView(big, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER_VERTICAL); b.setPadding(0, 0, dp(8), 0);
+        b.addView(Ui.text(this, left > 0 ? num(left) + (range.equals("yesterday") ? " short of goal" : " more to go") : left == 0 ? "Goal done 🎯" : "Goal done 🎯  +" + num(-left), 15, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, -2, 1));
+        int leads = j.optInt("leads"), phone = j.optInt("leadsWithPhone", -1);
+        TextView l = Ui.text(this, num(leads) + " leads" + (phone < 0 ? "" : "\n" + num(phone) + " gave number"), 12, 0xFFFFFFFF, false);
+        l.setGravity(Gravity.END); l.setPadding(dp(8), dp(4), 0, 0);
+        l.setOnClickListener(v -> showList("leads", "New leads", leads));
+        b.addView(l);
+        in.addView(b);
+        View.OnClickListener open = v -> showList("accounts", "Accounts opened", n);
+        in.setOnClickListener(open); big.setOnClickListener(open);
+        f.addView(in, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(206)); lp.bottomMargin = dp(10);
+        body.addView(f, lp);
+    }
+
+    private void goalDialog(int now) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setText(String.valueOf(now));
+        box.addView(et, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(this).setTitle("Accounts goal per day").setView(box).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", (d, w) -> {
+                int g; try { g = Integer.parseInt(et.getText().toString().trim()); } catch (Exception e) { g = 0; }
+                if (g < 1) { Toast.makeText(this, "Write a number above 0", Toast.LENGTH_LONG).show(); return; }
+                Api.post(this, "/api/admin/goal", json("goal", g), done("Goal saved ✓"));
+            }).show();
+    }
+
+    private View appTile(String name, String key, int n) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(12), dp(11), dp(8), dp(9));
+        c.setBackground(Ui.round(Glass.appColor(key), dp(20)));
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        String shown = name.replace(" One", "").replace(" FinX", "");
+        h.addView(Glass.badge(this, key, shown, 22, true));
+        TextView l = Ui.text(this, shown, 13, Glass.NAVY, true); l.setSingleLine(true); l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        h.addView(l);
+        TextView v = Ui.text(this, num(n), 25, Glass.NAVY, true); v.setPadding(dp(2), dp(3), 0, 0); v.setSingleLine(true); v.setIncludeFontPadding(false);
+        c.addView(h); c.addView(v);
+        View.OnClickListener open = x -> showList("app:" + name, name, n);
+        c.setOnClickListener(open); l.setOnClickListener(open); v.setOnClickListener(open);
+        return c;
+    }
+
+    private static int app(JSONObject m, String a, String k) { JSONObject by = m.optJSONObject("byApp"), o = by == null ? null : by.optJSONObject(a); return o == null ? 0 : o.optInt(k); }
+
+    /** v4.0: "Abhay — Angel 10, Choice 10, Total 20" for everyone who did a trade in these dates. */
+    private void whoDid(JSONArray ms) {
+        List<JSONObject> l = new ArrayList<>();
+        boolean split = false; int more = 0;
+        for (JSONObject m : byDone(ms)) { if (m.optJSONObject("byApp") != null) split = true; if (sum(m, "done") > 0) { l.add(m); more += app(m, "hdfc", "done") + app(m, "other", "done"); } }
+        if (!split) return; // older dashboard
+        head("Who did how many trades", "Excel", v -> openReport());
+        LinearLayout c = glassCard();
+        if (l.isEmpty()) { c.addView(Ui.text(this, "No trades done in these dates.", 14, Glass.INK2, false)); return; }
+        boolean other = more > 0;
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.addView(Ui.text(this, "Name", 12, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 1.5f));
+        for (String a : new String[]{ "angel", "choice" }) {
+            LinearLayout x = new LinearLayout(this);
+            x.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            x.addView(Glass.badge(this, a, appTitle(a), 18, false));
+            x.addView(Ui.text(this, appTitle(a), 12, Glass.INK2, false));
+            h.addView(x, new LinearLayout.LayoutParams(0, -2, 1.25f));
+        }
+        if (other) h.addView(right("Other", 12, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 0.9f));
+        h.addView(right("Total", 12, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 0.9f));
+        h.setPadding(0, 0, 0, dp(6));
+        c.addView(h);
+        int sa = 0, sc = 0, so = 0;
+        for (JSONObject m : l) {
+            String n = m.optString("name");
+            int a = app(m, "angel", "done"), ch = app(m, "choice", "done"), o = app(m, "hdfc", "done") + app(m, "other", "done");
+            sa += a; sc += ch; so += o;
+            line(c, 1, Glass.LINE);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView nm = Ui.text(this, n, 15, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            nm.setPadding(0, dp(9), dp(4), dp(8));
+            nm.setOnClickListener(v -> memberDialog(m));
+            r.addView(nm, new LinearLayout.LayoutParams(0, -2, 1.5f));
+            r.addView(cell(a, "member:" + n + ":done:angel", n + " — Angel trade done", false), new LinearLayout.LayoutParams(0, -2, 1.25f));
+            r.addView(cell(ch, "member:" + n + ":done:choice", n + " — Choice trade done", false), new LinearLayout.LayoutParams(0, -2, 1.25f));
+            if (other) r.addView(right(String.valueOf(o), 16, Glass.INK, false), new LinearLayout.LayoutParams(0, -2, 0.9f));
+            r.addView(cell(a + ch + o, "member:" + n + ":done", n + " — trades done", true), new LinearLayout.LayoutParams(0, -2, 0.9f));
+            c.addView(r);
+        }
+        line(c, 2, Glass.INK2);
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(Ui.text(this, "All", 15, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1.5f));
+        r.addView(cell(sa, "done:angel", "Angel — trade done", false), new LinearLayout.LayoutParams(0, -2, 1.25f));
+        r.addView(cell(sc, "done:choice", "Choice — trade done", false), new LinearLayout.LayoutParams(0, -2, 1.25f));
+        if (other) r.addView(right(String.valueOf(so), 16, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 0.9f));
+        r.addView(cell(sa + sc + so, "done", "Trades done", true), new LinearLayout.LayoutParams(0, -2, 0.9f));
+        c.addView(r);
+    }
+    private TextView right(String s, int size, int color, boolean bold) { TextView t = Ui.text(this, s, size, color, bold); t.setGravity(Gravity.END); t.setSingleLine(true); return t; }
+    private TextView cell(int n, String key, String title, boolean total) {
+        TextView t = right(String.valueOf(n), total ? 18 : 16, total ? Glass.GOLD : Glass.INK, true);
+        t.setPadding(dp(8), dp(9), 0, dp(8));
+        t.setOnClickListener(v -> showList(key, title, n));
+        return t;
+    }
+    private void line(LinearLayout c, int h, int color) { View v = new View(this); v.setBackgroundColor(color); c.addView(v, new LinearLayout.LayoutParams(-1, dp(h))); }
 
     private void head(String s, String link, View.OnClickListener go) {
         LinearLayout h = new LinearLayout(this);
@@ -492,7 +687,7 @@ public class AdminActivity extends Activity {
         return c;
     }
 
-    private static final int DONE = 0xFF34C77B, FUNDS = 0xFFF2B84B, NOT = 0xFFFF6B6B; // v3.3 dark look
+    private static final int DONE = 0xFF5FE0A6, FUNDS = Glass.GOLD, NOT = 0xFFFF9C9C; // on the navy cards
 
     private static String suffix(String a) { return a.isEmpty() ? "" : ":" + a; }
     private static String appTitle(String a) { return a.isEmpty() ? "All apps" : a.equals("other") ? "Other" : Ui.appName(a); }
@@ -502,9 +697,7 @@ public class AdminActivity extends Activity {
         int pay = o.optInt("payment"), done = o.optInt("done");
         LinearLayout h = new LinearLayout(this);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        View d = new View(this); d.setBackground(Ui.round(a.equals("angel") ? Glass.ANGEL : Glass.CHOICE, dp(6)));
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(12), dp(12)); dl.rightMargin = dp(8);
-        h.addView(d, dl);
+        h.addView(Glass.badge(this, a, appTitle(a), 24, false));
         h.addView(Ui.text(this, appTitle(a), 17, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1));
         if (pay > 0) {
             TextView b = Ui.text(this, Math.min(100, Math.round(done * 100f / pay)) + "% done", 12, 0xFFFFFFFF, true);
@@ -525,14 +718,15 @@ public class AdminActivity extends Activity {
 
     private void memberCard(JSONObject m) {
         String name = m.optString("name");
-        int tg = m.optInt("target"), today = m.optInt("todayDone");
+        int tg = m.optInt("target"), today = m.optInt("todayDone"), open = m.optInt("assigned");
         LinearLayout c = glassCard();
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
         c.setOnClickListener(v -> memberDialog(m));
         LinearLayout h = new LinearLayout(this);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        TextView av = Ui.text(this, Ui.initials(name), 15, 0xFFFFFFFF, true);
+        TextView av = Ui.text(this, Ui.initials(name), 15, Glass.NAVY, true);
         av.setGravity(Gravity.CENTER);
-        av.setBackground(Ui.round(Glass.DEEP, dp(21)));
+        av.setBackground(Ui.round(Glass.INK, dp(21)));
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(dp(42), dp(42)); al.rightMargin = dp(10);
         h.addView(av, al);
         LinearLayout who = new LinearLayout(this);
@@ -542,31 +736,64 @@ public class AdminActivity extends Activity {
         who.addView(nm);
         who.addView(Ui.text(this, "Today " + today + (tg > 0 ? " of " + tg + (today >= tg ? "  🎯" : "") : " done"), 12, Glass.INK2, false));
         h.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout op = number("Open users", m.optInt("assigned"), 20, Glass.INK, "member:" + name + ":assigned", name + " — open users");
-        op.setGravity(Gravity.END);
-        h.addView(op);
+        LinearLayout x = new LinearLayout(this);
+        x.setGravity(Gravity.CENTER_VERTICAL);
+        x.setPadding(dp(12), dp(9), dp(14), dp(9));
+        x.setBackground(Ui.tile(this, 0xFF1A4176, Glass.LINE, 20));
+        x.addView(Glass.icon(this, "excel", Glass.GOLD, 17));
+        TextView xt = Ui.text(this, "Excel", 13, Glass.INK, true); xt.setPadding(dp(5), dp(1), 0, 0);
+        x.addView(xt);
+        x.setContentDescription("Excel for " + name);
+        x.setOnClickListener(v -> Glass.excel(this, "Excel for " + name, "&member=" + Api.enc(name)));
+        h.addView(x);
         c.addView(h);
-        if (tg > 0) { LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(6)); pl.topMargin = dp(10); c.addView(new Glass.Bar(this, today / (float) tg, DONE), pl); }
-        JSONObject by = m.optJSONObject("byApp");
-        for (String a : by == null ? new String[]{ "" } : new String[]{ "choice", "angel", "hdfc", "other" }) {
-            JSONObject o = by == null ? m : by.optJSONObject(a);
-            if (o == null) o = new JSONObject();
-            if (!a.isEmpty() && !a.equals("choice") && !a.equals("angel") && o.optInt("payment") + o.optInt("done") + o.optInt("notInt") == 0) continue;
-            LinearLayout b = new LinearLayout(this);
-            b.setGravity(Gravity.CENTER_VERTICAL);
-            b.setPadding(dp(12), dp(8), dp(8), dp(8));
-            b.setBackground(Ui.round(0x59FFFFFF, dp(14)));
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(8);
-            View d = new View(this); d.setBackground(Ui.round(a.equals("angel") ? Glass.ANGEL : Glass.CHOICE, dp(5)));
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(10), dp(10)); dl.rightMargin = dp(7);
-            b.addView(d, dl);
-            b.addView(Ui.text(this, appTitle(a), 14, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1.1f));
-            String k = "member:" + name + ":", t = name + " — " + appTitle(a) + " ";
-            b.addView(number("Funds", o.optInt("payment"), 17, FUNDS, k + "payment" + suffix(a), t + "funds sent"), new LinearLayout.LayoutParams(0, -2, 1));
-            b.addView(number("Done", o.optInt("done"), 17, DONE, k + "done" + suffix(a), t + "trade done"), new LinearLayout.LayoutParams(0, -2, 1));
-            b.addView(number("Not int", o.optInt("notInt"), 17, NOT, k + "notInt" + suffix(a), t + "not interested"), new LinearLayout.LayoutParams(0, -2, 1));
-            c.addView(b, bl);
+        if (tg > 0) { LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(6)); pl.topMargin = dp(10); c.addView(new Glass.Bar(this, today / (float) tg, Glass.GOLD), pl); }
+        boolean split = m.optJSONObject("byApp") != null;
+        LinearLayout b = new LinearLayout(this);
+        if (split) for (String a : new String[]{ "angel", "choice" }) b.addView(block(name, a, app(m, a, "done"), app(m, a, "payment"), app(m, a, "notInt")), gap());
+        LinearLayout.LayoutParams tl = gap(); tl.rightMargin = 0;
+        b.addView(block(name, "", sum(m, "done"), sum(m, "payment"), sum(m, "notInt")), tl);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(12);
+        c.addView(b, bl);
+        for (String a : new String[]{ "hdfc", "other" }) if (split && app(m, a, "done") + app(m, a, "payment") + app(m, a, "notInt") > 0) {
+            TextView o = Ui.text(this, appTitle(a) + ": done " + app(m, a, "done") + ", funds " + app(m, a, "payment") + ", not int " + app(m, a, "notInt"), 12, Glass.INK2, false);
+            o.setPadding(dp(2), dp(8), 0, 0);
+            o.setOnClickListener(v -> showList("member:" + name + ":done:" + a, name + " — " + appTitle(a) + " trade done", app(m, a, "done")));
+            c.addView(o);
         }
+        TextView op = Ui.text(this, "Open users  " + open + "  ›", 13, Glass.SKY, true);
+        op.setPadding(dp(2), dp(11), dp(10), 0);
+        op.setOnClickListener(v -> showList("member:" + name + ":assigned", name + " — open users", open));
+        c.addView(op, new LinearLayout.LayoutParams(-2, -2));
+    }
+    private LinearLayout.LayoutParams gap() { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.rightMargin = dp(8); return lp; }
+
+    /** One coloured block: app, trades done in big, funds and not interested under it. a = "" → total of all apps. */
+    private View block(String name, String a, int done, int funds, int not) {
+        boolean total = a.isEmpty();
+        int ink = total ? Glass.INK : Glass.NAVY;
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(11), dp(10), dp(6), dp(9));
+        c.setBackground(Ui.round(total ? Glass.LINE : Glass.appColor(a), dp(16)));
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setMinimumHeight(dp(20));
+        if (!total) h.addView(Glass.badge(this, a, appTitle(a), 20, true));
+        TextView l = Ui.text(this, total ? "Total" : appTitle(a), 13, ink, true); l.setSingleLine(true);
+        h.addView(l);
+        c.addView(h);
+        TextView big = Ui.text(this, String.valueOf(done), 25, ink, true); big.setIncludeFontPadding(false); big.setPadding(dp(1), dp(4), 0, dp(3)); big.setSingleLine(true);
+        c.addView(big);
+        String k = "member:" + name + ":", t = name + " — " + (total ? "" : appTitle(a) + " ");
+        View.OnClickListener open = v -> showList(k + "done" + suffix(a), t + "trade done", done);
+        c.setOnClickListener(open); big.setOnClickListener(open); l.setOnClickListener(open);
+        TextView f = Ui.text(this, "Funds " + funds, 12, ink, false), n = Ui.text(this, "Not int " + not, 12, ink, false);
+        f.setSingleLine(true); n.setSingleLine(true); f.setPadding(dp(1), dp(1), 0, dp(1)); n.setPadding(dp(1), dp(1), 0, dp(1));
+        f.setOnClickListener(v -> showList(k + "payment" + suffix(a), t + "funds sent", funds));
+        n.setOnClickListener(v -> showList(k + "notInt" + suffix(a), t + "not interested", not));
+        c.addView(f); c.addView(n);
+        return c;
     }
 
     private void dot(LinearLayout row, String label, int color) {
@@ -582,7 +809,7 @@ public class AdminActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(7), dp(7), dp(16), dp(7));
         r.setBackground(Glass.tint(dp(26)));
-        r.addView(Glass.circle(this, icon, 0x331E96FF, 0xFFFFFFFF, 38));
+        r.addView(Glass.circle(this, icon, 0xFF1A4176, Glass.SKY, 38));
         TextView t = Ui.text(this, label, 14, Ui.TEXT, true);
         t.setPadding(dp(12), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
@@ -707,6 +934,7 @@ public class AdminActivity extends Activity {
     // ---------- actions ----------
 
     private void openReport() {
+        if (Ui.G) { Glass.excel(this, "Excel report — which days?", ""); return; }
         Toast.makeText(this, Ui.t("Making the report…", "Report ban rahi hai…"), Toast.LENGTH_SHORT).show();
         Api.get(this, "/api/admin/report-link?" + rangeQuery(), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {

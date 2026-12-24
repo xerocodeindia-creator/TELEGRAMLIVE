@@ -669,7 +669,7 @@ public class AppFlowTest {
 
         ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         View ar = ac.get().getWindow().getDecorView();
-        waitFor("stats shown", () -> findText(ar, "Choice FinX") != null && findText(ar, "Rahul") != null);
+        waitFor("stats shown", () -> findText(ar, BuildConfig.IS_AAROHI ? "Choice" : "Choice FinX") != null && findText(ar, "Rahul") != null);
         assertNotNull(findText(ar, "17"));
         assertTrue(server.log.contains("GET /api/admin/stats?range=today"));
         if (BuildConfig.V2) {

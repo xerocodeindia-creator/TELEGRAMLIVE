@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 // Short-lived signed link for the Excel report, so the phone's browser can download it without the app cookie.
 const sign = (v: string) => crypto.createHmac("sha256", process.env.DASHBOARD_SESSION_SECRET || "").update("report:" + v).digest("base64url");
-export function makeReportToken(range: string, from: string, to: string) {
-  const p = Buffer.from(JSON.stringify({ range, from, to, exp: Date.now() + 10 * 60 * 1000 })).toString("base64url");
+/** member = only that member's trades; kind "revenue" = the revenue report (made only after the revenue password). 25 Dec 2026. */
+export function makeReportToken(range: string, from: string, to: string, member = "", kind = "") {
+  const p = Buffer.from(JSON.stringify({ range, from, to, member, kind, exp: Date.now() + 10 * 60 * 1000 })).toString("base64url");
   return p + "." + sign(p);
 }
-export function readReportToken(t: string): { range: string; from: string; to: string } | null {
+export function readReportToken(t: string): { range: string; from: string; to: string; member?: string; kind?: string } | null {
   const [p, s] = String(t || "").split(".");
   if (!p || !s || !process.env.DASHBOARD_SESSION_SECRET) return null;
   const a = Buffer.from(s), b = Buffer.from(sign(p));

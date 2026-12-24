@@ -1,0 +1,327 @@
+package com.aisha.team;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Ashish Team v4.0 (25 Dec 2026), admin only: expected revenue. The 6-number password is asked every time this screen opens;
+ *  the server checks it (5 wrong tries = 10 min wait) and gives a short pass that is kept only while the screen is open. */
+public class RevenueActivity extends Activity {
+    private static final String[][] RANGES = { {"today", "Today"}, {"yesterday", "Yesterday"}, {"7d", "7 days"}, {"month", "Month"}, {"custom", "Custom"} };
+    private String range = "today", from = "", to = "", pin = "";
+    private LinearLayout root, body;
+    private final List<View> dots = new ArrayList<>();
+    private final List<TextView> chips = new ArrayList<>();
+    private TextView msg, sub;
+    private JSONArray rates;
+    private boolean checking;
+
+    private int dp(float v) { return Ui.dp(this, v); }
+
+    @Override protected void onCreate(Bundle b) {
+        Ui.use(this);
+        super.onCreate(null); // never restore an open Revenue screen without the password
+        if (!Ui.G) { finish(); return; }
+        Api.revenueToken = "";
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        Ui.root(root);
+        setContentView(root);
+        askPin("");
+    }
+    /** Leaving the app (or opening an Excel file) closes Revenue: next time the password is asked again. */
+    @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations()) finish(); }
+    @Override protected void onDestroy() { super.onDestroy(); Api.revenueToken = ""; }
+
+    private LinearLayout header(String title, boolean tools) {
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(dp(16), dp(14), dp(16), 0);
+        View back = Glass.circle(this, "a_back", Glass.CARD, Glass.INK, 44);
+        back.setContentDescription("Back");
+        back.setOnClickListener(v -> finish());
+        h.addView(back);
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(12), 0, 0, 0);
+        t.addView(Ui.text(this, title, 22, Ui.TEXT, true));
+        if (tools) { sub = Ui.text(this, "", 13, Ui.MUTED, false); t.addView(sub); }
+        h.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        if (tools) {
+            View e = Glass.circle(this, "edit", Glass.CARD, Glass.INK, 44);
+            e.setContentDescription("Edit rates or password");
+            e.setOnClickListener(v -> new AlertDialog.Builder(this).setItems(new String[]{ "Edit rates (report %, trade %, ₹)", "Change revenue password" }, (d, i) -> { if (i == 0) editRates(); else changePin(); }).show());
+            h.addView(e);
+            View x = Glass.circle(this, "excel", Glass.CARD, Glass.GOLD, 44);
+            x.setContentDescription("Revenue Excel");
+            ((LinearLayout.LayoutParams) x.getLayoutParams()).leftMargin = dp(8);
+            x.setOnClickListener(v -> Glass.excel(this, "Revenue Excel", "&kind=revenue"));
+            h.addView(x);
+        }
+        return h;
+    }
+
+    // ---------- password ----------
+
+    private void askPin(String why) {
+        pin = ""; checking = false; Api.revenueToken = "";
+        root.removeAllViews(); dots.clear();
+        root.addView(header("", false));
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(dp(16), dp(8), dp(16), dp(24));
+        c.addView(Glass.circle(this, "lock", Glass.CARD, Glass.GOLD, 64));
+        TextView t = Ui.text(this, "Enter password", 22, Ui.TEXT, true); t.setPadding(0, dp(14), 0, dp(2));
+        c.addView(t, new LinearLayout.LayoutParams(-2, -2));
+        msg = Ui.text(this, why.isEmpty() ? "Needed every time you open Revenue" : why, 13, why.isEmpty() ? Ui.MUTED : 0xFFFFB3A0, false);
+        msg.setGravity(Gravity.CENTER);
+        c.addView(msg, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout d = new LinearLayout(this);
+        d.setPadding(0, dp(22), 0, dp(24));
+        for (int i = 0; i < 6; i++) { View v = new View(this); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(15), dp(15)); lp.setMargins(dp(8), 0, dp(8), 0); d.addView(v, lp); dots.add(v); }
+        c.addView(d, new LinearLayout.LayoutParams(-2, -2));
+        String[][] keys = { {"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"", "0", "⌫"} };
+        for (String[] r : keys) {
+            LinearLayout l = new LinearLayout(this);
+            for (String k : r) {
+                View v;
+                if (k.equals("⌫")) { v = Glass.circle(this, "erase", 0x00000000, Glass.INK, 70); v.setContentDescription("Delete"); v.setOnClickListener(x -> { if (!checking && !pin.isEmpty()) { pin = pin.substring(0, pin.length() - 1); paintDots(); } }); }
+                else {
+                    TextView n = Ui.text(this, k, 27, Ui.TEXT, false); n.setGravity(Gravity.CENTER); n.setIncludeFontPadding(false);
+                    if (!k.isEmpty()) { n.setBackground(Ui.round(Glass.CARD, dp(35))); n.setOnClickListener(x -> key(k)); }
+                    v = n;
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(70), dp(70)); lp.setMargins(dp(12), dp(7), dp(12), dp(7));
+                l.addView(v, lp);
+            }
+            c.addView(l, new LinearLayout.LayoutParams(-2, -2));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.addView(c);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        paintDots();
+    }
+
+    private void paintDots() { for (int i = 0; i < 6; i++) dots.get(i).setBackground(i < pin.length() ? Ui.round(Glass.GOLD, dp(8)) : Ui.tile(this, 0x00000000, Glass.INK2, 8)); }
+
+    private void key(String k) {
+        if (checking || pin.length() >= 6) return;
+        pin += k; paintDots();
+        if (pin.length() < 6) return;
+        checking = true;
+        msg.setText("Checking…"); msg.setTextColor(Ui.MUTED);
+        Api.post(this, "/api/admin/revenue", json("action", "open", "pin", pin), new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (isFinishing()) return; checking = false; pin = ""; Api.revenueToken = j.optString("token"); shell(); }
+            public void fail(Exception e) { if (isFinishing()) return; checking = false; pin = ""; paintDots(); if (login(e)) return; msg.setText(e.getMessage()); msg.setTextColor(0xFFFFB3A0); }
+        });
+    }
+
+    private boolean login(Exception e) {
+        if (!(e instanceof Api.Unauthorized)) return false;
+        startActivity(new Intent(this, LoginActivity.class)); finish(); return true;
+    }
+
+    // ---------- revenue ----------
+
+    private void shell() {
+        root.removeAllViews(); chips.clear();
+        root.addView(header("Revenue", true));
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(dp(16), dp(16), dp(8), dp(4));
+        for (String[] r : RANGES) {
+            TextView t = Ui.text(this, r[1], 13, Ui.TEXT, true);
+            t.setPadding(dp(15), dp(9), dp(15), dp(8));
+            t.setOnClickListener(v -> { if (r[0].equals("custom")) Glass.pickRange(this, from, to, (f, e) -> { from = f; to = e; range = "custom"; load(); }); else { range = r[0]; load(); } });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(8);
+            row.addView(t, lp); chips.add(t);
+        }
+        hs.addView(row);
+        root.addView(hs);
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(10), dp(16), dp(32));
+        sv.addView(body);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        load();
+    }
+
+    private String query() { return "range=" + range + (range.equals("custom") ? "&from=" + from + "&to=" + to : ""); }
+
+    private void load() {
+        for (int i = 0; i < RANGES.length; i++) {
+            boolean on = RANGES[i][0].equals(range);
+            chips.get(i).setTextColor(on ? Ui.SEL_TEXT : Ui.TEXT);
+            chips.get(i).setBackground(on ? Ui.round(Ui.SEL, dp(20)) : Glass.tint(dp(20)));
+            if (RANGES[i][0].equals("custom")) chips.get(i).setText(on ? Glass.span(from, to) : "Custom");
+        }
+        sub.setText("Loading…");
+        final String q = query();
+        Api.get(this, "/api/admin/revenue?" + q, new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (isFinishing() || !q.equals(query())) return; show(j); }
+            public void fail(Exception e) { if (isFinishing()) return; if (login(e)) return; if (e instanceof Api.Locked) { askPin(e.getMessage()); return; } sub.setText("Could not load: " + e.getMessage()); }
+        });
+    }
+
+    /** 74020 → ₹74,020 and 1234567 → ₹12,34,567. */
+    static String rs(double v) {
+        String s = String.valueOf(Math.round(v));
+        if (s.length() <= 3) return "₹" + s;
+        String end = s.substring(s.length() - 3), h = s.substring(0, s.length() - 3);
+        StringBuilder o = new StringBuilder();
+        while (h.length() > 2) { o.insert(0, "," + h.substring(h.length() - 2)); h = h.substring(0, h.length() - 2); }
+        return "₹" + h + o + "," + end;
+    }
+    private static String n1(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.format(java.util.Locale.US, "%.1f", v); }
+
+    private void show(JSONObject j) {
+        rates = j.optJSONArray("rates");
+        body.removeAllViews();
+        JSONObject r = j.optJSONObject("range");
+        if (r != null) sub.setText(Glass.span(r.optString("from"), r.optString("to")));
+        body.addView(Ui.text(this, "Expected revenue", 14, Ui.MUTED, false));
+        TextView big = Ui.text(this, rs(j.optDouble("total", 0)), 54, Ui.TEXT, true);
+        big.setSingleLine(true); big.setIncludeFontPadding(false); big.setLetterSpacing(-0.03f);
+        if (android.os.Build.VERSION.SDK_INT >= 26) big.setAutoSizeTextTypeUniformWithConfiguration(26, 54, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        body.addView(big, new LinearLayout.LayoutParams(-1, dp(66)));
+        body.addView(Ui.text(this, "from " + j.optInt("opened") + " accounts opened", 14, Ui.MUTED, false));
+        LinearLayout c = card(dp(18));
+        JSONArray apps = j.optJSONArray("apps");
+        if (apps == null || apps.length() == 0) c.addView(Ui.text(this, "No accounts in these dates.", 14, Ui.MUTED, false));
+        for (int i = 0; apps != null && i < apps.length(); i++) {
+            JSONObject a = apps.optJSONObject(i);
+            String name = a.optString("app"), key = Glass.appKey(name);
+            if (i > 0) { View l = new View(this); l.setBackgroundColor(Glass.LINE); c.addView(l, new LinearLayout.LayoutParams(-1, dp(1))); }
+            LinearLayout l = new LinearLayout(this);
+            l.setGravity(Gravity.CENTER_VERTICAL);
+            l.setPadding(0, dp(10), 0, dp(10));
+            l.addView(Glass.badge(this, key, name, 30, false));
+            LinearLayout t = new LinearLayout(this);
+            t.setOrientation(LinearLayout.VERTICAL);
+            t.setPadding(dp(4), 0, dp(6), 0);
+            t.addView(Ui.text(this, name, 15, Ui.TEXT, true));
+            t.addView(Ui.text(this, a.optInt("opened") + " opened\n" + Math.round(a.optDouble("reported", 0)) + " in report, " + Math.round(a.optDouble("traded", 0)) + " trade", 12, Ui.MUTED, false));
+            l.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            l.addView(Ui.text(this, rs(a.optDouble("rs", 0)), 18, Ui.TEXT, true));
+            c.addView(l);
+        }
+        JSONArray days = j.optJSONArray("days");
+        if (days != null && days.length() > 1) {
+            TextView h = Ui.text(this, "Revenue per day", 17, Ui.TEXT, true); h.setPadding(dp(2), dp(18), 0, 0);
+            body.addView(h);
+            card(dp(10)).addView(new Bars(this, days), new LinearLayout.LayoutParams(-1, dp(170)));
+        }
+        TextView n = Ui.text(this, "Worked out from your rates. Client rewards and ad spend are not taken off.", 12, Ui.MUTED, false);
+        n.setPadding(dp(2), dp(12), 0, 0);
+        body.addView(n);
+    }
+
+    private LinearLayout card(int top) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(16), dp(8), dp(16), dp(8));
+        c.setBackground(Glass.light(dp(22)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = top;
+        body.addView(c, lp);
+        return c;
+    }
+
+    static class Bars extends View {
+        final JSONArray d; final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        Bars(Activity a, JSONArray d) { super(a); this.d = d; p.setTypeface(Glass.font(a, true)); p.setTextAlign(android.graphics.Paint.Align.CENTER); }
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            int n = d.length(); double max = 1;
+            for (int i = 0; i < n; i++) max = Math.max(max, d.optJSONObject(i).optDouble("rs", 0));
+            float slot = getWidth() / (float) n, w = Math.min(slot * 0.62f, Ui.dp(getContext(), 34)), base = getHeight() - Ui.dp(getContext(), 22), top = Ui.dp(getContext(), 24), r = Ui.dp(getContext(), 7);
+            p.setTextSize(Ui.dp(getContext(), 10));
+            for (int i = 0; i < n; i++) {
+                JSONObject o = d.optJSONObject(i); double v = o.optDouble("rs", 0);
+                float x = slot * i + slot / 2, h = (float) Math.max(Ui.dp(getContext(), 2), (base - top) * v / max);
+                p.setColor(v <= 0 ? Glass.LINE : i == n - 1 ? Glass.GOLD : Glass.CHOICE);
+                c.drawRoundRect(new android.graphics.RectF(x - w / 2, base - h, x + w / 2, base), Math.min(r, h / 2), Math.min(r, h / 2), p);
+                if (v > 0) { p.setColor(Glass.INK); c.drawText(v >= 100000 ? String.format(java.util.Locale.US, "%.1fL", v / 100000) : v >= 1000 ? Math.round(v / 1000) + "k" : String.valueOf(Math.round(v)), x, base - h - Ui.dp(getContext(), 5), p); }
+                p.setColor(Glass.INK2); c.drawText(Glass.span(o.optString("d"), o.optString("d")), x, getHeight() - Ui.dp(getContext(), 5), p);
+            }
+        }
+    }
+
+    // ---------- rates and password ----------
+
+    private EditText field(LinearLayout box, String label, String value, int type) {
+        TextView l = Ui.text(this, label, 13, Ui.MUTED, true); l.setPadding(dp(2), dp(10), 0, 0);
+        box.addView(l);
+        EditText e = new EditText(this);
+        e.setInputType(type); e.setText(value); e.setSingleLine(true); e.setContentDescription(label);
+        box.addView(e, new LinearLayout.LayoutParams(-1, -2));
+        return e;
+    }
+    private LinearLayout box() { LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(22), dp(4), dp(22), 0); return b; }
+
+    private void editRates() {
+        if (rates == null || rates.length() == 0) { Toast.makeText(this, "Rates are still loading", Toast.LENGTH_SHORT).show(); return; }
+        String[] names = new String[rates.length()];
+        for (int i = 0; i < names.length; i++) { JSONObject r = rates.optJSONObject(i); names[i] = r.optString("app") + "  (" + n1(r.optDouble("report", 0)) + "% report)"; }
+        new AlertDialog.Builder(this).setTitle("Rates of which app?").setItems(names, (d, i) -> rate(rates.optJSONObject(i))).setNegativeButton("Cancel", null).show();
+    }
+
+    private void rate(JSONObject r) {
+        LinearLayout b = box();
+        int num = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL;
+        String[] keys = { "report", "trade", "tradeRs", "nonTradeRs" }, labels = { "In report (% of opened)", "Trade (% of report)", "₹ per trade account", "₹ per non-trade account" };
+        EditText[] e = new EditText[4];
+        for (int i = 0; i < 4; i++) e[i] = field(b, labels[i], n1(r.optDouble(keys[i], 0)), num);
+        ScrollView sv = new ScrollView(this); sv.addView(b);
+        new AlertDialog.Builder(this).setTitle(r.optString("app")).setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+            try {
+                JSONArray all = new JSONArray();
+                for (int i = 0; i < rates.length(); i++) {
+                    JSONObject o = new JSONObject(rates.optJSONObject(i).toString());
+                    if (o.optString("app").equals(r.optString("app"))) for (int k = 0; k < 4; k++) o.put(keys[k], Double.parseDouble(e[k].getText().toString().trim()));
+                    all.put(o);
+                }
+                send(json("action", "rates", "rates", all), "Rates saved ✓", true);
+            } catch (Exception x) { Toast.makeText(this, "Write a number in every box", Toast.LENGTH_LONG).show(); }
+        }).show();
+    }
+
+    private void changePin() {
+        LinearLayout b = box();
+        int t = InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD;
+        EditText a = field(b, "Password now", "", t), n = field(b, "New password (6 numbers)", "", t), n2 = field(b, "New password again", "", t);
+        new AlertDialog.Builder(this).setTitle("Change revenue password").setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+            String x = n.getText().toString();
+            if (!x.matches("\\d{6}")) { Toast.makeText(this, "New password must be 6 numbers", Toast.LENGTH_LONG).show(); return; }
+            if (!x.equals(n2.getText().toString())) { Toast.makeText(this, "The two new passwords are not the same", Toast.LENGTH_LONG).show(); return; }
+            send(json("action", "change", "pin", a.getText().toString(), "newPin", x), "Password changed ✓", false);
+        }).show();
+    }
+
+    private void send(JSONObject body, String ok, boolean reload) {
+        Api.post(this, "/api/admin/revenue", body, new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { Toast.makeText(RevenueActivity.this, ok, Toast.LENGTH_SHORT).show(); if (reload && !isFinishing()) load(); }
+            public void fail(Exception e) { if (isFinishing() || login(e)) return; if (e instanceof Api.Locked) { askPin(e.getMessage()); return; } Toast.makeText(RevenueActivity.this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    private static JSONObject json(Object... kv) { JSONObject o = new JSONObject(); try { for (int i = 0; i < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); } catch (Exception ignored) { } return o; }
+}

@@ -3,6 +3,7 @@ import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { rangeFor, loadData } from "@/lib/admin-data";
 import { buildAdmin } from "@/lib/admin-stats";
 import { listMembers } from "@/lib/team";
+import { REVENUE_ON, loadGoal } from "@/lib/revenue";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,10 @@ export async function GET(req: Request) {
   const r = rangeFor(String(u.searchParams.get("range") || "today"), u.searchParams.get("from") || "", u.searchParams.get("to") || "");
   const t0 = Date.now();
   try {
-    const [d, members] = await Promise.all([loadData(r, u.searchParams.get("fresh") === "1"), listMembers()]);
+    const [d, members, goal] = await Promise.all([loadData(r, u.searchParams.get("fresh") === "1"), listMembers(), REVENUE_ON ? loadGoal() : undefined]);
     const { body } = buildAdmin(d, r, members);
     console.log(`[admin-stats] ${r.from}..${r.to} ${Date.now() - t0} ms clients=${d.clients.length} history=${d.history.length}`);
-    return NextResponse.json({ ...body, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
+    return NextResponse.json({ ...body, goal, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders });
   }

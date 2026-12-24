@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { getSession, jsonError, privateJsonHeaders, reqHost } from "@/lib/auth";
 import { makeReportToken } from "@/lib/report-token";
+import { goodRevenueToken } from "@/lib/revenue-pin";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,10 @@ export async function GET(req: Request) {
   const s = await getSession();
   if (!s || s.role !== "master") return jsonError("Sirf admin", 403);
   const u = new URL(req.url);
-  const t = makeReportToken(String(u.searchParams.get("range") || "today"), u.searchParams.get("from") || "", u.searchParams.get("to") || "");
-  return NextResponse.json({ url: `${u.origin}/api/admin/report?t=${encodeURIComponent(t)}` }, { headers: privateJsonHeaders });
+  const kind = u.searchParams.get("kind") === "revenue" ? "revenue" : "";
+  if (kind && !goodRevenueToken(req.headers.get("x-revenue-token") || "")) return jsonError("Enter the revenue password", 423);
+  const t = makeReportToken(String(u.searchParams.get("range") || "today"), u.searchParams.get("from") || "", u.searchParams.get("to") || "", (u.searchParams.get("member") || "").slice(0, 40), kind);
+  // Behind the VPS proxy req.url has the container host, so use the host the phone asked for.
+  const base = req.headers.get("x-forwarded-host") ? `https://${reqHost(req)}` : u.origin;
+  return NextResponse.json({ url: `${base}/api/admin/report?t=${encodeURIComponent(t)}` }, { headers: privateJsonHeaders });
 }

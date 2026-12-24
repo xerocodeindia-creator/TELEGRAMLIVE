@@ -39,7 +39,10 @@ public final class Api {
         @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
     };
 
+    /** v4.0: given by the server after the Revenue password; only in memory, cleared when that screen closes. */
+    static volatile String revenueToken = "";
     public static class Unauthorized extends Exception { }
+    public static class Locked extends Exception { Locked(String m) { super(m); } }
     public interface Done<T> { void ok(T value); void fail(Exception e); }
 
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences("aisha_team", Context.MODE_PRIVATE); }
@@ -71,6 +74,7 @@ public final class Api {
         h.setConnectTimeout(20000);
         h.setReadTimeout(60000);
         h.setRequestProperty("Accept", "application/json");
+        if (!revenueToken.isEmpty() && path.contains("revenue")) h.setRequestProperty("X-Revenue-Token", revenueToken);
         String cookie = prefs(c).getString("cookie", "");
         if (!cookie.isEmpty()) h.setRequestProperty("Cookie", COOKIE_NAME + "=" + cookie);
         return h;
@@ -103,6 +107,7 @@ public final class Api {
         try { json = new JSONObject(text); } catch (Exception e) { json = new JSONObject(); }
         // v2.7 (24 Dec 2026): an expired admin login used to come back as 403 "Admin only" — treat it as logged out, go to login.
         if (code == 403 && "Admin only".equals(json.optString("error"))) { clearSession(c); throw new Unauthorized(); }
+        if (code == 423) throw new Locked(json.optString("error", "Locked"));
         if (code >= 400) {
             String msg = json.optString("error", "Server error " + code);
             String detail = json.optString("detail", "");

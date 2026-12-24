@@ -41,7 +41,8 @@ android {
             // v3.1 (versionCode 20): the glass look only for the admin login; team members keep the old look.
             // v3.2 (versionCode 21): Give users / Take back show the full open count, not only the chosen dates.
             // v3.3 (versionCode 22, 24 Dec 2026): dark look for the admin (black, dark tiles, blue accent, like Team Dhruv v2.7) + clean list screen (search, app chips, call / WhatsApp / copy, copy all); expired admin login opens login.
-            versionCode 22; versionName "3.3"
+            // v4.0 (versionCode 23, 25 Dec 2026): navy + ocean admin look, water goal card, who did how many (Angel / Choice / Total), Revenue screen behind its own password, Excel per member with day choice.
+            versionCode 23; versionName "4.0"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'

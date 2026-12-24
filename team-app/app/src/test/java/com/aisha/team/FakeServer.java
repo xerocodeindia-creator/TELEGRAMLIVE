@@ -31,6 +31,9 @@ class FakeServer {
     final List<JSONObject> bonusCalls = java.util.Collections.synchronizedList(new ArrayList<>());
     final List<String> listCalls = java.util.Collections.synchronizedList(new ArrayList<>());
     final List<JSONObject> assignCalls = java.util.Collections.synchronizedList(new ArrayList<>());
+    int goal = 700;
+    final List<String> reportCalls = java.util.Collections.synchronizedList(new ArrayList<>());
+    final List<JSONObject> revenueCalls = java.util.Collections.synchronizedList(new ArrayList<>());
     final MockWebServer http = new MockWebServer();
     final List<String> log = Collections.synchronizedList(new ArrayList<>());
     final List<JSONObject> sentTexts = Collections.synchronizedList(new ArrayList<>());
@@ -128,7 +131,7 @@ class FakeServer {
                     st.getJSONArray("members").getJSONObject(1).put("byApp", new JSONObject().put("choice", n3.apply(new int[]{ 26, 20, 4 })).put("angel", n3.apply(new int[]{ 40, 30, 2 })));
                     int[][] dd = { {4, 0}, {9, 3}, {12, 8}, {2, 0}, {15, 11}, {18, 22}, {7, 13} };
                     JSONArray days = new JSONArray(); for (int i = 0; i < 7; i++) days.put(new JSONObject().put("d", "2026-12-" + (18 + i)).put("choice", dd[i][0]).put("angel", dd[i][1]));
-                    st.put("daily", days);
+                    st.put("daily", days).put("goal", goal).put("leadsWithPhone", 22);
                     return send(200, st);
                 }
                 case "/api/admin/bonus": {
@@ -146,6 +149,22 @@ class FakeServer {
                         .put("rows", new JSONArray()
                             .put(new JSONObject().put("id", "111").put("name", "Ravi").put("phone", "9000011111").put("info", "Choice FinX · Task 1").put("t", now).put("status", ""))
                             .put(new JSONObject().put("id", "222").put("name", "Anu").put("phone", "9000022222").put("info", "Angel One · Task 1").put("t", now).put("status", "done"))));
+                }
+                case "/api/admin/goal": { goal = new JSONObject(body).optInt("goal"); return send(200, new JSONObject().put("ok", true).put("goal", goal)); }
+                case "/api/admin/report-link": { reportCalls.add(query == null ? "" : query); return send(200, new JSONObject().put("url", "https://dash.example/report?t=x")); }
+                case "/api/admin/revenue": {
+                    if (method.equals("POST")) {
+                        JSONObject b = new JSONObject(body); revenueCalls.add(b);
+                        if (b.optString("action").equals("rates")) return send(200, new JSONObject().put("ok", true));
+                        if (!b.optString("pin").equals("246810")) return send(422, new JSONObject().put("error", "Wrong password. 4 tries left"));
+                        return send(200, new JSONObject().put("ok", true).put("token", "REVTOKEN"));
+                    }
+                    if (!"REVTOKEN".equals(ex.getHeader("X-Revenue-Token"))) return send(423, new JSONObject().put("error", "Enter the revenue password"));
+                    JSONArray days = new JSONArray(); int[] v = { 9000, 12448, 32773, 52315, 43408, 74020, 3563 };
+                    for (int i = 0; i < 7; i++) days.put(new JSONObject().put("d", "2026-12-" + (19 + i)).put("rs", v[i]).put("opened", 1));
+                    JSONArray rates = new JSONArray().put(new JSONObject().put("app", "Angel One").put("report", 25).put("trade", 50).put("tradeRs", 400).put("nonTradeRs", 300)).put(new JSONObject().put("app", "Choice FinX").put("report", 65).put("trade", 50).put("tradeRs", 300).put("nonTradeRs", 0));
+                    JSONArray apps = new JSONArray().put(new JSONObject().put("app", "Upstox").put("opened", 175).put("reported", 87.5).put("traded", 0).put("rs", 26250)).put(new JSONObject().put("app", "Angel One").put("opened", 293).put("reported", 73.25).put("traded", 36.6).put("rs", 25637.5)).put(new JSONObject().put("app", "Choice FinX").put("opened", 227).put("reported", 147.55).put("traded", 73.8).put("rs", 22132.5));
+                    return send(200, new JSONObject().put("range", new JSONObject().put("from", "2026-12-24").put("to", "2026-12-24")).put("total", 74020).put("opened", 695).put("apps", apps).put("days", days).put("rates", rates));
                 }
                 case "/api/admin/assign": assignCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("changed", 30).put("failed", 0).put("counts", new JSONObject().put("Rahul", 15).put("Ashu", 15)));
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));

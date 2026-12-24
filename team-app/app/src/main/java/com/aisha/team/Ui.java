@@ -21,18 +21,25 @@ final class Ui {
 
     static void look(boolean glass) {
         G = glass;
-        // v3.3 (24 Dec 2026): Ashish Team admin uses the dark look (black, dark tiles, blue accent) instead of teal glass.
-        BG = G ? 0xFF000000 : 0xFF0F141D;
-        CARD = G ? 0xFF1C1C1E : 0xFF172030;
-        TEXT = G ? 0xFFFFFFFF : 0xFFE6ECF7;
-        MUTED = G ? 0xFF8E8E93 : 0xFF8A97AE;
-        ACCENT = G ? 0xFF5AB8FF : 0xFF5AA8F0;
+        // v4.0 (25 Dec 2026): Ashish Team admin = solid navy page, ocean cards, gold for what is chosen. No glass, no fades.
+        BG = G ? Glass.NAVY : 0xFF0F141D;
+        CARD = G ? Glass.CARD : 0xFF172030;
+        TEXT = G ? Glass.INK : 0xFFE6ECF7;
+        MUTED = G ? Glass.INK2 : 0xFF8A97AE;
+        ACCENT = G ? Glass.GOLD : 0xFF5AA8F0;
         GREEN = G ? 0xFF1F9D5F : 0xFF2FBF71;
-        GREEN_TEXT = G ? 0xFF34C77B : GREEN;
-        OUT = G ? 0xFF1E96FF : 0xFF2B5BB8;
-        IN = G ? 0xFF2C2C2E : 0xFF1E293B;
-        SEL = G ? 0xFFFFFFFF : OUT;
-        SEL_TEXT = G ? 0xFF000000 : 0xFFFFFFFF;
+        GREEN_TEXT = G ? 0xFF5FE0A6 : GREEN;
+        OUT = G ? Glass.TEAL : 0xFF2B5BB8;
+        IN = G ? 0xFF1A4176 : 0xFF1E293B;
+        SEL = G ? Glass.GOLD : OUT;
+        SEL_TEXT = G ? Glass.NAVY : 0xFFFFFFFF;
+        A_BG = G ? Glass.NAVY : 0xFF000000;
+        A_TILE = G ? Glass.CARD : 0xFF1C1C1E;
+        A_TILE_LINE = G ? Glass.CARD : 0xFF2C2C2E;
+        A_MUTED = G ? Glass.INK2 : 0xFF8E8E93;
+        A_BLUE = G ? Glass.TEAL : 0xFF1E96FF;
+        A_BLUE_DARK = G ? Glass.TEAL : 0xFF0A6FE0;
+        A_HERO_TOP = G ? Glass.NAVY : 0xFF0E3A50;
     }
 
     /** Call first in every onCreate: picks the look for who is logged in. */
@@ -44,14 +51,9 @@ final class Ui {
     }
 
     // Admin dashboard dark theme (24 Dec 2026, v2.7): black page, deep teal-blue header, dark rounded tiles, one blue accent.
-    static final int A_BG = 0xFF000000;
-    static final int A_TILE = 0xFF1C1C1E;
-    static final int A_TILE_LINE = 0xFF2C2C2E;
+    // Ashish Team v4.0 (25 Dec 2026): look() swaps these for the navy + ocean look; Team Dhruv keeps black.
+    static int A_BG, A_TILE, A_TILE_LINE, A_MUTED, A_BLUE, A_BLUE_DARK, A_HERO_TOP;
     static final int A_TEXT = 0xFFFFFFFF;
-    static final int A_MUTED = 0xFF8E8E93;
-    static final int A_BLUE = 0xFF1E96FF;
-    static final int A_BLUE_DARK = 0xFF0A6FE0;
-    static final int A_HERO_TOP = 0xFF0E3A50;
     static final int A_HERO_BOTTOM = 0xFF0A1820;
     static final int A_HERO_LINE = 0xFF24506A;
     static final int A_GREEN = 0xFF34C77B;
