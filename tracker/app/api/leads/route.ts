@@ -45,6 +45,12 @@ export async function POST(request:Request){
   // 7 Dec 2026: {last5} in a campaign's destination URL → last 5 digits of the lead's mobile number
   // (e.g. source=san980_{last5} → source=san980_43210). Campaigns without {last5} are unchanged.
   redirectUrl=redirectUrl.replace(/\{last5\}|%7Blast5%7D/gi,phone.slice(-5));
+  // 24 Dec 2026: only for our own n8n Upstox link switch — pass who the lead is (Telegram ID + last 5 digits),
+  // so every account can be counted on the link that person got. Other destinations are untouched.
+  if(redirectUrl.split("?")[0]==="https://n8n.srv2094861.hstgr.cloud/webhook/upstox-go"){
+   const extra=[attribution["tg"]?"tg="+attribution["tg"]:"","u="+phone.slice(-5)].filter(Boolean).join("&");
+   redirectUrl+=(redirectUrl.includes("?")?"&":"?")+extra;
+  }
   return NextResponse.json({success:true,lead_id:data.id,redirect_url:redirectUrl});
  }catch(e){
   return NextResponse.json({error:e instanceof Error?e.message:"Unable to submit lead."},{status:500});
