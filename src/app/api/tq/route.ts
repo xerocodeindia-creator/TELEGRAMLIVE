@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession, sameName, type Session } from "@/lib/auth";
@@ -110,6 +111,7 @@ async function viewFor(body: any, session: Session | null, bonusOnly = false, as
 }
 
 export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   startCover(); // v6.8: replies of an agent who is away go to one who is online
   const url = new URL(req.url);
   // ?warm=1 (no login): an n8n schedule calls this every few minutes so the server keeps the list ready

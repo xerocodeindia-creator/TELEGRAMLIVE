@@ -3,27 +3,35 @@ import { cookies, headers } from "next/headers";
 import crypto from "node:crypto";
 import { memberAllowed } from "@/lib/accounts";
 import { touchSeen } from "@/lib/seen";
+import { isTraining } from "@/lib/training-name";
 
 const COOKIE = "aarohi_admin_session";
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 function sign(value: string, secret: string) { return crypto.createHmac("sha256", secret).update(value).digest("base64url"); }
 export async function requireAdmin() {
+  const p = await payload();
+  // 26 Dec 2026: a practice login is no login for the real routes. Only lib/training.ts answers it.
+  return !!p && !(p.role === "member" && isTraining(String(p.name || "")));
+}
+/** The name of a practice login, "" = none. */
+export async function trainee(): Promise<string> { const p = await payload(); return p && p.role === "member" && isTraining(String(p.name || "")) ? String(p.name).trim().slice(0, 40) : ""; }
+async function payload(): Promise<any> {
   const secret = process.env.DASHBOARD_SESSION_SECRET;
   const password = process.env.DASHBOARD_ADMIN_PASSWORD;
   const token = (await cookies()).get(COOKIE)?.value || "";
   if (!secret || !password || !token) return false;
   const dot = token.indexOf(".");
   if (dot < 1) return false;
-  const payload = token.slice(0, dot), sig = token.slice(dot + 1);
-  const expected = sign(payload, secret);
+  const body = token.slice(0, dot), sig = token.slice(dot + 1);
+  const expected = sign(body, secret);
   const a = Buffer.from(sig), b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
   let p: any;
-  try { p = JSON.parse(Buffer.from(payload,"base64url").toString()); } catch { return false; }
+  try { p = JSON.parse(Buffer.from(body,"base64url").toString()); } catch { return false; }
   if (!(p.exp > Date.now())) return false;
   // Ashish Team (2 Dec 2026): a member whose ID the admin disabled / never made (once IDs exist) is logged out.
   if (p.role === "member" && !(await memberAllowed(String(p.name || "")))) return false;
-  return true;
+  return p;
 }
 /** Who is logged in (27 Nov 2026). role: "master" (Ashish Team admin password), "member" (team app login with a name),
  *  "web" (website dashboard / old app sessions without a name). Only Aarohi uses master/member. */

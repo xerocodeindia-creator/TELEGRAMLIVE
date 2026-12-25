@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA } from "@/lib/brand";
@@ -7,7 +8,8 @@ import { getTemplates } from "@/lib/trade-templates";
 export const dynamic = "force-dynamic";
 
 // Team app (Aisha and Aarohi): trade campaigns and their "after payment" message.
-export async function GET() {
+export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);
   if (!IS_AISHA && s.role === "member") {

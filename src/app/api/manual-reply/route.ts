@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
@@ -5,6 +6,7 @@ import { memberGate } from "@/lib/team";
 import { sendTelegram, logAdminMessage, pauseAfterHumanReply } from "@/lib/n8n";
 
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (!(await requireAdmin())) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);

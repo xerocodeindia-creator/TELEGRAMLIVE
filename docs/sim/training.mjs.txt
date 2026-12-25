@@ -1,0 +1,23 @@
+import assert from "node:assert/strict"; const B="http://127.0.0.1:7002"; const sleep=m=>new Promise(r=>setTimeout(r,m));
+const login=async(name,password)=>{const r=await fetch(B+"/api/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name,password,app:true})});return (r.headers.get("set-cookie")||"").split(";")[0]};
+const c=await login("train1","demo-pass-1"); assert.ok(c);
+const call=async(p,b,k=c)=>{const r=await fetch(B+p,{method:b?"POST":"GET",headers:{cookie:k,...(b?{"content-type":"application/json"}:{})},body:b?JSON.stringify(b):undefined});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t.length};return{s:r.status,j}};
+let l=(await call("/api/tq?bonusOnly=1")).j; console.log(l.users.map(u=>`${u.name}:${u.tradeStatus||"activate"}:${u.unread}`).join(" | "));
+assert.equal(l.users.length,12); assert.equal(l.me.wallet,500); assert.equal(l.me.help.todo.length,1);
+const ravi=l.users.find(u=>u.name.startsWith("Ravi")).id, neha=l.users.find(u=>u.name.startsWith("Neha")).id, amit=l.users.find(u=>u.name.startsWith("Amit")).id, vik=l.me.help.todo[0].chatId;
+assert.equal((await call("/api/manual-reply",{chatId:ravi,text:"Hello Ravi"})).s,200); const px="iVBORw0KGgo=";
+assert.equal((await call("/api/manual-reply",{chatId:vik,text:"x"})).s,403); assert.equal((await call("/api/messages?chatId="+vik)).s,200);
+let p=await call("/api/trade-payment",{chatId:neha,template:"angel",imageBase64:px,mimeType:"image/png"}); assert.equal(p.s,200,JSON.stringify(p)); assert.equal(p.j.balance,490);
+await call("/api/pay-help",{chatId:amit,app:"choice",to:"Demo Teammate"}); await call("/api/trade-payment",{chatId:vik,template:"choice",imageBase64:px});
+await sleep(7000); let m=(await call("/api/messages?chatId="+ravi)).j.messages; assert.equal(m.at(-1).direction,"in"); console.log("Ravi:",m.at(-1).text);
+await sleep(8000); l=(await call("/api/tq")).j; const a=l.users.find(u=>u.id===amit); assert.equal(a.tradeStatus,"payment_sent"); assert.equal(a.tradeStatusBy,"Demo Teammate");
+await call("/api/trade-status",{chatId:amit,status:"done",app:"choice"}); let e=(await call("/api/earnings")).j; assert.equal(e.today.made,18);
+await sleep(17000); m=(await call("/api/messages?chatId="+neha)).j.messages; assert.equal(m.at(-1).fileId,"training-trade"); assert.ok((await call("/api/telegram-file?file_id=training-trade")).j>5000);
+await call("/api/trade-status",{chatId:neha,status:"done",app:"angel"}); e=(await call("/api/earnings")).j; console.log(e.moves.map(x=>x.user+" "+x.amount+" "+x.note)); assert.equal(e.today.made,18+25+7);
+for (const r of ["/api/admin/stats","/api/admin/agents","/api/dashboard","/api/revenue","/api/admin/breaks","/api/ai-control"]) { const x=await call(r); assert.ok(x.s>=400,r+x.s); }
+for (const r of ["/api/ai-control","/api/task-action","/api/task-proof","/api/admin/assign","/api/admin/bonus"]) { const x=await call(r,{clientId:"1",chatId:"1"}); assert.ok(x.s>=400,r+x.s); }
+assert.equal((await call("/api/app-update")).s,200); assert.equal((await call("/api/duty")).s,200);
+const w=await (await fetch("http://127.0.0.1:7001/writes")).json(); assert.deepEqual(w,[],"nothing written or sent");
+const c2=await login("train1","demo-pass-1"); assert.equal((await call("/api/earnings",null,c2)).j.today.made,0,"starts again");
+const ra=await login("rahul","demo-pass-2"); const x=await call("/api/wallet",null,ra); assert.equal(x.j.name,"Rahul"); assert.equal(x.j.active,false); assert.equal((await call("/api/trade-status",{chatId:ravi,status:"done"},ra)).s,404);
+console.log("ALL OK");

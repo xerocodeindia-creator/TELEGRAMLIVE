@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA } from "@/lib/brand";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 // v6.0: ?ids=1,2,3 (up to 60) → the last messages of these chats from the server's memory (no n8n read).
 export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);

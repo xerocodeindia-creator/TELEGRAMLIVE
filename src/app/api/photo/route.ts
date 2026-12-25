@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders, reqHost } from "@/lib/auth";
 import { PHOTOS_ON, photoKey, photoVersions, photos, savePhoto } from "@/lib/photos";
@@ -7,6 +8,7 @@ export const runtime = "nodejs";
 
 // v6.0: profile photos. GET ?name= → the picture, GET → { photos: {name: version} }, POST { imageBase64 } sets MY photo ("" removes it).
 export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (!PHOTOS_ON) return jsonError("Not available", 404);
   if (!(await getSession())) return jsonError("Unauthorized", 401);
   const name = new URL(req.url).searchParams.get("name");
@@ -17,6 +19,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (!PHOTOS_ON) return jsonError("Not available", 404);
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);

@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession , reqHost } from "@/lib/auth";
 import { n8nConfig, upsertByClientId, findByColumn } from "@/lib/n8n";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED = new Set(["done", "not_interested", "payment_sent", ""]);
 
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   const session = await getSession();
   if (!session) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");

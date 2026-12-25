@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA } from "@/lib/brand";
@@ -9,6 +10,7 @@ import { upi } from "@/lib/pay-help";
 export const dynamic = "force-dynamic";
 /** An agent's own earnings and cuts; the admin can look at one agent with ?name=. */
 export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);

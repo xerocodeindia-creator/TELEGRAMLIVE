@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession , reqHost } from "@/lib/auth";
 import { n8nConfig, findByColumn, upsertByClientId, sendTelegram, sendTelegramPhoto, logAdminMessage, logAdminPhoto, pauseAfterHumanReply } from "@/lib/n8n";
@@ -16,6 +17,7 @@ export const runtime = "nodejs";
 // Team app (Aisha and Aarohi): "Payment bheja". Sends the payment screenshot, then the campaign's trade instructions,
 // and moves the user to the Payment tab (trade_status = payment_sent). Nothing is marked if the photo fails.
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   const session = await getSession();
   if (!session) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");

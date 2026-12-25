@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders, sameName } from "@/lib/auth";
 import { listAccounts } from "@/lib/accounts";
@@ -16,6 +17,7 @@ const bad = (e: unknown) => NextResponse.json({ error: "Not saved, try again", d
 
 /** ?app=choice → teammates who are online now and can pay for it. */
 export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   const s = await agent();
   if (!s) return jsonError("Agents only", 403);
   try {
@@ -33,6 +35,7 @@ export async function GET(req: Request) {
 }
 /** { chatId, app, to } asks · { close: id } refuses / cancels · { banks: 2 } how many bank accounts he pays from */
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   const s = await agent();
   if (!s) return jsonError("Agents only", 403);
   const b = await req.json().catch(() => ({}));

@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA } from "@/lib/brand";
@@ -6,7 +7,8 @@ import { leave, setPhone } from "@/lib/seen";
 
 export const dynamic = "force-dynamic";
 // The agent's phone. GET → his duty today and tomorrow. POST {away:true} → the app was just closed. POST {phone} → what the phone allows.
-export async function GET() {
+export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);
@@ -15,6 +17,7 @@ export async function GET() {
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);

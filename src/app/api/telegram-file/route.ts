@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 
@@ -18,6 +19,7 @@ function proxyImageResponse(response: Response) {
 }
 
 export async function GET(request: NextRequest) {
+  const practice = await training(request); if (practice) return practice;
   if (!(await requireAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

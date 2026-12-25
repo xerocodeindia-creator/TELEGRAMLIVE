@@ -1,0 +1,4 @@
+import http from "node:http"; import crypto from "node:crypto";
+const h=p=>{const s="aa";return s+":"+crypto.scryptSync(p,s,32).toString("hex")};
+const T={CHUd2yYZAH2nUYbZ:[{id:1,client_id:"train1",name:"Training 1",active:"1",pass_hash:h("demo-pass-1")},{id:2,client_id:"rahul",name:"Rahul",active:"1",pass_hash:h("demo-pass-2")}]};let w=[];
+http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d).on("end",()=>{const u=new URL(q.url,"http://x");if(u.pathname==="/writes"){r.end(JSON.stringify(w));return}const m=/data-tables\/([^/]+)\/rows/.exec(u.pathname);if(q.method==="POST"){w.push(u.pathname+" "+b.slice(0,120));r.end("{}");return}r.end(JSON.stringify({data:m?(T[m[1]]||[]):[]}))})}).listen(7001);

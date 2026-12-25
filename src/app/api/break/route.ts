@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { raise } from "@/lib/alerts";
@@ -9,6 +10,7 @@ import { waitUntil } from "@vercel/functions";
 export const dynamic = "force-dynamic";
 /** The agent: { mins } asks to go offline · { end: true } he is back / does not need it. Answers with his duty, as /api/duty does. */
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await getSession();
   if (!s) return jsonError("Unauthorized", 401);

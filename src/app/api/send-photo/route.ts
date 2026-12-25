@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
@@ -10,6 +11,7 @@ export const runtime = "nodejs";
 // Admin sends a photo (+ optional caption) to one user from the chat.
 // Same rules as a text reply: logged in the history and the user is handed over to humans.
 export async function POST(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   if (!(await requireAdmin())) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);

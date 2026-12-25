@@ -2,6 +2,7 @@ import { n8nConfig, readRows, findByColumn, upsertByClientId, type Row } from "@
 import { getSession } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
 import { listAccounts } from "@/lib/accounts";
+import { isTraining } from "@/lib/training-name";
 
 // Ashish Team (Aarohi) team members: name, daily target, last login. n8n data table aarohi_team_members.
 import { TEAM_MEMBERS_TABLE } from "@/lib/brand";
@@ -16,14 +17,14 @@ export async function listMembers(fresh = false): Promise<Member[]> {
   const seen = new Map<string, Member>();
   for (const r of rows) {
     const name = String(r.name || "").trim();
-    if (!name) continue;
+    if (!name || isTraining(name)) continue; // practice logins are no agents
     const k = name.toLowerCase();
     const m = { name, target: Number(r.target) || 0, lastLogin: String(r.last_login || "") };
     const old = seen.get(k);
     if (!old || m.lastLogin > old.lastLogin) seen.set(k, { ...m, target: m.target || old?.target || 0 });
   }
   // 24 Dec 2026: a member whose ID was just made shows at once, not only after his first login (Ansh and Sana were missing).
-  for (const a of await listAccounts(fresh).catch(() => [])) if (a.active && !seen.has(a.name.toLowerCase())) seen.set(a.name.toLowerCase(), { name: a.name, target: 0, lastLogin: "" });
+  for (const a of await listAccounts(fresh).catch(() => [])) if (a.active && !isTraining(a.name) && !seen.has(a.name.toLowerCase())) seen.set(a.name.toLowerCase(), { name: a.name, target: 0, lastLogin: "" });
   cache = { at: Date.now(), list: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)) };
   return cache.list;
 }

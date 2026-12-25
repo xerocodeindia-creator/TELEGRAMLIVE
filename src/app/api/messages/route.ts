@@ -1,3 +1,4 @@
+import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession } from "@/lib/auth";
 import { n8nConfig, readRows, findByColumn } from "@/lib/n8n";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 // Full history for one chat (the main dashboard feed only carries the most recent messages).
 export async function GET(req: Request) {
+  const practice = await training(req); if (practice) return practice;
   const session = await getSession();
   if (!session) return jsonError("Unauthorized", 401);
   const chatId = String(new URL(req.url).searchParams.get("chatId") || "").trim();
