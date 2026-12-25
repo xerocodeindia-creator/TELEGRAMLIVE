@@ -381,23 +381,30 @@ public class MoreActivity extends Activity {
                 c.addView(f, fl);
             }
             LinearLayout b = new LinearLayout(this); LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(13);
-            TextView add = button(on ? "+ Add" : "+ Add money", Glass.ACCENT, v -> money(name, false)); add.setContentDescription("Add money " + name); b.addView(add, new LinearLayout.LayoutParams(0, -2, 1.3f));
+            TextView add = button(on ? "+ Add" : "+ Add money", Glass.ACCENT, v -> money(name)); add.setContentDescription("Add money " + name); b.addView(add, new LinearLayout.LayoutParams(0, -2, 1.3f));
             if (on) {
                 LinearLayout.LayoutParams g = new LinearLayout.LayoutParams(0, -2, 1); g.leftMargin = dp(8);
                 TextView hs = button("History", 0, v -> Api.get(this, "/api/wallet?name=" + Api.enc(name), answer(x -> history(name, x)))); hs.setContentDescription("History " + name); b.addView(hs, g);
                 LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, -2, 1); g2.leftMargin = dp(8);
-                b.addView(button("Correct", 0, v -> money(name, true)), g2);
+                TextView st = button("Set", 0, v -> set(name, bal)); st.setContentDescription("Set balance " + name); b.addView(st, g2);
             }
             c.addView(b, bl);
         }
         TextView tip = Ui.text(this, "This is only a record. You send the real money as before. Payments of an agent without a wallet are not deducted.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
-    private void money(String name, boolean fix) {
+    /** v7.0: the new balance itself, no plus or minus. */
+    private void set(String name, int bal) {
+        LinearLayout b = box(); b.addView(Ui.text(this, "Now: " + rs(bal) + ". What should it be?", 14, Glass.INK2, false)); EditText e = number(b, "New balance ₹", "");
+        new AlertDialog.Builder(this).setTitle(name + "'s balance").setView(b).setNegativeButton("Cancel", null)
+            .setNeutralButton("Make it ₹0", (d, w) -> new AlertDialog.Builder(this).setTitle("Make " + name + "'s wallet ₹0?").setMessage("Now: " + rs(bal)).setNegativeButton("No", null).setPositiveButton("Yes", (d2, w2) -> setTo(name, 0)).show())
+            .setPositiveButton("Save", (d, w) -> { if (e.getText().toString().trim().isEmpty()) { toast("Enter the new balance"); return; } setTo(name, value(e)); }).show();
+    }
+    private void setTo(String name, int n) { Api.post(this, "/api/admin/wallet", body("name", name, "set", n), answer(x -> { toast(name + "'s wallet is " + rs(n) + " ✓"); showWallets(x); })); }
+    private void money(String name) {
         LinearLayout b = box(); EditText e = number(b, "₹ amount", "");
-        CheckBox minus = new CheckBox(this); minus.setText("Take away from the wallet (minus)"); if (fix) b.addView(minus);
-        new AlertDialog.Builder(this).setTitle(fix ? name + ": correct balance" : "Add money for " + name).setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle("Add money for " + name).setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
             int n = value(e); if (n < 1) { toast("Enter the amount"); return; }
-            Api.post(this, "/api/admin/wallet", body("name", name, "amount", fix && minus.isChecked() ? -n : n, "kind", fix ? "fix" : "add"), answer(x -> { toast("Wallet update ✓"); showWallets(x); }));
+            Api.post(this, "/api/admin/wallet", body("name", name, "amount", n, "kind", "add"), answer(x -> { toast("Wallet update ✓"); showWallets(x); }));
         }).show();
     }
     private void editRates(JSONArray apps) {

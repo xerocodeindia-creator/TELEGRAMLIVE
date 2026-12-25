@@ -323,6 +323,8 @@ public class ShotTest {
         if (out != null) v0(r, 720, 1700, out + "/wallet.png");
         desc(r, "Add money Rahul").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "₹ amount")).setText("500"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertEquals(500, server.walletCalls.get(0).getInt("amount")); assertEquals("add", server.walletCalls.get(0).getString("kind")); assertEquals("Rahul", server.walletCalls.get(0).getString("name"));
+        desc(r, "Set balance Rahul").performClick(); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_NEUTRAL).performClick(); idle(3); assertNotNull(find(dialog().getWindow().getDecorView(), "Now: ₹480")); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
+        JSONObject zero = server.walletCalls.remove(1); assertEquals(0, zero.getInt("set")); assertEquals("Rahul", zero.getString("name")); assertFalse(zero.has("amount"));
         desc(r, "Edit rates").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "Rate 5paisa")).setText("15"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertEquals("{\"choice\":20,\"angel\":10,\"5paisa\":15,\"stocko\":0}", server.walletCalls.get(1).getJSONObject("rates").toString());
         desc(r, "History Rahul").performClick(); idle(15); assertNotNull(find(dialog().getWindow().getDecorView(), "Ravi  ·  Choice"));

@@ -59,5 +59,6 @@ const S = "IgtiCjriWFvu4FWc", MIN = 60000;
   await H.setBanks("Sana", 1); for (let i = 0; i < 20; i++) (globalThis as any).__wallet.rows.push({ t: now, member: "Sana", kind: "pay", amount: -20, app: "choice", chatId: "", user: "", note: "", by: "" });
   assert.equal((await H.canPay("Sana", 20)).ok, false); const h = await H.askHelp({ chatId: "3", user: "U", app: "choice", appName: "Choice", rs: 20, from: "Sana", to: "Abhay" });
   assert.equal((await H.helpFor("abhay")).todo.length, 1); assert.ok(await H.openHelp("3", "Abhay")); await H.helpPaid("3", "choice", "Abhay"); assert.equal(await H.openHelp("3", "Abhay"), undefined); assert.equal((await H.helpFor("Sana")).mine.length, 0); void h;
+  const w0 = await W.setBalance("Sana", 0, "x"); assert.equal(w0.balance, 0); assert.equal((await W.setBalance("Sana", 0, "x")).balance, 0); assert.equal((await W.setBalance("Sana", 250, "x")).balance, 250);
   console.log("ALL OK");  process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

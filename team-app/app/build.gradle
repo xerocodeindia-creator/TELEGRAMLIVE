@@ -53,7 +53,8 @@ android {
             // v6.7 (versionCode 32, 26 Dec 2026): new wolf logo; the first version that arrives through the Update button.
             // v6.8 (versionCode 33, 26 Dec 2026): going offline with permission, automatic transfer, earnings and fines, UPI limit and teammate payments, wallet always shown, no-internet alarm.
             // v6.9 (versionCode 34, 26 Dec 2026): an update has to be installed before the app can be used; installing updates is a required permission.
-            versionCode 34; versionName "6.9"
+            // v7.0 (versionCode 35, 26 Dec 2026): the wallet balance is set directly, one button makes it 0.
+            versionCode 35; versionName "7.0"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

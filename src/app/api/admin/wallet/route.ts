@@ -4,7 +4,7 @@ import { listAccounts } from "@/lib/accounts";
 import { IS_AISHA } from "@/lib/brand";
 import { listMembers } from "@/lib/team";
 import { TRADE_TEMPLATES } from "@/lib/trade-templates";
-import { addMoney, payRates, savePayRates, walletOf } from "@/lib/wallet";
+import { addMoney, payRates, savePayRates, setBalance, walletOf } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 async function answer() {
@@ -23,7 +23,7 @@ export async function GET() {
   try { return NextResponse.json(await answer(), { headers: privateJsonHeaders }); }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }
-/** { name, amount, kind: "add" | "fix", note } · { rates: { choice: 20, … } } (0 or empty = not fixed) */
+/** { name, set: 0 } the balance becomes this · { name, amount, kind: "add" | "fix", note } · { rates: { choice: 20, … } } (0 or empty = not fixed) */
 export async function POST(req: Request) {
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await master();
@@ -36,6 +36,12 @@ export async function POST(req: Request) {
     else {
       const m = (await listMembers()).find(x => x.name.toLowerCase() === String(b.name || "").trim().toLowerCase()), n = Math.round(Number(b.amount));
       if (!m) return jsonError("Agent not found");
+      if (b.set !== undefined) {
+        const to = Math.round(Number(b.set));
+        if (b.set === "" || b.set === null || !Number.isFinite(to) || to < 0 || to > 100000) return jsonError("Enter a valid balance");
+        await setBalance(m.name, to, by); console.log(`[wallet] ${m.name} = ${to} by ${by}`);
+        return NextResponse.json(await answer(), { headers: privateJsonHeaders });
+      }
       if (!Number.isFinite(n) || !n || Math.abs(n) > 100000 || (b.kind !== "fix" && n < 0)) return jsonError("Enter a valid amount");
       await addMoney(m.name, n, b.kind === "fix" ? "fix" : "add", String(b.note || "").trim(), by);
       console.log(`[wallet] ${m.name} ${n > 0 ? "+" : ""}${n} by ${by}`);

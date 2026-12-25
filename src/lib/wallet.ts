@@ -58,6 +58,12 @@ export async function addMoney(member: string, amount: number, kind: "add" | "fi
   return sumUp(mine(s, member));
 }
 
+/** v7.0: the balance becomes exactly this. The difference is written down, so the history stays whole. */
+export async function setBalance(member: string, to: number, by: string) {
+  const now = sumUp(mine(await state(), member));
+  return to === now.balance ? now : addMoney(member, to - now.balance, "fix", `Balance set to ${to}`, by);
+}
+
 export type Hold = { ok: true; move: Move | null } | { ok: false; error: string; short?: { rs: number; balance: number; lastAdd: number } };
 /** Before a payment goes: the amount is put aside at once, so two payments at the same moment can never spend the same money.
  *  An agent who never got a wallet pays as before (nothing is counted). */
