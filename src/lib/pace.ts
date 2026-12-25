@@ -36,8 +36,14 @@ export function expected(today: number, lastHour: number, past: { at: number; fu
   return Math.max(today, n >= 100 ? Math.round(n / 10) * 10 : Math.round(n));
 }
 
+let kept: { at: number; clients: Row[]; v: ReturnType<typeof work> } | null = null;
+/** Kept for 15 s per data read: the app, the alerts and Revenue ask for the same numbers. */
 export async function pace(now = Date.now()) {
   const { clients, from } = await loadData(rangeFor("7d"));
+  if (!kept || kept.clients !== clients || now - kept.at > 15000) kept = { at: now, clients, v: work(clients, from, now) };
+  return kept.v;
+}
+function work(clients: Row[], from: string, now: number) {
   const today = istDay(now), into = now - dayStart(today);
   const t = pointAt(clients, today, into), past: Point[] = [];
   const hourOf = (day: string) => { const a = dayStart(day); return accounts(clients, { from: day, to: day, label: day }).filter(x => x.t >= a + into - 3600000 && x.t < a + into).length; };

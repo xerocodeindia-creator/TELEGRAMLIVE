@@ -147,18 +147,26 @@ export async function loadData(r: Range, fresh = false): Promise<{ from: string;
 export const inRange = (t: number, r: Range) => { if (!t) return false; const d = istDay(t); return d >= r.from && d <= r.to; };
 
 export type AccountRow = { t: number; name: string; id: string; phone: string; app: string; taskNo: number; assigned: string };
-export function accounts(clients: Row[], r: Range): AccountRow[] {
-  const out: AccountRow[] = [];
+type FullAccount = { t: number; c: Row; id: string; app: string; taskNo: number };
+// v6.0 speed: every account of one data read is worked out once (17,000 clients), then each range only picks its days.
+const everyAccount = new WeakMap<Row[], FullAccount[]>();
+function allAccounts(clients: Row[]): FullAccount[] {
+  const hit = everyAccount.get(clients);
+  if (hit) return hit;
+  const out: FullAccount[] = [];
   for (const c of clients) {
     const id = String(c.client_id || "");
     if (!/^\d+$/.test(id)) continue;
     const oldT3 = OLD_TASK3_APP && col3Old(c);
     const done = APPS.map(([col, app]) => ({ t: toMillis(c[col]), app: col === "task_3_completed_at" && task3App(c) ? task3App(c) : oldT3 && col === "task_3_completed_at" ? OLD_TASK3_APP : col2FivePaisa(c) && col === "task_2_completed_at" ? "5paisa" : app })).concat(IS_AISHA ? [] : [{ t: toMillis(c[TASK4_COL]), app: TASK4_APP }]).filter(x => x.t).sort((a, b) => a.t - b.t);
-    done.forEach((x, i) => {
-      if (inRange(x.t, r)) out.push({ t: x.t, name: String(c.first_name || ""), id, phone: String(c.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""), app: x.app, taskNo: i + 1, assigned: String(c.assigned_to || "") });
-    });
+    done.forEach((x, i) => out.push({ t: x.t, c, id, app: x.app, taskNo: i + 1 }));
   }
-  return out.sort((a, b) => a.t - b.t);
+  out.sort((a, b) => a.t - b.t);
+  everyAccount.set(clients, out);
+  return out;
+}
+export function accounts(clients: Row[], r: Range): AccountRow[] {
+  return allAccounts(clients).filter(x => inRange(x.t, r)).map(x => ({ t: x.t, name: String(x.c.first_name || ""), id: x.id, phone: String(x.c.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""), app: x.app, taskNo: x.taskNo, assigned: String(x.c.assigned_to || "") }));
 }
 
 export type TradeRow = { t: number; name: string; id: string; event: string; by: string; campaign: string };
