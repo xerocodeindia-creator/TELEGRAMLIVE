@@ -1,0 +1,63 @@
+process.env.N8N_BASE_URL="http://fake"; process.env.N8N_API_KEY="k"; process.env.N8N_CLIENT_PROGRESS_TABLE_ID="clients";
+import assert from "node:assert/strict";
+const T: Record<string, any[]> = {}; const tg: string[] = [];
+(globalThis as any).fetch = async (u: any, o: any = {}) => {
+  const url = new URL(String(u)), m = /data-tables\/([^/]+)\/rows(\/upsert)?/.exec(url.pathname);
+  const J = (x: any) => new Response(JSON.stringify(x), { status: 200 });
+  if (!m) { tg.push(String(o.body || "")); return J({ ok: true }); }
+  const t = (T[m[1]] ||= []), test = (r: any, f: any) => !f || (f.type === "or" ? f.filters.some((x: any) => one(r, x)) : f.filters.every((x: any) => one(r, x)));
+  const one = (r: any, x: any) => x.condition === "eq" ? String(r[x.columnName] ?? "") === String(x.value) : x.condition === "isNotEmpty" ? !!r[x.columnName] : String(r[x.columnName] || "") >= String(x.value);
+  if (o.method === "POST") { const b = JSON.parse(o.body); if (m[2]) { const h = t.find(r => test(r, b.filter)); if (h) Object.assign(h, b.data); else t.push({ id: t.length + 1, ...b.data }); } else t.push(...b.data.map((x: any) => ({ id: t.length + 1, ...x }))); return J({}); }
+  const f = url.searchParams.get("filter"); return J({ data: t.filter(r => test(r, f && JSON.parse(f))) });
+};
+const S = "IgtiCjriWFvu4FWc", MIN = 60000;
+(async () => {
+  const B = await import("@/lib/breaks"), C = await import("@/lib/cover"), E = await import("@/lib/earn"), D = await import("@/lib/duty"), H = await import("@/lib/pay-help"), W = await import("@/lib/wallet"), CS = await import("@/lib/chat-share"), SE = await import("@/lib/seen");
+  // the clock: noon today
+  const real = Date.now, day = D.dayKey(real()), noon = Date.parse(day + "T00:00:00Z") - 5.5 * 3600000 + 12 * 3600000; let now = noon; Date.now = () => now;
+  T["CHUd2yYZAH2nUYbZ"] = ["Rahul", "Abhay", "Sana"].map((n, i) => ({ id: i, client_id: n.toLowerCase(), name: n, active: "1" }));
+  T["q53thl9awsWn2Z9A"] = ["Rahul", "Abhay", "Sana"].map((n, i) => ({ id: i, name: n }));
+  T[S] = [{ client_id: "duty", value: JSON.stringify({ from: "09:30", to: "15:30", days: { [day]: ["Rahul", "Abhay"] } }) }];
+  const cl = (id: string, st = "", at = "Rahul") => ({ client_id: id, first_name: "U" + id, bonus_status: "step2", trade_status: st, assigned_to: at, trade_apps: st ? '{"choice":"payment_sent"}' : '{"choice":"pending"}' });
+  T["clients"] = [cl("1"), cl("2", "payment_sent"), cl("3"), cl("4"), cl("5")];
+  const share = () => CS.shareChats(new Map(), T["clients"].map((r: any) => ({ id: r.client_id, name: r.first_name, assignedTo: r.assigned_to, tradeStatus: r.trade_status, bonus: "step2", unread: r.client_id === "3" ? 0 : 1, lastTime: r.client_id === "5" ? noon - 26 * 3600000 : now - 1000, trades: JSON.parse(r.trade_apps) })), now);
+  const owner = (id: string) => T["clients"].find((r: any) => r.client_id === id).assigned_to;
+  const here = (...n: string[]) => n.forEach(SE.touchSeen);
+  await SE.seenOf();
+  (globalThis as any).__coverBoot = noon - 3600000;
+  here("Rahul", "Abhay", "Sana"); share(); await C.cover(); assert.equal(owner("1"), "Rahul");
+  // gone without asking: nothing at 6 minutes, everything unanswered at 7
+  now += 6 * MIN; here("Abhay", "Sana"); share(); await C.cover(); assert.equal(owner("1"), "Rahul", "6 min");
+  await W.addMoney("Abhay", 5, "add", "", "x"); await W.addMoney("Sana", 500, "add", "", "x");
+  now += 1 * MIN + 1000; here("Abhay", "Sana"); await C.cover();
+  assert.equal(owner("1"), "Sana", "needs money"); assert.notEqual(owner("2"), "Rahul"); assert.equal(owner("3"), "Rahul", "no reply waiting"); assert.equal(owner("5"), "Rahul", "old one stays");
+  // a new reply while still gone goes at once
+  T["clients"].push(cl("6")); share(); await C.cover(); assert.notEqual(owner("6"), "Rahul", "at once");
+  console.log("log", T["4FH20NNRC8sWixVu"].map((x: any) => `${x.from_member}>${x.to_member} ${x.chats} ${x.by_admin}`));
+  // back: warning
+  now += 3 * MIN; here("Rahul", "Abhay", "Sana"); await C.cover(); let a = await B.recentAways(); assert.equal(a[0].status, "warning"); assert.equal(Math.round((a[0].to - a[0].from) / MIN), 10);
+  T["clients"].push(cl("7")); share(); await C.cover(); assert.equal(owner("7"), "Rahul", "back again");
+  const gone = async () => { now += 7 * MIN + 1000; here("Abhay", "Sana"); await C.cover(); now += MIN; here("Rahul", "Abhay", "Sana"); await C.cover(); return (await B.recentAways())[0]; };
+  let f = await gone(); assert.deepEqual([f.no, f.amount, f.status], [2, 25, "open"]);
+  f = await gone(); assert.deepEqual([f.no, f.amount], [3, 50]); f = await gone(); assert.deepEqual([f.no, f.amount], [4, 25], "limit 100"); f = await gone(); assert.equal(f.amount, 0);
+  const x = (await B.recentAways())[2]; const dd = await B.decideAway(x.id, true, "Admin"); await E.addFine(dd!, "Admin"); assert.equal(await B.decideAway(x.id, true, "Admin"), null, "only once");
+  // accepted break: at once, no fine
+  T["clients"].push(cl("8")); const b = await B.askBreak("Rahul", 30); share(); here("Rahul", "Abhay", "Sana"); await C.cover(); assert.equal(owner("8"), "Rahul", "not accepted yet");
+  await B.answerBreak(b.id, true, "Admin"); await C.cover(); assert.notEqual(owner("8"), "Rahul", "break"); const n = (await B.recentAways()).length;
+  now += 36 * MIN; here("Abhay", "Sana"); await C.cover(); assert.equal((await B.recentAways()).length, n, "6 min after the break: ok");
+  now += MIN + 1000; here("Abhay", "Sana"); await C.cover(); assert.equal((await B.recentAways()).length, n + 1, "7 min after");
+  // nobody online
+  T["clients"].push(cl("9")); share(); now += 2 * MIN; await C.cover(); assert.equal(owner("9"), "Rahul"); assert.ok(JSON.parse(T[S].find((r: any) => r.client_id === "alerts_log").value).some((l: any) => l.title === "No agent is online" && l.loud));
+  // pay
+  const at = new Date(noon - MIN).toISOString(); T["xxKDoB65wPW6JiEM"] = ["2", "3", "8"].map(id => ({ client_id: id, event: "payment_sent", campaign: "choice", by: "Rahul", at }));
+  await E.earnDone("2", "U2", ["choice"], owner("2")); await E.earnDone("2", "U2", ["choice"], owner("2")); await E.earnDone("8", "U8", ["choice"], "Sana"); await E.earnDone("3", "U3", ["choice"], "Rahul");
+  const rows = T["HM8cLFtJ4PcDx3aH"].map((r: any) => `${r.chat_id}:${r.member}:${r.amount}`); console.log(rows);
+  assert.ok(rows.some((r: string) => r.startsWith("2:") && r.endsWith(":25"))); assert.equal(rows.filter((r: string) => r.startsWith("2:")).length, 1); assert.ok(rows.includes("8:Sana:15") && rows.includes("8:Rahul:10") && rows.includes("3:Rahul:25"));
+  await E.earnUndo("8", ["choice"], "Admin"); const r = await E.earningsOf("Rahul"); assert.deepEqual([r.month.made, r.month.cut], [25, x.amount]);
+  await E.earnDone("8", "U8", ["choice"], "Sana"); assert.equal((await E.earningsOf("Rahul")).month.made, 35);
+  // upi limit and teammate
+  await H.setBanks("Sana", 1); for (let i = 0; i < 20; i++) (globalThis as any).__wallet.rows.push({ t: now, member: "Sana", kind: "pay", amount: -20, app: "choice", chatId: "", user: "", note: "", by: "" });
+  assert.equal((await H.canPay("Sana", 20)).ok, false); const h = await H.askHelp({ chatId: "3", user: "U", app: "choice", appName: "Choice", rs: 20, from: "Sana", to: "Abhay" });
+  assert.equal((await H.helpFor("abhay")).todo.length, 1); assert.ok(await H.openHelp("3", "Abhay")); await H.helpPaid("3", "choice", "Abhay"); assert.equal(await H.openHelp("3", "Abhay"), undefined); assert.equal((await H.helpFor("Sana")).mine.length, 0); void h;
+  console.log("ALL OK");  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

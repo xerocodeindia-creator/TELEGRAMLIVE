@@ -164,6 +164,9 @@ public final class Api {
         return m;
     }
 
+    /** The last time the server answered, whatever it said. */
+    static volatile long answered;
+
     private static JSONObject call(Context c, String path, String method, JSONObject body) throws Exception {
         HttpURLConnection h = open(c, path, method);
         if (body != null) {
@@ -173,7 +176,7 @@ public final class Api {
             h.setFixedLengthStreamingMode(b.length);
             try (OutputStream o = h.getOutputStream()) { o.write(b); }
         }
-        int code = h.getResponseCode();
+        int code = h.getResponseCode(); answered = System.currentTimeMillis();
         if (code == 401) { clearSession(c); throw new Unauthorized(); }
         byte[] raw = readAll(code >= 400 ? h.getErrorStream() : h.getInputStream());
         String text = new String(raw, StandardCharsets.UTF_8);
@@ -203,7 +206,7 @@ public final class Api {
             h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
             try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
         }
-        int code = h.getResponseCode();
+        int code = h.getResponseCode(); answered = System.currentTimeMillis();
         String t = new String(readAll(code >= 400 ? h.getErrorStream() : h.getInputStream()), StandardCharsets.UTF_8);
         if (code == 401) throw new Unauthorized();
         if (code >= 400) throw new Exception("Server " + code);

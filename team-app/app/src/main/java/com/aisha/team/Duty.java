@@ -39,22 +39,57 @@ public final class Duty {
         if (!Api.hasSession(c)) return; // logged out: he is not in the app yet, the alarm goes on
         boolean first = !front;
         front = true;
-        AlarmService.quiet(c);
-        if (!agent(c)) return;
-        prefs(c).edit().remove("duty_left").apply();
+        if (!agent(c)) { AlarmService.quiet(c); return; }
+        // v6.8: the app without internet is not being there: the 5 minutes go on, and an alarm that rings goes on too.
+        if (offline(c)) { if (netLost == 0) { long l = prefs(c).getLong("duty_left", 0); netLost = l > 0 ? l : System.currentTimeMillis(); prefs(c).edit().putLong("duty_left", netLost).apply(); } }
+        else { online(c); AlarmService.quiet(c); }
         plan(c);
+        Api.MAIN.removeCallbacks(net); app = c.getApplicationContext(); Api.MAIN.postDelayed(net, LOOK);
         if (first) { tell(c, "phone", phone(c)); refresh(c, null); }
     }
     /** The app was put away or the screen went dark: offline at once, and the 5 minutes start. */
     static void left(Context c) {
         if (!front) return;
         front = false;
+        Api.MAIN.removeCallbacks(net);
         if (!agent(c)) return;
-        prefs(c).edit().putLong("duty_left", System.currentTimeMillis()).apply();
+        prefs(c).edit().putLong("duty_left", netLost > 0 ? netLost : System.currentTimeMillis()).apply(); netLost = 0;
         plan(c);
     }
     static void gone(Context c) { if (!front && agent(c)) tell(c, "away", true); }
     private static void tell(Context c, String k, Object v) { Api.SEND.execute(() -> { try { Api.quietCall(c, "/api/duty", new JSONObject().put(k, v), 12000); } catch (Exception ignored) { } }); }
+
+    // ---------- the app is open, but the internet is off (v6.8) ----------
+
+    private static final long LOOK = 10000;
+    /** Since when, 0 = the internet is there. */
+    static volatile long netLost;
+    static Boolean test; // only for the tests: true = no internet
+    private static Context app;
+    private static final Runnable net = new Runnable() { public void run() {
+        Context c = app;
+        if (c == null || !front || !agent(c)) return;
+        boolean off = offline(c);
+        if (off && netLost == 0) { netLost = System.currentTimeMillis(); prefs(c).edit().putLong("duty_left", netLost).apply(); plan(c); }
+        else if (!off && netLost > 0) { online(c); plan(c); }
+        Api.MAIN.postDelayed(this, LOOK);
+    } };
+    private static void online(Context c) { netLost = 0; prefs(c).edit().remove("duty_left").remove("net_alarm").apply(); }
+    /** The phone itself has no working internet. A server that does not answer is not his fault and never rings. */
+    static boolean offline(Context c) {
+        if (test != null) return test;
+        if (Build.VERSION.SDK_INT < 23 || System.currentTimeMillis() - Api.answered < 20000) return false;
+        try {
+            android.net.ConnectivityManager m = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.Network n = m.getActiveNetwork(); android.net.NetworkCapabilities k = n == null ? null : m.getNetworkCapabilities(n);
+            return k == null || !k.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (Exception e) { return false; }
+    }
+    /** It rings because of the internet: no sums, only being online again stops it. */
+    static boolean netAlarm(Context c) { return prefs(c).getBoolean("net_alarm", false); }
+    static void netRing(Context c) { prefs(c).edit().putBoolean("net_alarm", true).apply(); }
+    /** Online again: silence, and 5 minutes to be in the app if he is not. */
+    static void netBack(Context c) { netLost = 0; prefs(c).edit().remove("net_alarm").putLong("duty_left", System.currentTimeMillis()).apply(); }
 
     // ---------- the rules (all times India) ----------
 
@@ -79,6 +114,13 @@ public final class Duty {
         long t = left <= d.start ? d.start : left + LIMIT;
         return t >= d.end ? 0 : t;
     }
+    /** The same for this phone right now. A break the admin accepted counts as being there until its end. */
+    private static long due(Context c, Day d, long now) {
+        if (netAlarm(c)) return d.on && now < d.end ? now : 0;
+        JSONObject b = saved(c).optJSONObject("break"); String st = b == null ? "" : b.optString("status");
+        long till = st.equals("accepted") || st.equals("ended") ? b.optLong("until") : 0, left = front && netLost > 0 ? netLost : prefs(c).getLong("duty_left", 0);
+        return due(d, Math.max(left, till), front && netLost == 0, now);
+    }
     static JSONObject saved(Context c) { try { return new JSONObject(prefs(c).getString("duty", "{}")); } catch (Exception e) { return new JSONObject(); } }
     static void keep(Context c, JSONObject j) { if (j != null && j.optJSONObject("days") != null) prefs(c).edit().putString("duty", j.toString()).apply(); }
     /** From the list answer, every few seconds while the app is open. */
@@ -89,7 +131,7 @@ public final class Duty {
         if (!agent(c)) return;
         long now = System.currentTimeMillis(), next;
         Day d = day(saved(c), now);
-        long due = due(d, prefs(c).getLong("duty_left", 0), front, now);
+        long due = due(c, d, now);
         if (due > 0) next = Math.max(due, now + 1000);
         else if (front && d.on && now >= d.start && now < d.end) next = now + 2 * LIMIT; // looks again, in case the phone killed the app without a word
         else if (now < d.start) next = d.start;
@@ -118,7 +160,7 @@ public final class Duty {
         if (!agent(a)) { if (after != null) after.run(); return; }
         Api.SEND.execute(() -> { ask(a, 15000); Api.MAIN.post(() -> { plan(a); if (after != null) after.run(); }); });
     }
-    static boolean ringNow(Context c) { long now = System.currentTimeMillis(), t = due(day(saved(c), now), prefs(c).getLong("duty_left", 0), front, now); return t > 0 && now >= t - 1500; }
+    static boolean ringNow(Context c) { long now = System.currentTimeMillis(), t = due(c, day(saved(c), now), now); return t > 0 && now >= t - 1500 && (!netAlarm(c) || offline(c)); }
 
     // ---------- the sums that stop the alarm (v6.4) ----------
 
@@ -138,6 +180,7 @@ public final class Duty {
     /** All right and logged in: silence now; he has 5 minutes to be in the app. Logged out: it rings until the login. */
     static boolean solved(Context c) {
         if (!Api.hasSession(c)) return false;
+        if (offline(c)) { unlock(c); netRing(c); return false; } // v6.8: solved, but without internet he is still not online
         prefs(c).edit().putLong("duty_left", System.currentTimeMillis()).apply(); unlock(c);
         AlarmService.quiet(c); plan(c);
         return true;
@@ -149,7 +192,7 @@ public final class Duty {
     }
 
     private static void fired(Context c, Runnable done) {
-        if (!agent(c) || front) { plan(c); done.run(); return; }
+        if (!agent(c) || (front && netLost == 0)) { plan(c); done.run(); return; }
         // Known duty: the alarm starts first (Android allows that only right now) and asks the server itself before it makes a sound.
         if (ringNow(c)) { ring(c); done.run(); return; }
         Api.SEND.execute(() -> { ask(c, 7000); Api.MAIN.post(() -> { if (ringNow(c)) ring(c); else plan(c); done.run(); }); });

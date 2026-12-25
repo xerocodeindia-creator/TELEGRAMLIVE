@@ -10,8 +10,10 @@ import { noteReply } from "@/lib/reply-times";
 import { hasMoves, movedTo } from "@/lib/assign-patch";
 import { shareChats } from "@/lib/chat-share";
 import { checkAlerts } from "@/lib/alerts";
+import { startCover } from "@/lib/cover";
 import { dutyFor } from "@/lib/duty";
-import { walletOf } from "@/lib/wallet";
+import { helpFor, upi } from "@/lib/pay-help";
+import { payRates, walletOf } from "@/lib/wallet";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -103,11 +105,12 @@ async function viewFor(body: any, session: Session | null, bonusOnly = false, as
     .map(u => u.tradeStatus === "done" ? { ...u, last: null, unread: 0, locked: true } : u);
   // v6.2: his wallet and today's duty, shown next to his name.
   let more = {};
-  if (!IS_AISHA) try { const [w, d] = await Promise.all([walletOf(me), dutyFor(me)]); more = { ...(w.active ? { wallet: w.balance } : {}), duty: d }; } catch {}
+  if (!IS_AISHA) try { const [w, d, u, h, r] = await Promise.all([walletOf(me), dutyFor(me), upi(me), helpFor(me), payRates()]); more = { ...(w.active ? { wallet: w.balance, low: Math.max(20, ...Object.values(r)) } : {}), duty: d, upi: u, help: h }; } catch {}
   return { ...body, users, role, me: { name: me, target, ...more } };
 }
 
 export async function GET(req: Request) {
+  startCover(); // v6.8: replies of an agent who is away go to one who is online
   const url = new URL(req.url);
   // ?warm=1 (no login): an n8n schedule calls this every few minutes so the server keeps the list ready
   // and the app opens fast. It returns only a count, never user data.
@@ -226,7 +229,7 @@ export async function GET(req: Request) {
     const body = { users, month: monthKey, serverTime: new Date().toISOString(), ...(SWR ? { readAt: t0 } : {}), ...(quick ? { partial: true } : {}) };
     const cnt = (st: string) => users.filter(u => u.tradeStatus === st).length;
     console.log(`[tq] ${Date.now() - t0} ms fresh=${fresh} clients=${clientRows.length} messages=${msgCount} users=${users.length} tq=${cnt("")} done=${cnt("done")} notint=${cnt("not_interested")} payment=${cnt("payment_sent")} ${paths.join(" ")}`);
-    if (!quick && !IS_AISHA) shareChats(rawByChat, users);
+    if (!quick && !IS_AISHA) shareChats(rawByChat, users, t0);
     if (quick) quickBody = { at: Date.now(), body }; else cache = { at: Date.now(), body };
     if (warmOnly) return NextResponse.json({ ok: true, users: users.length, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
     return NextResponse.json(await viewFor(body, session, bonusOnly, asMember), { headers: privateJsonHeaders });

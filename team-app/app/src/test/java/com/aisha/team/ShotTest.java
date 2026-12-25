@@ -396,6 +396,61 @@ public class ShotTest {
         java.util.Random rnd = new java.util.Random(1); for (int k = 0; k < 500; k++) { String[] q = Duty.sum(rnd); String[] x = q[0].split(" "); int g = Integer.parseInt(x[0]), h = Integer.parseInt(x[2]); assertEquals(q[1], String.valueOf(x[1].equals("+") ? g + h : g * h)); }
     }
 
+    /** v6.8: the agent's top of the list, going offline with permission, a teammate's payment, the profile. */
+    @Test public void agentPanel() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); member(server, ctx); Duty.login(ctx); long now = System.currentTimeMillis();
+        server.meNow = FakeServer.o("name", "Rahul", "target", 5, "wallet", 480, "low", 20, "upi", FakeServer.o("sent", 18, "limit", 40, "banks", 2), "duty", server.duty(), "help", FakeServer.o("todo", new org.json.JSONArray().put(FakeServer.o("id", "h1", "chatId", "111", "user", "Ravi", "app", "choice", "appName", "Choice", "rs", 20, "from", "Abhay Thakur", "to", "Rahul", "status", "open", "t", now)), "mine", new org.json.JSONArray()));
+        ListActivity l = Robolectric.buildActivity(ListActivity.class).setup().get(); idle(25); View r = l.getWindow().getDecorView();
+        assertNotNull(find(r, "₹480")); assertNotNull(find(r, "18 / 40")); assertNotNull(find(r, "Duty till")); assertNotNull(find(r, "Abhay Thakur asks you to pay")); if (out != null) v0(r, 720, 1500, out + "/v68_list.png");
+        find(r, "Go offline").performClick(); idle(3); dialog().getListView().performItemClick(null, 1, 1); idle(15); assertEquals(30, server.v68.get(0).getInt("mins")); assertEquals("pending", Duty.saved(ctx).getJSONObject("break").getString("status"));
+        find(r, "Open").performClick(); Intent i = Shadows.shadowOf(l).getNextStartedActivity(); assertEquals("Abhay Thakur", i.getStringExtra("helpFrom"));
+        server.wallet = true; ChatActivity c = Robolectric.buildActivity(ChatActivity.class, i).setup().get(); idle(15); r = c.getWindow().getDecorView(); assertNotNull(find(r, "Wallet ₹480")); assertNotNull(find(r, "Payment for Abhay Thakur's user")); assertNull("only the payment", find(r, "✅ Done")); if (out != null) v0(r, 720, 1280, out + "/v68_help.png");
+        find(r, "💰 Pay Choice").performClick(); idle(15); assertEquals("goes to the photo at once", Intent.ACTION_CHOOSER, Shadows.shadowOf(c).getNextStartedActivityForResult().intent.getAction());
+        // his own chat, limit used: a teammate
+        Mine.me.getJSONObject("upi").put("sent", 40); c = Robolectric.buildActivity(ChatActivity.class, new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "")).setup().get(); idle(15); r = c.getWindow().getDecorView();
+        find(r, "💰 Payment").performClick(); idle(15); assertNotNull(find(dialog().getWindow().getDecorView(), "You sent 40 payments")); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(5); dialog().getListView().performItemClick(null, 0, 0); idle(15);
+        assertEquals("Abhay Thakur   (UPI today 3 / 40)", dialog().getListView().getAdapter().getItem(0)); dialog().getListView().performItemClick(null, 0, 0); idle(15);
+        JSONObject h = server.v68.get(server.v68.size() - 1); assertEquals("Abhay Thakur", h.getString("to")); assertEquals("choice", h.getString("app")); assertEquals("111", h.getString("chatId"));
+        r = more(ctx, "profile"); assertNotNull(find(r, "₹1,375")); assertNotNull(find(r, "−₹75")); assertNotNull(find(r, "Offline 18 min without permission")); assertNotNull(find(r, "Asked for 30 min")); if (out != null) v0(r, 720, 2300, out + "/v68_profile.png");
+    }
+
+    @Test public void breaksAndFines() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx);
+        View r = more(ctx, "breaks"); if (out != null) v0(r, 720, 2100, out + "/v68_breaks.png"); assertNotNull(find(r, "Rahul wants 30 min off")); assertNotNull(find(r, "Abhay Thakur was away 18 min")); assertNotNull(find(r, "Warning"));
+        desc(r, "Accept Rahul").performClick(); idle(15); assertEquals("b1", server.v68.get(0).getString("break")); assertTrue(server.v68.get(0).getBoolean("accept")); assertNull(desc(r, "Accept Rahul"));
+        r = more(ctx, "breaks"); desc(r, "Forgive Abhay Thakur").performClick(); idle(15); assertEquals("a2", server.v68.get(1).getString("away")); assertFalse(server.v68.get(1).getBoolean("apply"));
+        desc(r, "Edit amounts").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "Rule payer")).setText("12"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15); assertEquals("12", server.v68.get(2).getJSONObject("rules").getString("payer"));
+        r = more(ctx, "earnings"); assertNotNull(find(r, "This month to pay: ₹1,675")); if (out != null) v0(r, 720, 1100, out + "/v68_teampay.png");
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); idle(25); r = a.getWindow().getDecorView(); assertNotNull(desc(r, "Accept Rahul")); assertNotNull(desc(r, "Breaks & fines")); if (out != null) v0(r, 720, 2600, out + "/v68_home.png");
+        desc(r, "Accept Rahul").performClick(); idle(15); assertNull(desc(r, "Accept Rahul"));
+    }
+
+    /** v6.8: app open but no internet: rings after 5 minutes until the internet is back. An accepted break keeps it silent. */
+    @Test public void noInternetAlarm() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); member(server, ctx); Duty.login(ctx); server.dutyOn = true; Duty.ask(ctx, 5000); long now = System.currentTimeMillis(), min = 60000;
+        android.content.SharedPreferences p = ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE);
+        try {
+            Duty.test = false; Duty.netLost = 0; Duty.here(ctx); assertFalse(Duty.ringNow(ctx));
+            Duty.test = true; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11)); assertTrue("noticed", Duty.netLost > 0); assertFalse("only a moment", Duty.ringNow(ctx));
+            Duty.netLost = now - 6 * min; assertTrue(Duty.ringNow(ctx));
+            Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15); assertEquals("No internet!", AlarmService.words()[0]); assertEquals(0, Duty.sums(ctx));
+            AlarmActivity al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); View r = al.getWindow().getDecorView(); assertNotNull(find(r, "No internet!")); assertNull(find(r, "Stop")); String out = System.getenv("SHOT_DIR"); if (out != null) v0(r, 720, 1280, out + "/v68_nonet.png");
+            Duty.here(ctx); assertNotNull("opening the app does not stop it", AlarmService.words());
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5)); idle(8); assertNotNull("still off", AlarmService.words());
+            Duty.test = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5)); idle(12); assertNull("online: silent", AlarmService.words()); assertFalse(Duty.netAlarm(ctx)); assertFalse(Duty.ringNow(ctx));
+            // app closed, sums solved, still no internet: it goes on
+            Duty.front = false; Duty.netLost = 0; p.edit().putLong("duty_left", now - 6 * min).apply(); Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15);
+            Duty.test = true; al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); type(al.getWindow().getDecorView(), solve(al.getWindow().getDecorView())); idle(5); assertNotNull(AlarmService.words()); assertNotNull(find(al.getWindow().getDecorView(), "No internet!"));
+            Duty.test = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(21)); idle(12); assertNull(AlarmService.words());
+            // break
+            server.breakState = "accepted"; Duty.keep(ctx, server.duty()); p.edit().putLong("duty_left", now - 20 * min).apply(); assertFalse("on a break", Duty.ringNow(ctx)); JSONObject d = server.duty(); d.getJSONObject("break").put("until", now - 6 * min); Duty.keep(ctx, d); assertTrue("5 minutes after its end", Duty.ringNow(ctx));
+            server.breakState = "pending"; Duty.keep(ctx, server.duty()); assertTrue("not accepted: rings", Duty.ringNow(ctx));
+        } finally { Duty.test = null; Duty.netLost = 0; Duty.front = false; p.edit().remove("net_alarm").remove("duty_left").apply(); }
+    }
+
     /** v6.3: no permission, no app: every page leads to the permission page, and it goes on by itself after the last one. */
     @Test public void permissionsFirst() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;

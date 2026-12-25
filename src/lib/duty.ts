@@ -1,4 +1,5 @@
 import { findByColumn, upsertByClientId } from "@/lib/n8n";
+import { breakOf } from "@/lib/breaks";
 import { REVENUE_TABLE } from "@/lib/revenue";
 
 // Ashish Team v6.2 (25 Dec 2026): who works on which day. On such a day the agent's phone rings at the start until he is in the app,
@@ -27,8 +28,8 @@ export async function saveDuty(v: Duty, by: string) {
 export const works = (d: Duty, day: string, name: string) => (d.days[day] || []).some(x => x.toLowerCase() === name.trim().toLowerCase());
 /** What one agent's phone needs: today and tomorrow. */
 export async function dutyFor(name: string, now = Date.now()) {
-  const d = await getDuty(), a = dayKey(now), b = dayKey(now + DAY);
-  return { from: d.from, to: d.to, days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
+  const [d, br] = await Promise.all([getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
+  return { from: d.from, to: d.to, ...(br ? { break: { status: br.status, mins: br.mins, asked: br.asked, until: br.until } } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
 }
 /** Start and end of the work time of that moment's day. */
 export function shift(d: { from: string; to: string }, now: number) {

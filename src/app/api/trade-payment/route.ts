@@ -7,6 +7,7 @@ import { logTradeEvent } from "@/lib/trade-history";
 import { IS_AISHA } from "@/lib/brand";
 import { hold, payRates, release, settle, walletOf, type Move } from "@/lib/wallet";
 import { raise } from "@/lib/alerts";
+import { helpPaid, openHelp } from "@/lib/pay-help";
 import { TRADE_APPS_ON, parseTrades, tradesJson, type TradeMap } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,9 @@ export async function POST(req: Request) {
   if (!row) return jsonError("User not found", 404);
   const isMember = session.role === "member";
   if (isMember && String(row.trade_status || "") === "done") return jsonError("Trade Done — ye chat band hai", 403);
-  const extra = isMember && !String(row.assigned_to || "").trim() ? { assigned_to: session.name } : {};
+  // v6.8: a teammate pays for somebody else: the user stays with the one who asked.
+  const help = isMember && !IS_AISHA ? await openHelp(chatId, session.name).catch(() => undefined) : undefined;
+  const extra = isMember && !String(row.assigned_to || "").trim() ? { assigned_to: help ? help.from : session.name } : {};
 
   // v6.2: the amount leaves the agent's wallet. Not enough there: nothing is sent and the admin's phone rings.
   let move: Move | null = null;
@@ -80,6 +83,7 @@ export async function POST(req: Request) {
     saved = true;
   } catch {}
   if (saved) bg.push(logTradeEvent(chatId, String(row.first_name || ""), "payment_sent", template.key, by, at));
+  if (!IS_AISHA) bg.push(helpPaid(chatId, template.key, session.name).catch(() => undefined));
   let balance: number | undefined;
   if (move) {
     const w = await walletOf(session.name), low = Math.max(20, ...Object.values(await payRates()));

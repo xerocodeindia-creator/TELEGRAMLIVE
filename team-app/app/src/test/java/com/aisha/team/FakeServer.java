@@ -66,6 +66,9 @@ class FakeServer {
     final java.util.List<JSONObject> photoCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<String> chatCalls = new java.util.concurrent.CopyOnWriteArrayList<>(), compareCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     JSONObject alertSet = new JSONObject();
+    volatile JSONObject meNow; final java.util.List<JSONObject> v68 = new java.util.concurrent.CopyOnWriteArrayList<>(); String breakState = "";
+    JSONObject duty() throws Exception { long t = System.currentTimeMillis(); JSONObject d = new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(t), true).put(Ui.day(t + 86400000L), false)); if (!breakState.isEmpty()) d.put("break", new JSONObject().put("status", breakState).put("mins", 30).put("asked", 1000L).put("asked", t - 60000).put("until", breakState.equals("accepted") ? t + 1800000L : 0)); return d; }
+    static JSONObject o(Object... kv) throws Exception { JSONObject j = new JSONObject(); for (int i = 0; i < kv.length; i += 2) j.put((String) kv[i], kv[i + 1]); return j; }
     volatile boolean dutyOn; boolean wallet; int payStatus = 200;
     final java.util.List<String> dutyCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<JSONObject> adminDuty = new java.util.concurrent.CopyOnWriteArrayList<>(), walletCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -115,7 +118,7 @@ class FakeServer {
                     users.put(user("333", "Old", "Choice", "step1", 0, now - 86400000L, "nahi", "in"));
                     if (BuildConfig.TEAM_ADMIN) users.put(user("444", "Plain", "Choice", "", 0, now - 7200000L, "hi", "in")); // TQ without bonus: must be hidden in Ashish Team
                     for (int i = 0; i < users.length(); i++) { JSONObject u = users.getJSONObject(i); if (locked.contains(u.getString("id"))) u.put("locked", true).put("last", JSONObject.NULL).put("unread", 0); }
-                    return send(200, new JSONObject().put("users", users).put("me", new JSONObject().put("name", "Rahul").put("target", target)));
+                    return send(200, new JSONObject().put("users", users).put("me", meNow != null ? meNow : new JSONObject().put("name", "Rahul").put("target", target)));
                 }
                 case "/api/messages": {
                     JSONArray m = new JSONArray();
@@ -182,6 +185,17 @@ class FakeServer {
                     String dd = Ui.day(now);
                     return send(200, new JSONObject().put("day", dd).put("today", dd).put("from", "09:30").put("to", "15:30").put("agents", new JSONArray()
                         .put(new JSONObject().put("name", "Rahul").put("duty", true).put("online", true).put("phone", "v=6.2,n=1,e=1,b=1,f=1")).put(new JSONObject().put("name", "Abhay Thakur").put("duty", true).put("phone", "v=6.2,n=1,e=1,b=0,f=1")).put(new JSONObject().put("name", "Prince").put("duty", false).put("phone", ""))));
+                }
+                case "/api/break": { JSONObject b = new JSONObject(body); v68.add(b); breakState = b.has("mins") ? "pending" : "cancelled"; if (meNow != null) meNow.put("duty", duty()); return send(200, duty()); }
+                case "/api/pay-help": { if (method.equals("POST")) { v68.add(new JSONObject(body)); return send(200, o("ok", true)); } return send(200, o("rs", 20, "agents", new JSONArray().put(o("name", "Abhay Thakur", "sent", 3, "limit", 40)))); }
+                case "/api/earnings": return send(200, o("name", "Rahul", "duty", duty(), "upi", o("sent", 18, "limit", 40, "banks", 2), "today", o("made", 85, "cut", 25, "trades", 4), "month", o("made", 1450, "cut", 75, "trades", 61), "moves", new JSONArray()
+                    .put(o("t", now - 60000, "kind", "trade", "amount", 25, "app", "choice", "user", "Ravi", "note", "")).put(o("t", now - 600000, "kind", "trade", "amount", 15, "app", "angel", "user", "Neha", "note", "Payment by Abhay Thakur, trade by you")).put(o("t", now - 3600000, "kind", "fine", "amount", -25, "note", "Offline 18 min without permission"))));
+                case "/api/admin/earnings": return send(200, o("agents", new JSONArray().put(o("name", "Rahul", "today", o("made", 85, "cut", 25, "trades", 4), "month", o("made", 1450, "cut", 75, "trades", 61))).put(o("name", "Abhay Thakur", "today", o("made", 0, "cut", 0, "trades", 0), "month", o("made", 300, "cut", 0, "trades", 12)))));
+                case "/api/admin/breaks": {
+                    if (method.equals("POST")) v68.add(new JSONObject(body));
+                    boolean done = method.equals("POST");
+                    return send(200, o("now", now, "rules", o("trade", 25, "payer", 10, "fine2", 25, "fine3", 50, "fineMax", 100), "breaks", new JSONArray().put(o("id", "b1", "name", "Rahul", "mins", 30, "asked", now - 60000, "status", done ? "accepted" : "pending", "until", now + 1800000)).put(o("id", "b0", "name", "Prince", "mins", 15, "asked", now - 7200000, "status", "rejected", "until", 0)), "aways", new JSONArray()
+                        .put(o("id", "a2", "name", "Abhay Thakur", "from", now - 1980000, "to", now - 900000, "no", 2, "amount", 25, "status", done ? "forgiven" : "open")).put(o("id", "a1", "name", "Abhay Thakur", "from", now - 9000000, "to", now - 8400000, "no", 1, "amount", 0, "status", "warning"))));
                 }
                 case "/api/wallet": return send(200, new JSONObject().put("name", "Rahul").put("active", true).put("balance", 480).put("givenToday", 500).put("spentToday", 20).put("moves", new JSONArray()
                     .put(new JSONObject().put("t", now - 60000).put("kind", "pay").put("amount", -20).put("app", "choice").put("user", "Ravi")).put(new JSONObject().put("t", now - 3600000).put("kind", "add").put("amount", 500))));

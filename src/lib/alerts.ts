@@ -1,6 +1,7 @@
 import { istDay } from "@/lib/admin-data";
 import { IS_AISHA } from "@/lib/brand";
 import { findByColumn, readRows, sendTelegram, upsertByClientId } from "@/lib/n8n";
+import { allowedTill, listBreaks } from "@/lib/breaks";
 import { getDuty, shift, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
 import { pace } from "@/lib/pace";
@@ -62,9 +63,9 @@ async function run() {
   if (k.set.agents) {
     const d = await getDuty(), { start, end } = shift(d, now);
     if (now >= start && now < end) {
-      const seen = await seenOf();
+      const seen = await seenOf(), breaks = await listBreaks(now);
       for (const name of d.days[day] || []) {
-        const s = seen.get(name.toLowerCase()), last = Math.max(start, s?.last || 0);
+        const s = seen.get(name.toLowerCase()), last = Math.max(start, s?.last || 0, allowedTill(breaks, name)); // v6.8: a break the admin accepted
         if (s && isOnline(s, now)) continue;
         if (now - last > 5.5 * 60000) put(`off:${name}:${last}`, `${name} is offline`, "On duty today, but not in the app for over 5 minutes.");
       }
@@ -78,12 +79,12 @@ async function run() {
 }
 
 /** v6.2: an urgent one, at once: his phone rings like an alarm and it also comes on his Telegram. */
-export async function raise(id: string, title: string, text: string) {
+export async function raise(id: string, title: string, text: string, loud = true) {
   const k = await loadAlerts();
   if (k.log.some(x => x.id === id)) return;
-  k.log = [{ id, t: Date.now(), title, text, loud: true }, ...k.log].slice(0, 60);
+  k.log = [{ id, t: Date.now(), title, text, ...(loud ? { loud: true } : {}) }, ...k.log].slice(0, 60);
   console.log("[alerts] " + id);
-  await Promise.all([upsertByClientId(REVENUE_TABLE, "alerts_log", { value: JSON.stringify(k.log), updated_by: "server" }), sendTelegram(ADMIN_CHAT, `🚨 ${title}\n${text}`)].map(p => p.catch(() => undefined)));
+  await Promise.all([upsertByClientId(REVENUE_TABLE, "alerts_log", { value: JSON.stringify(k.log), updated_by: "server" }), sendTelegram(ADMIN_CHAT, `${loud ? "🚨" : "🔔"} ${title}\n${text}`)].map(p => p.catch(() => undefined)));
 }
 /** The phone waits here: answers as soon as something newer than `since` is there, else after `ms`. */
 export async function waitAlerts(since: number, ms: number) {

@@ -72,8 +72,12 @@ public final class Alerts {
     static boolean unread(Context c) { JSONArray l = last(c).optJSONArray("log"); return l != null && l.length() > 0 && l.optJSONObject(0).optLong("t") > prefs(c).getLong("alerts_read", 0); }
     static void read(Context c) { prefs(c).edit().putLong("alerts_read", System.currentTimeMillis()).apply(); }
 
+    /** v6.8: news for an agent while he is in the app. */
+    static void tell(Context c, String id, String title, String text) { try { show(c, new JSONObject().put("id", id).put("title", title).put("text", text).put("t", System.currentTimeMillis())); } catch (Exception ignored) { } }
+
     private static void show(Context c, JSONObject o) {
         try {
+            boolean page = on(c) && (o.optString("id").startsWith("break:") || o.optString("id").startsWith("away:")); // v6.8: straight to Accept / Reject
             NotificationManager m = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             boolean ch = android.os.Build.VERSION.SDK_INT >= 26;
             if (ch) m.createNotificationChannel(new NotificationChannel(CH, "Alerts", NotificationManager.IMPORTANCE_HIGH));
@@ -81,7 +85,7 @@ public final class Alerts {
             Notification.Builder b = ch ? new Notification.Builder(c, CH) : new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
             b.setSmallIcon(ic != 0 ? ic : android.R.drawable.ic_popup_reminder).setColor(Glass.ACCENT).setContentTitle(o.optString("title")).setContentText(o.optString("text"))
                 .setStyle(new Notification.BigTextStyle().bigText(o.optString("text"))).setAutoCancel(true).setWhen(o.optLong("t")).setShowWhen(true)
-                .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                .setContentIntent(PendingIntent.getActivity(c, page ? 64 : 0, (page ? new Intent(c, MoreActivity.class).putExtra("mode", "breaks") : new Intent(c, ListActivity.class)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             m.notify(o.optString("id").hashCode(), b.build());
         } catch (Exception ignored) { }
     }

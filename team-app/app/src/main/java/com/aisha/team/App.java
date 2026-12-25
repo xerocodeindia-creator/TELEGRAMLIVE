@@ -16,6 +16,7 @@ public final class App extends Application implements Application.ActivityLifecy
         if (a instanceof SetupActivity || a instanceof AlarmActivity || a.isFinishing()) return false;
         if (SetupActivity.ready(a)) {
             // v6.4: while the alarm wants its sums, the app opens only behind them.
+            if (Duty.sums(a) == 0 && Duty.netAlarm(a) && Duty.offline(a) && AlarmService.words() != null) { a.startActivity(new android.content.Intent(a, AlarmActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } // v6.8: rings until the internet is back
             if (Duty.sums(a) == 0) return false;
             a.startActivity(new android.content.Intent(a, AlarmActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); a.finish();
             return true;

@@ -109,6 +109,11 @@ public class ChatActivity extends Activity {
             top.addView(rf);
         }
         root.addView(top);
+        helpFrom = getIntent().getStringExtra("helpFrom"); helpApp = getIntent().getStringExtra("helpApp");
+        if (Mine.agent(this)) { // v6.8: his wallet, always on the screen
+            wallet = Ui.text(this, "", 14, 0xFFFFFFFF, true); wallet.setGravity(Gravity.CENTER); wallet.setSingleLine(true); wallet.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 5)); wallet.setContentDescription("Wallet in chat");
+            root.addView(wallet, new LinearLayout.LayoutParams(-1, -2)); Mine.strip(wallet);
+        }
 
         actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL);
@@ -157,6 +162,7 @@ public class ChatActivity extends Activity {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)); slp.leftMargin = Ui.dp(this, 8);
         bar.addView(sendBtn, slp);
         sendBtn.setOnClickListener(v -> sendText());
+        if (helpFrom != null) bar.setVisibility(android.view.View.GONE); // only the payment, the talking stays with the other agent
         root.addView(bar);
         setContentView(root);
         // Chat opened before: show it at once, the live history replaces it a moment later.
@@ -180,9 +186,17 @@ public class ChatActivity extends Activity {
     }
 
     /** Buttons that move the user between TQ → Payment → Done / Not interested. */
+    private TextView wallet;
+    /** v6.8: opened only to pay for this teammate. */
+    private String helpFrom, helpApp;
     private void renderActions() {
         actions.removeAllViews();
         actions.setOrientation(LinearLayout.VERTICAL);
+        if (helpFrom != null) {
+            TextView h = Ui.text(this, "Payment for " + helpFrom + "'s user. After it the chat stays with " + helpFrom + ".", 13, 0xFFFFD58A, true); h.setPadding(Ui.dp(this, 2), 0, 0, Ui.dp(this, 7)); actions.addView(h);
+            actions.addView(actionButton("💰 Pay " + Ui.appName(helpApp), 0xFFB7791F, this::startPayment), new LinearLayout.LayoutParams(-1, -2));
+            return;
+        }
         LinearLayout row = new LinearLayout(this);
         LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, -2, 1);
         cell.rightMargin = Ui.dp(this, 6);
@@ -231,13 +245,20 @@ public class ChatActivity extends Activity {
     }
 
     /** "Payment bheja": choose the campaign (if more than one), then the payment screenshot. */
-    private void startPayment() {
+    private void startPayment() { startPayment(false); }
+    private void startPayment(boolean anyway) {
         Api.get(this, "/api/trade-templates", new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 JSONArray arr = j.optJSONArray("templates");
                 if (arr == null || arr.length() == 0) { Toast.makeText(ChatActivity.this, Ui.t("No campaign message is set", "Koi campaign message set nahi hai"), Toast.LENGTH_LONG).show(); return; }
                 paymentCustom = false;
                 if (arr.length() == 1 && !BuildConfig.V24) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
+                final boolean ask = Mine.agent(ChatActivity.this) && helpFrom == null;
+                if (ask && !anyway && Mine.full()) {
+                    new AlertDialog.Builder(ChatActivity.this).setTitle("Your UPI limit is used").setMessage("You sent " + Mine.upi().optInt("sent") + " payments today. A teammate can pay for this user, the chat stays with you.")
+                        .setPositiveButton("Ask a teammate", (d, w) -> Mine.teammate(ChatActivity.this, chatId, name, arr)).setNeutralButton("Pay myself", (d, w) -> startPayment(true)).setNegativeButton("Cancel", null).show();
+                    return;
+                }
                 String[] names = new String[arr.length()];
                 JSONObject wl = j.optJSONObject("wallet"); // v6.2: only when he has a wallet
                 for (int i = 0; i < arr.length(); i++) {
@@ -246,12 +267,15 @@ public class ChatActivity extends Activity {
                     try { o.put("wallet", wl.optInt("balance")); } catch (Exception ignored) { }
                     names[i] += o.optInt("rs") > 0 ? "   ₹" + o.optInt("rs") : "   (enter amount)";
                 }
+                if (helpFrom != null) { for (int i = 0; i < arr.length(); i++) if (arr.optJSONObject(i).optString("key").equals(helpApp)) { pickPaymentScreenshot(arr.optJSONObject(i)); return; } }
                 if (BuildConfig.V24) {
                     // Choice / Angel / HDFC / Others + "✍ Custom message" (then: for which app?)
-                    String[] items = java.util.Arrays.copyOf(names, names.length + 1);
+                    String[] items = java.util.Arrays.copyOf(names, names.length + (ask ? 2 : 1));
                     items[names.length] = "✍ Custom message";
+                    if (ask) items[names.length + 1] = "👥 Ask a teammate to pay";
                     new AlertDialog.Builder(ChatActivity.this).setTitle(wl == null ? "💰 Payment for which app?" : "💰 Payment  ·  Wallet ₹" + wl.optInt("balance")).setItems(items, (d, w) -> {
                         if (w < names.length) { pickPaymentScreenshot(arr.optJSONObject(w)); return; }
+                        if (w == names.length + 1) { Mine.teammate(ChatActivity.this, chatId, name, arr); return; }
                         new AlertDialog.Builder(ChatActivity.this).setTitle("✍ Custom message — for which app?")
                             .setItems(names, (d2, w2) -> { paymentCustom = true; pickPaymentScreenshot(arr.optJSONObject(w2)); }).show();
                     }).show();
@@ -337,6 +361,10 @@ public class ChatActivity extends Activity {
                     Api.lastSent.put(chatId, new Object[]{ System.currentTimeMillis(), "💰 Payment screenshot" });
                     renderActions();
                     markPhotoSent();
+                    if (j.has("balance")) Mine.balance(j.optInt("balance"));
+                    if (Mine.upi() != null) try { Mine.upi().put("sent", Mine.upi().optInt("sent") + 1); } catch (Exception ignored) { }
+                    if (wallet != null) Mine.strip(wallet);
+                    if (helpFrom != null) { Toast.makeText(ChatActivity.this, "Payment sent ✓ " + helpFrom + " continues with this user", Toast.LENGTH_LONG).show(); finish(); return; }
                     lastSig = -1; load();
                     if (j.has("balance")) Toast.makeText(ChatActivity.this, "₹" + j.optInt("paid") + " taken, ₹" + j.optInt("balance") + " left in wallet", Toast.LENGTH_LONG).show();
                     else Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? Ui.t("Payment sent, user moved to Payment ✓", "Payment bhej diya, user Payment tab mein ✓") : Ui.t("Screenshot sent, but the message failed — send it from the chat", "Screenshot gaya, par message nahi gaya — chat se bhej do"), Toast.LENGTH_LONG).show();

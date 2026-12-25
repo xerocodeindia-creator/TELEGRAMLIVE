@@ -44,6 +44,10 @@ public final class AlarmActivity extends Activity {
         shake = android.animation.ObjectAnimator.ofFloat(ic, "rotation", -12, 12);
         shake.setDuration(160); shake.setRepeatMode(android.animation.ValueAnimator.REVERSE); shake.setRepeatCount(android.animation.ValueAnimator.INFINITE); shake.start();
         if (left > 0) sums(left);
+        else if (Duty.netAlarm(this)) { // v6.8
+            root.addView(line("No internet!", 30, 0xFFFFFFFF, true, 24)); root.addView(line("Turn on mobile data or Wi-Fi.\nThe alarm stops when you are online.", 17, 0xFFE9DCE0, false, 10));
+            root.addView(button("Open settings", 0xFF7A1626, 36, v -> { try { startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } }));
+        }
         else if (duty) { // sums are done, but nobody is logged in
             root.addView(line("Now log in", 28, 0xFFFFFFFF, true, 24)); root.addView(line("The alarm stops after the login.", 16, 0xFFE9DCE0, false, 10));
             root.addView(button("Log in", 0xFF7A1626, 36, v -> open()));

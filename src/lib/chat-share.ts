@@ -5,12 +5,18 @@ import { sameName, type Session } from "@/lib/auth";
 
 // Ashish Team v6.0 (25 Dec 2026): the list read already holds the last messages of every chat. They are shared here, so the app
 // can get many chats at once and a chat opens with its messages already on the phone. Aarohi only.
-type User = { id: string; assignedTo: string; tradeStatus: string };
-type Share = { byChat: Map<string, Row[]>; users: Map<string, User>; at: number };
+export type SharedUser = { id: string; name?: string; assignedTo: string; tradeStatus: string; bonus: string; unread: number; lastTime: number; trades?: Record<string, string> };
+type Share = { byChat: Map<string, Row[]>; users: Map<string, SharedUser>; at: number };
 const g = globalThis as unknown as { __chatShare?: Share };
 
-export function shareChats(byChat: Map<string, Row[]>, users: User[]) {
-  g.__chatShare = { byChat, users: new Map(users.map(u => [u.id, u])), at: Date.now() };
+/** `readAt`: when the read began, so a chat given to somebody during the read is not lost. */
+export function shareChats(byChat: Map<string, Row[]>, users: SharedUser[], readAt = Date.now()) {
+  g.__chatShare = { byChat, users: new Map(users.map(u => [u.id, u])), at: readAt };
+}
+/** Every user of the last read, with the owner he has now. */
+export function sharedUsers(): SharedUser[] {
+  const share = g.__chatShare;
+  return share ? [...share.users.values()].map(u => { const to = movedTo(u.id, share.at); return to === undefined ? u : { ...u, assignedTo: to }; }) : [];
 }
 
 /** Same rules as opening the chat: a member gets only his own or not-given users, and no finished (Done) chat. */

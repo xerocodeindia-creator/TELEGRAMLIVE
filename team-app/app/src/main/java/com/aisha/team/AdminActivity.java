@@ -131,9 +131,9 @@ public class AdminActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); front = true; if (BuildConfig.IS_AAROHI) Ui.use(this); Api.MAIN.removeCallbacks(tick); tick.run();
         if (face == null) return;
-        Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this);
+        Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this); Api.MAIN.removeCallbacks(asks); asks.run();
     }
-    @Override protected void onPause() { super.onPause(); front = false; Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(second); }
+    @Override protected void onPause() { super.onPause(); front = false; Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(second); Api.MAIN.removeCallbacks(asks); }
 
     private boolean front; // answers that come while a chat is open are only kept, not drawn (the chat has its own colours)
     private int dp(float v) { return Ui.dp(this, v); }
@@ -336,6 +336,7 @@ public class AdminActivity extends Activity {
         head(top, Glass.circle(this, "rupee", Glass.RAISED, Glass.INK, 41), "Revenue", () -> { startActivity(new Intent(this, RevenueActivity.class)); Fx.in(this); });
         head(top, Glass.circle(this, "chat", Glass.ACCENT, 0xFFFFFFFF, 41), "Chats", () -> { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)); Fx.in(this); });
         col.addView(top);
+        ask = new LinearLayout(this); ask.setOrientation(LinearLayout.VERTICAL); col.addView(ask, new LinearLayout.LayoutParams(-1, -2)); // v6.8: breaks and fines that wait for him
 
         // Live clock with seconds.
         LinearLayout ck = new LinearLayout(this);
@@ -401,6 +402,17 @@ public class AdminActivity extends Activity {
         when.setText(Ui.at("EEE, d MMM", t));
         Api.MAIN.postDelayed(this, 1000 - t % 1000 + 5);
     } };
+
+    private LinearLayout ask;
+    private final Runnable asks = new Runnable() { public void run() {
+        Api.get(AdminActivity.this, "/api/admin/breaks", new Api.Done<JSONObject>() { public void ok(JSONObject j) { if (front && !isFinishing()) paintAsks(j); } public void fail(Exception e) { } });
+        Api.MAIN.postDelayed(this, 10000);
+    } };
+    private void paintAsks(JSONObject j) {
+        ask.removeAllViews(); JSONArray b = j.optJSONArray("breaks"), a = j.optJSONArray("aways"); int n = 0;
+        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) ask.addView(MoreActivity.asked(this, b.optJSONObject(i), this::paintAsks));
+        for (int i = 0; a != null && i < a.length() && n < 3; i++) if (a.optJSONObject(i).optString("status").equals("open")) { n++; ask.addView(MoreActivity.fine(this, a.optJSONObject(i), this::paintAsks)); }
+    }
 
     private void team(String mode, String member) { startActivity(new Intent(this, TeamActivity.class).putExtra("mode", mode).putExtra("member", member)); Fx.in(this); }
 
@@ -559,6 +571,11 @@ public class AdminActivity extends Activity {
         r2.addView(big("alarm", "Duty & alarm", 0xFFD0466A, 0xFF962C49, v -> more("duty")), third(8));
         LinearLayout.LayoutParams r2l = new LinearLayout.LayoutParams(-1, -2); r2l.topMargin = dp(8);
         body.addView(r2, r2l);
+        LinearLayout r3 = new LinearLayout(this);
+        r3.addView(big("clock", "Breaks & fines", 0xFFC98A25, 0xFF95610F, v -> more("breaks")), third(0));
+        r3.addView(big("rupee", "Team earnings", 0xFF2E9465, 0xFF1D6B47, v -> more("earnings")), third(8));
+        LinearLayout.LayoutParams r3l = new LinearLayout.LayoutParams(-1, -2); r3l.topMargin = dp(8);
+        body.addView(r3, r3l);
     }
     private interface Pick { void at(int i); }
     private void menu(String title, String[] items, Pick p) { new AlertDialog.Builder(this).setTitle(title).setItems(items, (d, i) -> p.at(i)).setNegativeButton("Cancel", null).show(); }

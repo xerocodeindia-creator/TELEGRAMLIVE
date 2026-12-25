@@ -436,7 +436,7 @@ public class AppFlowTest {
             // "💰 Payment for which app?" → Choice (the list also has "✍ Custom message")
             waitFor("app picker", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
             AlertDialog ap = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-            assertEquals("✍ Custom message", ap.getListView().getAdapter().getItem(ap.getListView().getAdapter().getCount() - 1).toString());
+            assertEquals("✍ Custom message", ap.getListView().getAdapter().getItem(ap.getListView().getAdapter().getCount() - (BuildConfig.IS_AAROHI ? 2 : 1)).toString());
             ap.getListView().performItemClick(null, 0, 0);
         }
         waitFor("templates loaded + picker opened", () -> server.log.contains("GET /api/trade-templates") && shadowOf(chat).peekNextStartedActivity() != null);
@@ -484,7 +484,7 @@ public class AppFlowTest {
         findText(root, "💰 Payment").performClick();
         waitFor("app picker", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
         AlertDialog ap = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-        ap.getListView().performItemClick(null, ap.getListView().getAdapter().getCount() - 1, 0); // ✍ Custom message
+        ap.getListView().performItemClick(null, ap.getListView().getAdapter().getCount() - (BuildConfig.IS_AAROHI ? 2 : 1), 0); // ✍ Custom message
         shadowOf(Looper.getMainLooper()).idle();
         AlertDialog which = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         assertNotSame(ap, which);

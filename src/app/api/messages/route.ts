@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession } from "@/lib/auth";
 import { n8nConfig, readRows, findByColumn } from "@/lib/n8n";
 import { memberBlock } from "@/lib/team";
+import { IS_AISHA } from "@/lib/brand";
+import { openHelp } from "@/lib/pay-help";
 import { msgCmp } from "@/lib/ui";
 import { mapMessage } from "@/lib/mappers";
 
@@ -34,7 +36,8 @@ export async function GET(req: Request) {
       rows = (await readRows(cfg.tables.messages, { max: 20000 })).filter(r => String(r.chat_id ?? r.user_id ?? "").trim() === chatId);
     }
     const block = memberBlock(await rowP, session.role, session.name, false);
-    if (block) return NextResponse.json({ error: block, locked: true }, { status: 403, headers: privateJsonHeaders });
+    // v6.8 (Aarohi): a teammate who was asked to pay may read the chat until it is paid.
+    if (block && (IS_AISHA || !(await openHelp(chatId, session.name).catch(() => undefined)))) return NextResponse.json({ error: block, locked: true }, { status: 403, headers: privateJsonHeaders });
     const messages = rows.map(mapMessage).filter(m => m.chatId === chatId).sort(msgCmp);
     console.log(`[messages] ${chatId} ${Date.now() - t0} ms rows=${messages.length}`);
     return NextResponse.json({ chatId, messages }, { headers: privateJsonHeaders });

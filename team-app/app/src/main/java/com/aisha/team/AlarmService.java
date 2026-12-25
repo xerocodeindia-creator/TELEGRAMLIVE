@@ -35,7 +35,8 @@ public final class AlarmService extends Service {
     /** He is in the app: silence. */
     static void quiet(Context c) { AlarmService s = live; if (s != null) Api.MAIN.post(() -> { s.silence(); if (s.duty) s.end(); }); }
     static void stopWatch() { AlarmService s = live; if (s != null && !s.duty) Api.MAIN.post(s::end); }
-    static String[] words() { AlarmService s = live; return s == null || !s.ringing ? null : new String[]{ s.title, s.text, s.duty ? "duty" : "" }; }
+    static String[] words() { AlarmService s = live; if (s == null || !s.ringing) return null; if (s.duty) s.name(); return new String[]{ s.title, s.text, s.duty ? "duty" : "" }; }
+    private void name() { boolean n = Duty.netAlarm(this); title = n ? "No internet!" : "Duty time!"; text = n ? "Turn on mobile data or Wi-Fi. The alarm stops when you are online." : "Solve the sum to stop the alarm."; }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -44,13 +45,15 @@ public final class AlarmService extends Service {
         String mode = i == null ? (Duty.agent(this) ? "duty" : "watch") : String.valueOf(i.getStringExtra("mode"));
         channels();
         if (mode.equals("duty")) {
-            title = "Duty time!"; text = "Solve the sum to stop the alarm.";
+            name();
             if (!hold(note(false), true)) { stopSelf(); return START_NOT_STICKY; }
             if (duty) return START_REDELIVER_INTENT;
             duty = true;
             wake(6 * 3600000L);
             // First the server (day off given a minute ago?), at most 6 seconds; without an answer it rings.
-            Api.SEND.execute(() -> { Duty.ask(this, 6000); Api.MAIN.post(() -> { if (live != this) return; if (!Duty.ringNow(this)) { end(); return; } Duty.lock(this); ring(); hold(note(true), true); Api.MAIN.postDelayed(look, 20000); }); });
+            Api.SEND.execute(() -> { Duty.ask(this, 6000); Api.MAIN.post(() -> { if (live != this) return; if (!Duty.ringNow(this)) { end(); return; } if (Duty.front) Duty.netRing(this); else if (!Duty.netAlarm(this)) Duty.lock(this);
+                name(); ring(); hold(note(true), true); Api.MAIN.postDelayed(look, pause());
+                if (Duty.front) try { startActivity(new Intent(this, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { } }); });
             return START_REDELIVER_INTENT;
         }
         if (!hold(note(false), false)) { stopSelf(); return START_NOT_STICKY; }
@@ -70,10 +73,11 @@ public final class AlarmService extends Service {
         Api.SEND.execute(() -> { Duty.ask(AlarmService.this, 12000); Api.MAIN.post(() -> {
             if (live != AlarmService.this || !duty) return;
             if (!Duty.ringNow(AlarmService.this)) { end(); return; }
-            ring(); Api.MAIN.postDelayed(look, 20000);
+            ring(); Api.MAIN.postDelayed(look, pause());
         }); });
     } };
-    private void end() { silence(); Api.MAIN.removeCallbacks(look); live = null; if (duty) { Duty.sums(this); Duty.plan(this); } duty = false; try { stopForeground(true); } catch (Exception ignored) { } stopSelf(); }
+    private long pause() { return Duty.netAlarm(this) ? 4000 : 20000; }
+    private void end() { silence(); Api.MAIN.removeCallbacks(look); live = null; if (duty) { if (Duty.netAlarm(this)) Duty.netBack(this); Duty.sums(this); Duty.plan(this); } duty = false; try { stopForeground(true); } catch (Exception ignored) { } stopSelf(); }
 
     // ---------- admin ----------
 

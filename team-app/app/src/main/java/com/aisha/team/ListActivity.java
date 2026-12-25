@@ -88,7 +88,10 @@ public class ListActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         Ui.root(root);
 
-        if (BuildConfig.IS_AAROHI) root.addView(nameRow()); // v6.0: photo, name and the big Refresh button at the very top
+        if (BuildConfig.IS_AAROHI) {
+            root.addView(nameRow()); // v6.0: photo, name and the big Refresh button at the very top
+            mine = new LinearLayout(this); mine.setOrientation(LinearLayout.VERTICAL); mine.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 12), 0); mine.setVisibility(View.GONE); root.addView(mine, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         // Row 1: search + Filter + logout (compact).
         LinearLayout top = new LinearLayout(this);
@@ -234,24 +237,18 @@ public class ListActivity extends Activity {
         TextView n = Ui.text(this, asMember != null ? asMember + "'s chats" : Api.isMaster(this) ? "All chats" : me, 19, Ui.TEXT, true);
         n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END); n.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 8), 0);
         LinearLayout nc = new LinearLayout(this); nc.setOrientation(LinearLayout.VERTICAL); nc.addView(n);
-        mine = Ui.text(this, "", 14, 0xFFF2B84B, true); mine.setSingleLine(true); mine.setPadding(Ui.dp(this, 11), Ui.dp(this, 1), 0, 0); mine.setVisibility(View.GONE); nc.addView(mine);
         r.addView(nc, new LinearLayout.LayoutParams(0, -2, 1));
         refresh = new Fx.Refresh(this, 0xFF2563EB, () -> { Api.needFresh = true; loading = false; ready.clear(); lastText = ""; load(); loadPhotos(); });
         r.addView(refresh);
         paintFace(); loadPhotos();
         return r;
     }
-    /** v6.2: under his name: money left in the wallet, and the work time when he is on duty today. */
-    private TextView mine;
+    /** v6.8: wallet, UPI payments, going offline and payments for teammates, always on the screen. */
+    private LinearLayout mine;
     private void paintMine(JSONObject me) {
         if (mine == null || me == null || asMember != null || Api.isMaster(this)) return;
-        JSONObject d = me.optJSONObject("duty");
-        Duty.fresh(this, d);
-        Duty.Day t = Duty.day(d, System.currentTimeMillis());
-        String w = me.has("wallet") ? "Wallet ₹" + me.optInt("wallet") : "", u = t.on && System.currentTimeMillis() < t.end ? "Duty till " + Ui.time(t.end) : "";
-        mine.setText(w + (w.isEmpty() || u.isEmpty() ? "" : "  ·  ") + u);
-        mine.setVisibility(w.isEmpty() && u.isEmpty() ? View.GONE : View.VISIBLE);
-        mine.setOnClickListener(v -> { if (me.has("wallet")) { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "mywallet")); Fx.in(this); } });
+        Duty.fresh(this, me.optJSONObject("duty"));
+        Mine.panel(this, mine, me, () -> { Api.needFresh = true; loading = false; load(); });
         if (!setupAsked) { setupAsked = true; Alerts.start(this); }
     }
     private static boolean setupAsked;
