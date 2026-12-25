@@ -57,6 +57,7 @@ public final class Api {
     }
     public static void clearSession(Context c) {
         prefs(c).edit().remove("cookie").remove("role").apply();
+        Unlock.forget(c);
         // Logged out: nothing of the chats stays on the phone.
         chatCache.clear(); ListActivity.lastUsers = null;
         final java.io.File files = c.getApplicationContext().getFilesDir();
@@ -207,6 +208,19 @@ public final class Api {
         if (code == 401) throw new Unauthorized();
         if (code >= 400) throw new Exception("Server " + code);
         return new JSONObject(t);
+    }
+
+    interface Part { void now(long got); }
+    /** v6.5: a new app version, written straight to a file. Returns its SHA-256. */
+    static String file(Context c, String path, java.io.File to, Part part) throws Exception {
+        HttpURLConnection h = open(c, path, "GET");
+        int code = h.getResponseCode();
+        if (code == 401) throw new Unauthorized();
+        if (code != 200) { String t = new String(readAll(h.getErrorStream()), StandardCharsets.UTF_8); String m = "Server error " + code; try { m = new JSONObject(t).optString("error", m); } catch (Exception ignored) { } throw new Exception(m); }
+        java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256"); byte[] b = new byte[32768]; long got = 0; int n;
+        try (InputStream in = h.getInputStream(); java.io.FileOutputStream o = new java.io.FileOutputStream(to)) { while ((n = in.read(b)) > 0) { o.write(b, 0, n); d.update(b, 0, n); got += n; part.now(got); } }
+        StringBuilder s = new StringBuilder(); for (byte x : d.digest()) s.append(String.format(java.util.Locale.ROOT, "%02x", x));
+        return s.toString();
     }
 
     public static void login(Context c, String password, Done<Boolean> done) { login(c, password, memberName(c), done); }

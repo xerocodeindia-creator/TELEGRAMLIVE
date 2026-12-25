@@ -22,6 +22,7 @@ import java.util.Map;
 
 /** Stand-in for the Aisha dashboard server, with the same routes and JSON shapes as production. */
 class FakeServer {
+    volatile JSONObject update; volatile byte[] updateFile = new byte[0]; volatile String revPin = "246810"; // v6.5
     static final String PASSWORD = "test-pass";
     static final String TOKEN = "tok123";
     static final String ADMIN_PASSWORD = "admin-pass";
@@ -220,13 +221,17 @@ class FakeServer {
                             .put(new JSONObject().put("id", "111").put("name", "Ravi").put("phone", "9000011111").put("info", "Choice FinX · Task 1").put("t", now).put("status", ""))
                             .put(new JSONObject().put("id", "222").put("name", "Anu").put("phone", "9000022222").put("info", "Angel One · Task 1").put("t", now).put("status", "done"))));
                 }
+                case "/api/app-update": {
+                    if (query == null) return send(200, update == null ? new JSONObject().put("code", 0) : update);
+                    return new MockResponse().setResponseCode(200).setBody(new okio.Buffer().write(updateFile));
+                }
                 case "/api/admin/goal": { goal = new JSONObject(body).optInt("goal"); return send(200, new JSONObject().put("ok", true).put("goal", goal)); }
                 case "/api/admin/report-link": { reportCalls.add(query == null ? "" : query); return send(200, new JSONObject().put("url", "https://dash.example/report?t=x")); }
                 case "/api/admin/revenue": {
                     if (method.equals("POST")) {
                         JSONObject b = new JSONObject(body); revenueCalls.add(b);
                         if (b.optString("action").equals("rates")) return send(200, new JSONObject().put("ok", true));
-                        if (!b.optString("pin").equals("246810")) return send(422, new JSONObject().put("error", "Wrong password. 4 tries left"));
+                        if (!b.optString("pin").equals(revPin)) return send(422, new JSONObject().put("error", "Wrong password. 4 tries left"));
                         return send(200, new JSONObject().put("ok", true).put("token", "REVTOKEN"));
                     }
                     if (!"REVTOKEN".equals(ex.getHeader("X-Revenue-Token"))) return send(423, new JSONObject().put("error", "Enter the revenue password"));

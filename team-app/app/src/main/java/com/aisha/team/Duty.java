@@ -164,6 +164,7 @@ public final class Duty {
             final Context a = c.getApplicationContext(); final PendingResult r = goAsync();
             Runnable done = () -> { try { r.finish(); } catch (Exception ignored) { } };
             if (!"duty".equals(i.getAction())) { // phone started or app updated
+                if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) Updater.updated(a);
                 Alerts.start(a); if (Alerts.watching(a)) try { AlarmService.watch(a); } catch (Exception ignored) { }
                 if (agent(a)) { if (prefs(a).getLong("duty_left", 0) == 0) prefs(a).edit().putLong("duty_left", System.currentTimeMillis()).apply(); refresh(a, done); } else done.run();
                 return;

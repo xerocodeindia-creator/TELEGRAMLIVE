@@ -19,7 +19,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Ashish Team v4.0 (25 Dec 2026), admin only: expected revenue. The 6-number password is asked every time this screen opens;
+/** Ashish Team v4.0 (25 Dec 2026), admin only: expected revenue. The 6-number password (v6.5: or the phone's own lock) is asked every time this screen opens;
  *  the server checks it (5 wrong tries = 10 min wait) and gives a short pass that is kept only while the screen is open. */
 public class RevenueActivity extends Activity {
     private static final String[][] RANGES = { {"today", "Today"}, {"yesterday", "Yesterday"}, {"7d", "7 days"}, {"month", "Month"}, {"custom", "Custom"} };
@@ -29,7 +29,8 @@ public class RevenueActivity extends Activity {
     private final List<TextView> chips = new ArrayList<>();
     private TextView msg, sub;
     private JSONArray rates;
-    private boolean checking;
+    private boolean checking, asking; // asking = the phone's own lock is on the screen (v6.5)
+    private boolean fromPhone; private android.os.CancellationSignal stop;
     private static final int GOLD = 0xFFEDCF92;
 
     private int dp(float v) { return Ui.dp(this, v); }
@@ -44,10 +45,12 @@ public class RevenueActivity extends Activity {
         Ui.root(root);
         setContentView(root);
         askPin("");
+        if (Unlock.on(this)) phoneLock();
     }
     /** Leaving the app (or opening an Excel file) closes Revenue: next time the password is asked again. */
-    @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations()) finish(); }
-    @Override protected void onDestroy() { super.onDestroy(); Api.revenueToken = ""; }
+    @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations() && (!asking || !Api.revenueToken.isEmpty())) finish(); } // the phone's PIN page may cover this one
+    @Override protected void onActivityResult(int q, int code, Intent d) { super.onActivityResult(q, code, d); if (q == Unlock.REQ) unlocked(code == RESULT_OK); }
+    @Override protected void onDestroy() { super.onDestroy(); if (stop != null) stop.cancel(); Api.revenueToken = ""; }
 
     @Override public void finish() { super.finish(); Fx.out(this); }
 
@@ -68,7 +71,7 @@ public class RevenueActivity extends Activity {
         if (tools) {
             View e = Glass.circle(this, "edit", Glass.CARD, Glass.INK, 44);
             e.setContentDescription("Edit rates or password");
-            e.setOnClickListener(v -> new AlertDialog.Builder(this).setItems(new String[]{ "Edit rates (report %, trade %, ₹)", "Change revenue password" }, (d, i) -> { if (i == 0) editRates(); else changePin(); }).show());
+            e.setOnClickListener(v -> new AlertDialog.Builder(this).setItems(new String[]{ "Edit rates (report %, trade %, ₹)", "Change revenue password", Unlock.on(this) ? "Turn off phone lock for Revenue" : "Open Revenue with phone lock" }, (d, i) -> { if (i == 0) editRates(); else if (i == 1) changePin(); else phoneSwitch(); }).show());
             h.addView(e);
             View x = Glass.circle(this, "excel", Glass.CARD, Glass.GOLD, 44);
             x.setContentDescription("Revenue Excel: which days?");
@@ -92,7 +95,7 @@ public class RevenueActivity extends Activity {
         c.addView(Glass.circle(this, "lock", Glass.CARD, Glass.GOLD, 64));
         TextView t = Ui.text(this, "Enter password", 22, Ui.TEXT, true); t.setPadding(0, dp(14), 0, dp(2));
         c.addView(t, new LinearLayout.LayoutParams(-2, -2));
-        msg = Ui.text(this, why.isEmpty() ? "Needed every time you open Revenue" : why, 13, why.isEmpty() ? Ui.MUTED : 0xFFFFB3A0, false);
+        msg = Ui.text(this, why.isEmpty() ? Unlock.on(this) ? "Or use your phone lock" : Unlock.phone(this) && !Unlock.off(this) ? "Type it once. After that your phone lock opens Revenue" : "Needed every time you open Revenue" : why, 13, why.isEmpty() ? Ui.MUTED : 0xFFFFB3A0, false);
         msg.setGravity(Gravity.CENTER);
         c.addView(msg, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout d = new LinearLayout(this);
@@ -115,6 +118,11 @@ public class RevenueActivity extends Activity {
             }
             c.addView(l, new LinearLayout.LayoutParams(-2, -2));
         }
+        if (Unlock.on(this)) {
+            TextView f = Ui.text(this, "Use fingerprint or phone lock", 15, Glass.GOLD, true);
+            f.setPadding(dp(20), dp(13), dp(20), dp(12)); f.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 16)); f.setOnClickListener(v -> phoneLock());
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2); fl.topMargin = dp(14); c.addView(f, fl);
+        }
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         sv.addView(c);
@@ -128,11 +136,40 @@ public class RevenueActivity extends Activity {
         if (checking || pin.length() >= 6) return;
         pin += k; paintDots();
         if (pin.length() < 6) return;
+        fromPhone = false; open();
+    }
+
+    // ---------- the phone's own lock (v6.5) ----------
+
+    private void phoneLock() {
+        if (checking || asking) return;
+        asking = true;
+        try { stop = Unlock.ask(this, this::unlocked); } catch (Exception e) { unlocked(false); }
+    }
+    private void unlocked(boolean ok) {
+        if (!asking) return;
+        asking = false; stop = null;
+        if (!ok || isFinishing() || isDestroyed()) return;
+        pin = Unlock.read(this);
+        if (!pin.matches("\\d{6}")) { askPin("Type the password once more"); return; }
+        paintDots(); fromPhone = true; open();
+    }
+    private void phoneSwitch() {
+        if (Unlock.on(this)) { Unlock.off(this, true); Toast.makeText(this, "Off. Revenue asks for the password", Toast.LENGTH_LONG).show(); return; }
+        if (!Unlock.phone(this)) { Toast.makeText(this, "First set a fingerprint or screen lock in your phone settings", Toast.LENGTH_LONG).show(); return; }
+        Unlock.off(this, false); askPin("Type the password once to turn it on");
+    }
+
+    private void open() {
+        final String typed = pin;
         checking = true;
         msg.setText("Checking…"); msg.setTextColor(Ui.MUTED);
         Api.post(this, "/api/admin/revenue", json("action", "open", "pin", pin), new Api.Done<JSONObject>() {
-            public void ok(JSONObject j) { if (isFinishing()) return; checking = false; pin = ""; Api.revenueToken = j.optString("token"); shell(); }
-            public void fail(Exception e) { if (isFinishing()) return; checking = false; pin = ""; paintDots(); if (login(e)) return; msg.setText(e.getMessage()); msg.setTextColor(0xFFFFB3A0); }
+            public void ok(JSONObject j) { if (isFinishing()) return; checking = false; pin = ""; Api.revenueToken = j.optString("token"); if (!fromPhone && !Unlock.on(RevenueActivity.this) && Unlock.keep(RevenueActivity.this, typed)) Toast.makeText(RevenueActivity.this, "Next time your fingerprint or phone lock opens Revenue", Toast.LENGTH_LONG).show(); shell(); }
+            public void fail(Exception e) { if (isFinishing()) return; checking = false; pin = ""; paintDots(); if (login(e)) return;
+                // The password was changed on another phone: this one forgets the old one.
+                if (fromPhone && String.valueOf(e.getMessage()).startsWith("Wrong password")) { Unlock.forget(RevenueActivity.this); askPin("The password was changed. Type the new one"); return; }
+                msg.setText(e.getMessage()); msg.setTextColor(0xFFFFB3A0); }
         });
     }
 
@@ -337,13 +374,14 @@ public class RevenueActivity extends Activity {
             String x = n.getText().toString();
             if (!x.matches("\\d{6}")) { Toast.makeText(this, "New password must be 6 numbers", Toast.LENGTH_LONG).show(); return; }
             if (!x.equals(n2.getText().toString())) { Toast.makeText(this, "The two new passwords are not the same", Toast.LENGTH_LONG).show(); return; }
-            send(json("action", "change", "pin", a.getText().toString(), "newPin", x), "Password changed ✓", false);
+            send(json("action", "change", "pin", a.getText().toString(), "newPin", x), "Password changed ✓", false, () -> { if (Unlock.on(this)) Unlock.keep(this, x); });
         }).show();
     }
 
-    private void send(JSONObject body, String ok, boolean reload) {
+    private void send(JSONObject body, String ok, boolean reload) { send(body, ok, reload, null); }
+    private void send(JSONObject body, String ok, boolean reload, Runnable then) {
         Api.post(this, "/api/admin/revenue", body, new Api.Done<JSONObject>() {
-            public void ok(JSONObject j) { Toast.makeText(RevenueActivity.this, ok, Toast.LENGTH_SHORT).show(); if (reload && !isFinishing()) load(); }
+            public void ok(JSONObject j) { if (then != null) then.run(); Toast.makeText(RevenueActivity.this, ok, Toast.LENGTH_SHORT).show(); if (reload && !isFinishing()) load(); }
             public void fail(Exception e) { if (isFinishing() || login(e)) return; if (e instanceof Api.Locked) { askPin(e.getMessage()); return; } Toast.makeText(RevenueActivity.this, "Not saved: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }

@@ -208,6 +208,58 @@ public class ShotTest {
         assertEquals("₹12,34,567", RevenueActivity.rs(1234567)); assertEquals("₹999", RevenueActivity.rs(999));
     }
 
+    /** v6.5: the password is typed once, then the phone's own lock opens Revenue; a password changed elsewhere is asked again. */
+    @Test public void revenuePhoneLock() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR");
+        FakeServer server = new FakeServer(); login(server, ctx);
+        Unlock.testKey = new javax.crypto.spec.SecretKeySpec(new byte[32], "AES");
+        Shadows.shadowOf((android.app.KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE)).setIsDeviceSecure(true);
+        org.robolectric.android.controller.ActivityController<RevenueActivity> rc = Robolectric.buildActivity(RevenueActivity.class).setup(); View rv = rc.get().getWindow().getDecorView(); idle(3);
+        assertNotNull(find(rv, "Type it once")); assertNull(find(rv, "Use fingerprint")); assertFalse(Unlock.on(ctx));
+        pin(rv, "246810"); idle(25); assertNotNull(find(rv, "₹74,020")); assertTrue(Unlock.on(ctx));
+        assertFalse("not readable in the file", ctx.getSharedPreferences("aisha_unlock", Context.MODE_PRIVATE).getAll().toString().contains("246810"));
+        rc.pause().stop().destroy();
+        // Next time: the phone's lock is asked at once and covers the page without closing it.
+        rc = Robolectric.buildActivity(RevenueActivity.class).setup(); rv = rc.get().getWindow().getDecorView(); idle(3);
+        assertNotNull(find(rv, "Use fingerprint or phone lock")); assertNull(find(rv, "₹")); assertEquals("", Api.revenueToken);
+        if (out != null) v0(rv, 720, 1500, out + "/pin_phone.png");
+        rc.pause().stop(); assertFalse("the phone's PIN page may cover it", rc.get().isFinishing()); rc.restart().start().resume();
+        java.lang.reflect.Method m = RevenueActivity.class.getDeclaredMethod("unlocked", boolean.class); m.setAccessible(true);
+        m.invoke(rc.get(), false); idle(5); assertNull("cancelled: still closed", find(rv, "₹")); assertEquals("", Api.revenueToken);
+        int calls = server.revenueCalls.size(); m.invoke(rc.get(), true); idle(5); assertEquals("only while it is asked", calls, server.revenueCalls.size());
+        find(rv, "Use fingerprint").performClick(); m.invoke(rc.get(), true); idle(25); assertNotNull(find(rv, "₹74,020"));
+        rc.pause().stop(); assertTrue(rc.get().isFinishing()); rc.destroy(); assertEquals("", Api.revenueToken);
+        server.revPin = "135790";
+        rc = Robolectric.buildActivity(RevenueActivity.class).setup(); rv = rc.get().getWindow().getDecorView(); m.invoke(rc.get(), true); idle(15);
+        assertNotNull(find(rv, "The password was changed")); assertFalse(Unlock.on(ctx)); pin(rv, "135790"); idle(25); assertTrue(Unlock.on(ctx)); rc.pause().stop().destroy();
+        Api.clearSession(ctx); assertFalse("logged out: forgotten", Unlock.on(ctx)); Unlock.testKey = null;
+    }
+
+    /** v6.5: a newer version is offered on the home screen, Later is quiet, a wrong file is never installed. */
+    @Test public void updateInApp() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR");
+        FakeServer server = new FakeServer(); login(server, ctx); Updater.reset();
+        server.update = new JSONObject().put("code", BuildConfig.VERSION_CODE).put("name", "same");
+        Robolectric.buildActivity(AdminActivity.class).setup(); idle(20); assertNull("same version: nothing", Updater.found);
+        Updater.reset(); server.updateFile = "not an app".getBytes();
+        server.update = new JSONObject().put("code", BuildConfig.VERSION_CODE + 1).put("name", "9.9").put("size", 900000).put("sha", "00").put("notes", new JSONArray().put("Faster chats").put("New colours"));
+        org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup(); idle(20);
+        View d = dialog().getWindow().getDecorView(); assertNotNull(find(d, "New update available")); assertNotNull(find(d, "Version 9.9 · 900 KB")); assertNotNull(find(d, "•  Faster chats"));
+        if (out != null) v0(d, 640, 760, out + "/update.png");
+        Shadows.shadowOf(ctx.getPackageManager()).setCanRequestPackageInstalls(false);
+        find(d, "Update").performClick(); idle(2); assertNotNull(find(d, "Allow updates")); find(d, "Open settings").performClick(); idle(2);
+        Intent s, set = null; while ((s = Shadows.shadowOf(ac.get()).getNextStartedActivity()) != null) set = s; assertEquals(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, set.getAction());
+        Shadows.shadowOf(ctx.getPackageManager()).setCanRequestPackageInstalls(true); ac.pause().resume(); idle(20); // back: starts by itself
+        d = dialog().getWindow().getDecorView(); assertNotNull("damaged file", find(d, "The download was not complete"));
+        assertTrue(ctx.getPackageManager().getPackageInstaller().getMySessions().isEmpty()); assertFalse(new java.io.File(ctx.getCacheDir(), "update.apk").exists());
+        java.io.File f = new java.io.File(ctx.getCacheDir(), "x.apk"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(1); }
+        try { Updater.check(ctx, f, "00", server.update); fail("not our app"); } catch (Exception e) { assertTrue(e.getMessage().contains("not a newer")); }
+        find(d, "Later").performClick(); idle(2); ac.pause().resume(); idle(5); assertFalse("Later: quiet", org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        Updater.reset();
+    }
+
     /** v6.0: a chat is on the phone before it is tapped, the photo shows at once, Refresh is next to the name for the team too. */
     @Test public void fastChat() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;
