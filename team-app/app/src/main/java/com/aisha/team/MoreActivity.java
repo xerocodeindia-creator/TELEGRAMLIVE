@@ -473,7 +473,7 @@ public class MoreActivity extends Activity {
             String no = duty ? ready(o.optString("phone")) : "";
             if (!no.isEmpty()) { TextView w = Ui.text(this, "⚠ " + no, 12, 0xFFFFD58A, false); w.setPadding(0, dp(9), 0, 0); c.addView(w); }
         }
-        TextView tip = Ui.text(this, "Switch on = on duty that day. At " + f + " the agent's phone rings until the app is opened. It rings again if the app is closed for over 5 minutes.\n\nTo let an agent go offline, turn the switch off (day off). The alarm stops.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "Switch on = on duty that day. At " + f + " the agent's phone rings until 3 easy sums are solved. It rings again if the app is closed for over 5 minutes (1 sum).\n\nTo let an agent go offline, turn the switch off (day off). The alarm stops.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
     private interface Time { void at(String hm); }
     private void time(String title, String now, Time done) {

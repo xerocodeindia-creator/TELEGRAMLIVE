@@ -156,7 +156,7 @@ public class ShotTest {
     }
     private static View desc(View r, String d) { if (d.contentEquals(r.getContentDescription() == null ? "" : r.getContentDescription())) return r; if (r instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) r).getChildCount(); i++) { View x = desc(((ViewGroup) r).getChildAt(i), d); if (x != null) return x; } return null; }
     private static AlertDialog dialog() { return (AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog(); }
-    private static void type(View r, String pin) { for (char c : pin.toCharArray()) find(r, String.valueOf(c)).performClick(); }
+    private static void pin(View r, String pin) { for (char c : pin.toCharArray()) find(r, String.valueOf(c)).performClick(); }
 
     /** v4.0: Excel per member with every day choice, goal, Revenue behind its own password. */
     @Test public void excelGoalRevenue() throws Exception {
@@ -194,9 +194,9 @@ public class ShotTest {
         org.robolectric.android.controller.ActivityController<RevenueActivity> rc = Robolectric.buildActivity(RevenueActivity.class).setup();
         View rv = rc.get().getWindow().getDecorView(); idle(3);
         if (out != null) v0(rv, 720, 1500, out + "/pin.png");
-        type(rv, "111111"); idle(15);
+        pin(rv, "111111"); idle(15);
         assertNotNull(find(rv, "Wrong password. 4 tries left")); assertNull(find(rv, "₹")); assertEquals("", Api.revenueToken);
-        type(rv, "246810"); idle(25);
+        pin(rv, "246810"); idle(25);
         assertNotNull(find(rv, "₹74,020")); assertNotNull(find(rv, "₹25,638")); assertNotNull(find(rv, "from 695 accounts")); assertNotNull(find(rv, "Till 12 AM: about ₹91,000")); assertNotNull(find(rv, "₹31,020"));
         if (out != null) v0(rv, 720, 1500, out + "/revenue.png");
         desc(rv, "Edit rates or password").performClick(); idle(3); dialog().getListView().performItemClick(null, 0, 0); idle(3); dialog().getListView().performItemClick(null, 1, 1); idle(3);
@@ -274,6 +274,10 @@ public class ShotTest {
         r = more(ctx, "mywallet"); assertNotNull(find(r, "₹480")); if (out != null) v0(r, 720, 1000, out + "/mywallet.png");
     }
 
+    private static String solve(View r) { String[] x = find2(r, " = ?").split(" "); int a = Integer.parseInt(x[0]), b = Integer.parseInt(x[2]); return String.valueOf(x[1].equals("+") ? a + b : a * b); }
+    private static String find2(View r, String end) { for (TextView t : tv(r)) if (t.getText().toString().endsWith(end)) return t.getText().toString(); return null; }
+    private static void type(View r, String n) { for (char c : n.toCharArray()) desc(r, "Key " + c).performClick(); desc(r, "Key OK").performClick(); }
+
     private static void member(FakeServer server, Context ctx) { login(server, ctx); ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "member").putString("member", "Rahul").apply(); Duty.front = false; }
 
     /** v6.2: the amount in the payment, a stopped payment, and the amount of an app that is not fixed. */
@@ -315,8 +319,19 @@ public class ShotTest {
         org.robolectric.android.controller.ServiceController<AlarmService> sc = Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15);
         assertNotNull("rings", AlarmService.words()); assertEquals("duty", AlarmService.words()[2]);
         String out = System.getenv("SHOT_DIR");
-        AlarmActivity al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); View r = al.getWindow().getDecorView(); assertNotNull(find(r, "Duty time! Open the app")); assertNull("an agent cannot stop it", find(r, "Stop")); if (out != null) v0(r, 720, 1280, out + "/alarm.png");
-        assertNotNull("the alarm page is not the app", AlarmService.words()); al.onBackPressed(); assertFalse(al.isFinishing());
+        AlarmActivity al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); View r = al.getWindow().getDecorView(); assertNotNull(find(r, "Duty time!")); assertNull("an agent cannot stop it", find(r, "Stop"));
+        assertEquals("away: one sum", 1, Duty.sums(ctx)); al.onBackPressed(); assertFalse(al.isFinishing());
+        // Opening the app some other way leads to the sum; the alarm goes on.
+        org.robolectric.android.controller.ActivityController<ListActivity> bc = Robolectric.buildActivity(ListActivity.class).setup(); ListActivity by = bc.get(); idle(5); bc.pause().stop(); assertTrue(by.isFinishing()); assertFalse(Duty.front); assertNotNull(AlarmService.words());
+        Intent n, last = null; while ((n = Shadows.shadowOf(by).getNextStartedActivity()) != null) last = n; assertEquals(AlarmActivity.class.getName(), last.getComponent().getClassName());
+        type(r, "999"); assertNotNull("wrong: goes on", AlarmService.words()); assertNotNull(find(r, "Wrong answer")); assertEquals(1, Duty.sums(ctx));
+        type(r, solve(r)); idle(5); assertNull("right: silent", AlarmService.words()); assertTrue(al.isFinishing()); assertEquals(ListActivity.class.getName(), next(al).getComponent().getClassName());
+        assertFalse("5 minutes to be in the app", Duty.ringNow(ctx)); assertEquals(0, Duty.sums(ctx));
+        // Start of the day: three in a row, a wrong one starts again.
+        p.edit().remove("duty_left").apply(); Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15);
+        assertEquals(3, Duty.sums(ctx)); al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); r = al.getWindow().getDecorView(); if (out != null) v0(r, 720, 1280, out + "/alarm.png");
+        type(r, solve(r)); assertEquals(2, Duty.sums(ctx)); assertNotNull(find(r, "Question 2 of 3")); type(r, "999"); assertEquals(3, Duty.sums(ctx));
+        type(r, solve(r)); type(r, solve(r)); assertNotNull(AlarmService.words()); type(r, solve(r)); idle(5); assertNull(AlarmService.words());
         org.robolectric.android.controller.ActivityController<ListActivity> lc = Robolectric.buildActivity(ListActivity.class).setup(); idle(10);
         assertTrue(Duty.front); assertNull("he is in the app: silent", AlarmService.words()); assertTrue(server.dutyCalls.toString(), server.dutyCalls.stream().anyMatch(x -> x.contains("phone")));
         lc.pause().stop(); Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1500)); idle(10);
@@ -324,7 +339,9 @@ public class ShotTest {
         // Logged out, still on duty: rings; day off: silent.
         Api.clearSession(ctx); p.edit().putLong("duty_left", now - 6 * min).apply(); assertTrue(Duty.agent(ctx));
         Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15); assertNotNull(AlarmService.words());
-        server.dutyOn = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(21)); idle(15); assertNull("day off", AlarmService.words());
+        al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); r = al.getWindow().getDecorView(); type(r, solve(r)); idle(3); assertNotNull("logged out: rings until the login", AlarmService.words()); assertNotNull(find(r = al.getWindow().getDecorView(), "Now log in"));
+        server.dutyOn = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(21)); idle(15); assertNull("day off", AlarmService.words()); assertEquals(0, Duty.sums(ctx));
+        java.util.Random rnd = new java.util.Random(1); for (int k = 0; k < 500; k++) { String[] q = Duty.sum(rnd); String[] x = q[0].split(" "); int g = Integer.parseInt(x[0]), h = Integer.parseInt(x[2]); assertEquals(q[1], String.valueOf(x[1].equals("+") ? g + h : g * h)); }
     }
 
     /** v6.3: no permission, no app: every page leads to the permission page, and it goes on by itself after the last one. */

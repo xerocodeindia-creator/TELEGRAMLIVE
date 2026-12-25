@@ -120,6 +120,34 @@ public final class Duty {
     }
     static boolean ringNow(Context c) { long now = System.currentTimeMillis(), t = due(day(saved(c), now), prefs(c).getLong("duty_left", 0), front, now); return t > 0 && now >= t - 1500; }
 
+    // ---------- the sums that stop the alarm (v6.4) ----------
+
+    /** Set when the alarm starts: 3 sums at the start of the day (he has to be awake), 1 after being away. Kept on the phone, so closing or
+     *  killing the app is no way around it. */
+    static void lock(Context c) {
+        if (prefs(c).getInt("sums", 0) > 0) return;
+        int n = prefs(c).getLong("duty_left", 0) <= day(saved(c), System.currentTimeMillis()).start ? 3 : 1;
+        prefs(c).edit().putInt("sums", n).putInt("sums_all", n).apply();
+    }
+    static void unlock(Context c) { prefs(c).edit().remove("sums").remove("sums_all").apply(); }
+    /** Sums still to do, 0 = none. A day off or the end of the work time also ends them. */
+    static int sums(Context c) { if (!BuildConfig.IS_AAROHI) return 0; int n = prefs(c).getInt("sums", 0); if (n == 0) return 0; if (agent(c) && ringNow(c)) return n; unlock(c); return 0; }
+    static int allSums(Context c) { return Math.max(1, prefs(c).getInt("sums_all", 1)); }
+    /** Right: one less. Wrong: all from the start again. */
+    static int answered(Context c, boolean right) { int n = right ? Math.max(0, prefs(c).getInt("sums", 0) - 1) : allSums(c); prefs(c).edit().putInt("sums", n).apply(); return n; }
+    /** All right and logged in: silence now; he has 5 minutes to be in the app. Logged out: it rings until the login. */
+    static boolean solved(Context c) {
+        if (!Api.hasSession(c)) return false;
+        prefs(c).edit().putLong("duty_left", System.currentTimeMillis()).apply(); unlock(c);
+        AlarmService.quiet(c); plan(c);
+        return true;
+    }
+    /** An easy sum: { text, answer }. */
+    static String[] sum(java.util.Random r) {
+        if (r.nextInt(3) == 0) { int a = 1 + r.nextInt(10), b = new int[]{ 2, 5, 10 }[r.nextInt(3)]; return new String[]{ a + " × " + b, String.valueOf(a * b) }; }
+        int a = 1 + r.nextInt(10), b = 1 + r.nextInt(10); return new String[]{ a + " + " + b, String.valueOf(a + b) };
+    }
+
     private static void fired(Context c, Runnable done) {
         if (!agent(c) || front) { plan(c); done.run(); return; }
         // Known duty: the alarm starts first (Android allows that only right now) and asks the server itself before it makes a sound.

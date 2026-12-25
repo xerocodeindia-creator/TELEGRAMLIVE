@@ -44,13 +44,13 @@ public final class AlarmService extends Service {
         String mode = i == null ? (Duty.agent(this) ? "duty" : "watch") : String.valueOf(i.getStringExtra("mode"));
         channels();
         if (mode.equals("duty")) {
-            title = "Duty time! Open the app"; text = "The alarm stops when you are online in the app.";
+            title = "Duty time!"; text = "Solve the sum to stop the alarm.";
             if (!hold(note(false), true)) { stopSelf(); return START_NOT_STICKY; }
             if (duty) return START_REDELIVER_INTENT;
             duty = true;
             wake(6 * 3600000L);
             // First the server (day off given a minute ago?), at most 6 seconds; without an answer it rings.
-            Api.SEND.execute(() -> { Duty.ask(this, 6000); Api.MAIN.post(() -> { if (live != this) return; if (!Duty.ringNow(this)) { end(); return; } ring(); hold(note(true), true); Api.MAIN.postDelayed(look, 20000); }); });
+            Api.SEND.execute(() -> { Duty.ask(this, 6000); Api.MAIN.post(() -> { if (live != this) return; if (!Duty.ringNow(this)) { end(); return; } Duty.lock(this); ring(); hold(note(true), true); Api.MAIN.postDelayed(look, 20000); }); });
             return START_REDELIVER_INTENT;
         }
         if (!hold(note(false), false)) { stopSelf(); return START_NOT_STICKY; }
@@ -73,7 +73,7 @@ public final class AlarmService extends Service {
             ring(); Api.MAIN.postDelayed(look, 20000);
         }); });
     } };
-    private void end() { silence(); Api.MAIN.removeCallbacks(look); live = null; if (duty) Duty.plan(this); duty = false; try { stopForeground(true); } catch (Exception ignored) { } stopSelf(); }
+    private void end() { silence(); Api.MAIN.removeCallbacks(look); live = null; if (duty) { Duty.sums(this); Duty.plan(this); } duty = false; try { stopForeground(true); } catch (Exception ignored) { } stopSelf(); }
 
     // ---------- admin ----------
 
@@ -101,14 +101,17 @@ public final class AlarmService extends Service {
 
     // ---------- sound ----------
 
+    /** Every 3 seconds: louder again if somebody turned it down, back after a call. */
+    private final Runnable keepLoud = new Runnable() { public void run() { if (ringing) ring(); } };
     private void ring() {
         ringing = true;
+        Api.MAIN.removeCallbacks(keepLoud); Api.MAIN.postDelayed(keepLoud, 3000);
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-        // In a phone or WhatsApp call: no noise into the call, it comes back within 20 seconds after it.
+        // In a phone or WhatsApp call: no noise into the call, it comes back a few seconds after it.
         if (am != null && (am.getMode() == AudioManager.MODE_IN_CALL || am.getMode() == AudioManager.MODE_IN_COMMUNICATION)) { mute(); return; }
+        try { int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM), want = Math.round(max * 0.8f); if (am.getStreamVolume(AudioManager.STREAM_ALARM) < want) am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0); } catch (Exception ignored) { }
         try { if (player != null && player.isPlaying()) return; } catch (Exception ignored) { }
         mute();
-        try { int max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM), want = Math.round(max * 0.8f); if (am.getStreamVolume(AudioManager.STREAM_ALARM) < want) am.setStreamVolume(AudioManager.STREAM_ALARM, want, 0); } catch (Exception ignored) { }
         for (int type : new int[]{ RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_RINGTONE, RingtoneManager.TYPE_NOTIFICATION }) {
             Uri u = RingtoneManager.getDefaultUri(type);
             if (u == null) continue;
@@ -128,7 +131,7 @@ public final class AlarmService extends Service {
         try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).cancel(); } catch (Exception ignored) { }
     }
     void silence() {
-        ringing = false; mute(); Api.MAIN.removeCallbacks(enough);
+        ringing = false; mute(); Api.MAIN.removeCallbacks(enough); Api.MAIN.removeCallbacks(keepLoud);
         try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(LOUD); } catch (Exception ignored) { }
         if (wake != null && wake.isHeld()) try { wake.release(); } catch (Exception ignored) { }
         AlarmActivity.close();
@@ -145,11 +148,11 @@ public final class AlarmService extends Service {
         int ic = getResources().getIdentifier(loud ? "ic_alarm" : "ic_bell", "drawable", getPackageName()), fl = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, loud ? "alarm" : "watch") : new Notification.Builder(this).setPriority(loud ? Notification.PRIORITY_MAX : Notification.PRIORITY_MIN);
         b.setSmallIcon(ic != 0 ? ic : android.R.drawable.ic_popup_reminder).setColor(Glass.ACCENT).setOngoing(true).setContentTitle(loud ? title : "Alerts are on").setContentText(loud ? text : "Rings at once for urgent alerts")
-            .setContentIntent(PendingIntent.getActivity(this, 1, new Intent(this, ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fl));
+            .setContentIntent(PendingIntent.getActivity(this, loud && duty ? 3 : 1, new Intent(this, loud && duty ? AlarmActivity.class : ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fl));
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (loud) b.setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setStyle(new Notification.BigTextStyle().bigText(text))
             .setFullScreenIntent(PendingIntent.getActivity(this, 2, new Intent(this, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fl), true);
         return b.build();
     }
-    @Override public void onDestroy() { if (live == this) live = null; mute(); if (wake != null && wake.isHeld()) try { wake.release(); } catch (Exception ignored) { } super.onDestroy(); }
+    @Override public void onDestroy() { if (live == this) live = null; ringing = false; Api.MAIN.removeCallbacks(keepLoud); mute(); if (wake != null && wake.isHeld()) try { wake.release(); } catch (Exception ignored) { } super.onDestroy(); }
 }

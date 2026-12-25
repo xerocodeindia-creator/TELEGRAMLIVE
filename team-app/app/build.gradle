@@ -47,7 +47,8 @@ android {
             // v6.1 (versionCode 26, 25 Dec 2026): new icon and name, All agents (online / last seen).
             // v6.2 (versionCode 27, 25 Dec 2026): agent wallet, duty and alarm, offline at once, urgent admin alarm.
             // v6.3 (versionCode 28, 25 Dec 2026): everything in English, permissions first (no skipping).
-            versionCode 28; versionName "6.3"
+            // v6.4 (versionCode 29, 25 Dec 2026): sums stop the duty alarm (3 at the start, 1 after being away).
+            versionCode 29; versionName "6.4"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'
