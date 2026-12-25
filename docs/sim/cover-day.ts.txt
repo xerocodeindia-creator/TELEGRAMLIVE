@@ -52,9 +52,9 @@ const S = "IgtiCjriWFvu4FWc", MIN = 60000;
   const at = new Date(noon - MIN).toISOString(); T["xxKDoB65wPW6JiEM"] = ["2", "3", "8"].map(id => ({ client_id: id, event: "payment_sent", campaign: "choice", by: "Rahul", at }));
   await E.earnDone("2", "U2", ["choice"], owner("2")); await E.earnDone("2", "U2", ["choice"], owner("2")); await E.earnDone("8", "U8", ["choice"], "Sana"); await E.earnDone("3", "U3", ["choice"], "Rahul");
   const rows = T["HM8cLFtJ4PcDx3aH"].map((r: any) => `${r.chat_id}:${r.member}:${r.amount}`); console.log(rows);
-  assert.ok(rows.some((r: string) => r.startsWith("2:") && r.endsWith(":25"))); assert.equal(rows.filter((r: string) => r.startsWith("2:")).length, 1); assert.ok(rows.includes("8:Sana:15") && rows.includes("8:Rahul:10") && rows.includes("3:Rahul:25"));
+  assert.ok(rows.some((r: string) => r.startsWith("2:") && r.endsWith(":25"))); assert.equal(rows.filter((r: string) => r.startsWith("2:")).length, 1); assert.ok(rows.includes("8:Sana:18") && rows.includes("8:Rahul:7") && rows.includes("3:Rahul:25"));
   await E.earnUndo("8", ["choice"], "Admin"); const r = await E.earningsOf("Rahul"); assert.deepEqual([r.month.made, r.month.cut], [25, x.amount]);
-  await E.earnDone("8", "U8", ["choice"], "Sana"); assert.equal((await E.earningsOf("Rahul")).month.made, 35);
+  await E.earnDone("8", "U8", ["choice"], "Sana"); assert.equal((await E.earningsOf("Rahul")).month.made, 32);
   // upi limit and teammate
   await H.setBanks("Sana", 1); for (let i = 0; i < 20; i++) (globalThis as any).__wallet.rows.push({ t: now, member: "Sana", kind: "pay", amount: -20, app: "choice", chatId: "", user: "", note: "", by: "" });
   assert.equal((await H.canPay("Sana", 20)).ok, false); const h = await H.askHelp({ chatId: "3", user: "U", app: "choice", appName: "Choice", rs: 20, from: "Sana", to: "Abhay" });

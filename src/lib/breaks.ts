@@ -12,7 +12,7 @@ export type Break = { id: string; name: string; asked: number; mins: number; sta
 /** status: away = still gone · warning = first time that day · open = the admin has to decide · applied / forgiven */
 export type Away = { id: string; name: string; day: string; from: number; to: number; no: number; amount: number; status: "away" | "warning" | "open" | "applied" | "forgiven" };
 export type Rules = { trade: number; payer: number; fine2: number; fine3: number; fineMax: number };
-export const RULES: Rules = { trade: 25, payer: 10, fine2: 25, fine3: 50, fineMax: 100 };
+export const RULES: Rules = { trade: 25, payer: 7, fine2: 25, fine3: 50, fineMax: 100 };
 type State = { breaks: Break[]; aways: Away[]; rules: Rules };
 const g = globalThis as unknown as { __breaks?: State; __breaksLoad?: Promise<State> };
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
