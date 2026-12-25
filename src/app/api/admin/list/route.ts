@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
-import { rangeFor, loadData } from "@/lib/admin-data";
-import { buildAdmin } from "@/lib/admin-stats";
-import { listMembers } from "@/lib/team";
+import { rangeFor } from "@/lib/admin-data";
+import { adminView } from "@/lib/admin-view";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +15,7 @@ export async function GET(req: Request) {
   const key = String(u.searchParams.get("key") || "");
   const r = rangeFor(String(u.searchParams.get("range") || "today"), u.searchParams.get("from") || "", u.searchParams.get("to") || "");
   try {
-    const [d, members] = await Promise.all([loadData(r), listMembers()]);
-    const { lists } = buildAdmin(d, r, members);
+    const { lists } = await adminView(r);
     if (!(key in lists)) return jsonError("Unknown list", 404);
     const rows = lists[key];
     return NextResponse.json({ key, range: r, count: rows.length, rows }, { headers: privateJsonHeaders });

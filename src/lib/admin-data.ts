@@ -108,7 +108,10 @@ function refresh(from: string) {
 }
 
 /** After the admin gives users to members: change the kept copy too, so the dashboard shows it at once. */
+const assignedListeners: (() => void)[] = [];
+export const onAssigned = (f: () => void) => { assignedListeners.push(f); };
 export function patchAssigned(changes: Map<string, string>) {
+  assignedListeners.forEach(f => f());
   if (!data) return;
   for (const r of data.clients) { const id = String(r.client_id ?? ""); if (changes.has(id)) r.assigned_to = changes.get(id); }
 }

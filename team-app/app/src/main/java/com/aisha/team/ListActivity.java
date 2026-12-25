@@ -69,7 +69,7 @@ public class ListActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
-        Ui.use(this);
+        Ui.look(false); // 25 Dec 2026 (admin): the chats look the same for the admin and the team; only the admin panel is blue
         super.onCreate(b);
         if (!Api.hasSession(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Api.isMaster(this) && !getIntent().getBooleanExtra("fromAdmin", false)) { startActivity(new Intent(this, AdminActivity.class)); finish(); return; }
@@ -182,13 +182,24 @@ public class ListActivity extends Activity {
         setContentView(root);
         // Show the last saved list at once; the live list replaces it a moment later.
         if (asMember == null) { try { String c = Api.cachedList(this); if (!c.isEmpty()) apply(new JSONObject(c)); } catch (Exception ignored) { } }
-        else { status.setText("👁 " + asMember + "'s chats — loading…"); search.setHint("👁 " + asMember + "'s chats · search"); }
+        else {
+            // His users from the full list this phone already has, so the screen is not empty while loading.
+            try {
+                String c = Api.cachedList(this);
+                if (BuildConfig.IS_AAROHI && !c.isEmpty()) {
+                    JSONArray in = new JSONObject(c).optJSONArray("users"), his = new JSONArray();
+                    for (int i = 0; in != null && i < in.length(); i++) if (in.optJSONObject(i).optString("assignedTo").equalsIgnoreCase(asMember)) his.put(in.optJSONObject(i));
+                    apply(new JSONObject().put("users", his));
+                }
+            } catch (Exception ignored) { }
+            status.setText("👁 " + asMember + "'s chats — loading…"); search.setHint("👁 " + asMember + "'s chats · search"); }
         filter();
         if (Api.memberName(this).isEmpty()) askMemberName();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        Ui.look(false);
         if (!Api.hasSession(this)) return;
         boolean moved = false;
         for (User u : all) {

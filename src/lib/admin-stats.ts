@@ -31,6 +31,12 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   put("leads", leadRows);
   put("accounts", acc.map(accRow));
   const apps = [...TEAM_APPS.map(([, a]) => a).filter(a => IS_AISHA || a !== "HDFC SKY" || acc.some(x => x.app === a)), ...[...new Set(acc.map(a => a.app))].filter(a => !TEAM_APPS.some(([, x]) => x === a))];
+  // v5.0: the 3rd task running now = what most people of the last 2 days have as their 3rd task. Its tile shows even at 0.
+  const live = new Map<string, number>();
+  if (!IS_AISHA) for (const c of d.clients) { const m = /^task_3_(upstox|zerodha|stocko|hdfc)$/.exec(String(c.current_task || "")); if (m && toMillis(c.createdAt) > Date.now() - 2 * 86400000) live.set(m[1], (live.get(m[1]) || 0) + 1); }
+  const top = [...live.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const liveApp = top ? ({ upstox: "Upstox", zerodha: "Zerodha", stocko: "Stocko", hdfc: "HDFC SKY" } as Record<string, string>)[top] : "";
+  if (liveApp && !apps.includes(liveApp)) apps.push(liveApp);
   const byApp: Record<string, number> = {};
   for (const app of apps) byApp[app] = put("app:" + app, acc.filter(a => a.app === app).map(accRow));
   const byTask = [1, 2, 3].map(n => put("task:" + n, acc.filter(a => Math.min(3, a.taskNo) === n).map(accRow)));
@@ -76,11 +82,16 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     t: sentAt(c) });
   const open = bonusIn.filter(c => !["done", "not_interested"].includes(status(c)));
   const openAll = bonusAll.filter(c => !["done", "not_interested"].includes(status(c)));
+  const gotFunds = new Set(d.history.filter(h => h.event === "payment_sent").map(h => String(h.client_id)));
   const bonus = {
     total: put("bonus:sent", bonusIn.map(bRow)),
     replied: put("bonus:replied", bonusIn.filter(replied).map(bRow)),
     noReply: put("bonus:noReply", bonusIn.filter(c => IS_AISHA ? c.bonus_status === "step1" : !replied(c)).map(bRow)),
     active: put("bonus:open", open.map(bRow)),
+    // v5.0 (25 Dec 2026): the total line under the members.
+    interested: put("bonus:interested", bonusIn.filter(c => replied(c) && status(c) !== "not_interested").map(bRow)),
+    notInterested: put("bonus:notInterested", bonusIn.filter(c => status(c) === "not_interested").map(bRow)),
+    funds: put("bonus:funds", bonusIn.filter(c => gotFunds.has(String(c.client_id))).map(bRow)),
     unassigned: put("bonus:unassigned", open.filter(c => !String(c.assigned_to || "").trim()).map(bRow)),
     // "Give users" works on every open user, not only on the chosen dates: the app shows these numbers before it asks "Sure?".
     allActive: openAll.length,
@@ -101,6 +112,9 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     return {
       name: n,
       assigned: put(k("assigned"), open.filter(c => sameName(String(c.assigned_to || ""), n)).map(bRow)),
+      // v5.0: everyone given to him who got the message in these dates (also finished ones), and how many answered.
+      given: put(k("given"), bonusIn.filter(c => sameName(String(c.assigned_to || ""), n)).map(bRow)),
+      replied: put(k("replied"), bonusIn.filter(c => sameName(String(c.assigned_to || ""), n) && replied(c)).map(bRow)),
       payment: put(k("payment"), lastEvent("payment_sent", n)),
       done: put(k("done"), lastEvent("done", n)),
       notInt: put(k("notInt"), lastEvent("not_interested", n)),
@@ -117,6 +131,6 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     const c = byId.get(x.id);
     if (c) { x.status = String(c.trade_status || ""); x.statusBy = String(c.trade_status_by || ""); x.statusAt = String(c.trade_status_at || ""); }
   }
-  const body = { range: r, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps }, trade, tradeByApp, daily, bonus, members: perMember };
+  const body = { range: r, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps, liveApp }, trade, tradeByApp, daily, bonus, members: perMember };
   return { body, lists };
 }

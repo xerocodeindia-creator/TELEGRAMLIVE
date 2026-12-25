@@ -21,21 +21,21 @@ final class Ui {
 
     static void look(boolean glass) {
         G = glass;
-        // v4.0 (25 Dec 2026): Ashish Team admin = solid navy page, ocean cards, gold for what is chosen. No glass, no fades.
+        // v5.0 (25 Dec 2026): Ashish Team admin = blue-black page, dark blue cards, one blue accent.
         BG = G ? Glass.NAVY : 0xFF0F141D;
         CARD = G ? Glass.CARD : 0xFF172030;
         TEXT = G ? Glass.INK : 0xFFE6ECF7;
         MUTED = G ? Glass.INK2 : 0xFF8A97AE;
-        ACCENT = G ? Glass.GOLD : 0xFF5AA8F0;
+        ACCENT = G ? Glass.SOFT : 0xFF5AA8F0;
         GREEN = G ? 0xFF1F9D5F : 0xFF2FBF71;
         GREEN_TEXT = G ? 0xFF5FE0A6 : GREEN;
         OUT = G ? Glass.TEAL : 0xFF2B5BB8;
-        IN = G ? 0xFF1A4176 : 0xFF1E293B;
-        SEL = G ? Glass.GOLD : OUT;
-        SEL_TEXT = G ? Glass.NAVY : 0xFFFFFFFF;
+        IN = G ? Glass.RAISED : 0xFF1E293B;
+        SEL = G ? Glass.ACCENT : OUT;
+        SEL_TEXT = 0xFFFFFFFF;
         A_BG = G ? Glass.NAVY : 0xFF000000;
         A_TILE = G ? Glass.CARD : 0xFF1C1C1E;
-        A_TILE_LINE = G ? Glass.CARD : 0xFF2C2C2E;
+        A_TILE_LINE = G ? Glass.LINE : 0xFF2C2C2E;
         A_MUTED = G ? Glass.INK2 : 0xFF8E8E93;
         A_BLUE = G ? Glass.TEAL : 0xFF1E96FF;
         A_BLUE_DARK = G ? Glass.TEAL : 0xFF0A6FE0;

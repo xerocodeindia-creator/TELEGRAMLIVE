@@ -61,7 +61,7 @@ public class ChatActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
-        Ui.use(this);
+        Ui.look(false); // same chat screen for the admin and the team
         super.onCreate(b);
         chatId = getIntent().getStringExtra("id");
         name = getIntent().getStringExtra("name");

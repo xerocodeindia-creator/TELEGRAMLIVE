@@ -41,24 +41,37 @@ export async function memberWorkbook(name: string, r: Range, lists: Lists) {
   return xlsx([total, ...apps.map(([k, t]) => people(t, `${name} — ${t} trades done — ${span(r)}`, of("done", k)))]);
 }
 
-/** Whole team: who did how many, Angel and Choice lists, funds sent, accounts opened. */
-export async function teamWorkbook(r: Range, lists: Lists, members: MemberNums[], summary: [string, number][]) {
-  const done = (a: string) => lists["done:" + a] || [];
-  const used = APPS.filter(([k]) => k === "angel" || k === "choice" || done(k).length);
-  await fillPhones([...used.map(([k]) => done(k)), lists["payment"] || []]);
-  const ms = members.map(m => [m.name, ...used.map(([k]) => m.byApp[k]?.done || 0)] as [string, ...number[]]).map(x => [...x, (x.slice(1) as number[]).reduce((a, b) => a + b, 0)] as Cell[]).filter(x => Number(x[x.length - 1]) > 0).sort((a, b) => Number(b[b.length - 1]) - Number(a[a.length - 1]));
-  const sums = ["Total", ...Array.from({ length: used.length + 1 }, (_, i) => ms.reduce((s, x) => s + Number(x[i + 1]), 0))] as Cell[];
-  const first: Sheet = { name: "Total", widths: [24, 14, 14, 14, 14, 14], head: [3, summary.length + 5], total: [summary.length + 6 + ms.length],
-    rows: [[`Ashish Team — ${span(r)}`], [], ["What", "Count"], ...summary.map(([a, b]) => [a, b] as Cell[]), [], ["Team member", ...used.map(([, t]) => t), "Total"], ...ms, sums] };
-  // The header of the second table comes after one empty row.
-  first.head = [3, summary.length + 5]; first.total = [first.rows.length];
-  const acc = lists["accounts"] || [];
-  const accounts: Sheet = { name: "Accounts opened", widths: [6, 26, 16, 18, 10, 13, 12], head: [3], total: [acc.length + 4],
-    rows: [[`Accounts opened — ${span(r)}`], [], ["No.", "Name", "Number", "App", "Task", "Date", "Time"], ...acc.map((x, i) => { const [app, task] = x.info.split(" · "); return [i + 1, x.name, x.phone, app, task || "", istDay(x.t), time(x.t)] as Cell[]; }), ["", "Total", acc.length]] };
-  const funds = lists["payment"] || [];
-  const f = people("Funds sent", `Funds sent — ${span(r)}`, funds, true);
-  f.rows = f.rows.map((row, i) => i === 2 ? [...row, "App"] : i > 2 && i < f.rows.length - 1 ? [...row, funds[i - 3].info.split(" · ")[2] || ""] : row); f.widths!.push(12);
-  return xlsx([first, ...used.map(([k, t]) => people(`${t} trades`, `${t} trades done — ${span(r)}`, done(k), true)), f, accounts]);
+/** Exactly one list, nothing else. Accounts get their app, and a total per app at the end. */
+export async function listWorkbook(title: string, key: string, r: Range, list: ListRow[]) {
+  const rows = list.map(x => ({ ...x }));
+  await fillPhones([rows]);
+  const acc = key === "accounts" || key.startsWith("app:") || key.startsWith("task:"), lead = key === "leads";
+  const part = (x: ListRow, i: number) => x.info.split(" · ")[i] || "";
+  const last = acc ? "App" : lead ? "" : "Detail";
+  const out: Cell[][] = [[`${title} — ${span(r)}`], [], ["No.", "Name", "Number", ...(last ? [last] : []), "Date", "Time"]];
+  rows.forEach((x, i) => out.push([i + 1, x.name, x.phone, ...(last ? [acc ? part(x, 0) : x.info.replace(/ · /g, ", ")] : []), x.t ? istDay(x.t) : "", x.t ? time(x.t) : ""]));
+  const total: number[] = [], add = (a: string, n: number) => { out.push(["", a, n]); total.push(out.length); };
+  if (key === "accounts") { const n = new Map<string, number>(); for (const x of rows) n.set(part(x, 0), (n.get(part(x, 0)) || 0) + 1); out.push([]); for (const [a, c] of n) add(a, c); }
+  add("Total", rows.length);
+  return xlsx([{ name: title.slice(0, 31) || "List", widths: [6, 28, 16, last === "Detail" ? 34 : 18, 13, 12], head: [3], total, rows: out }]);
+}
+
+/** Whole team, trades only: first sheet = who did how many (most first), second = every member in his own columns with
+ *  name, number, app and date. */
+export async function teamWorkbook(r: Range, lists: Lists, members: MemberNums[]) {
+  const of = (m: string, a: string) => lists[`member:${m}:done:${a}`] || [];
+  const used = APPS.filter(([k]) => k === "angel" || k === "choice" || members.some(m => of(m.name, k).length));
+  const all = members.map(m => ({ name: m.name, n: used.map(([k]) => of(m.name, k).length), rows: used.flatMap(([k, t]) => of(m.name, k).map(x => ({ x, app: t }))) }))
+    .map(m => ({ ...m, total: m.n.reduce((a, b) => a + b, 0) })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  await fillPhones(all.map(m => m.rows.map(y => y.x)));
+  const first: Sheet = { name: "Total", widths: [6, 22, ...used.map(() => 13), 13], head: [3], total: [all.length + 4],
+    rows: [[`Team trades — ${span(r)}`], [], ["Rank", "Member", ...used.map(([, t]) => t), "Total"], ...all.map((m, i) => [i + 1, m.name, ...m.n, m.total] as Cell[]), ["", "Total", ...used.map((_, i) => all.reduce((s, m) => s + m.n[i], 0)), all.reduce((s, m) => s + m.total, 0)]] };
+  // Members side by side: Name | Number | App | Date, one empty column between two members.
+  const on = all.filter(m => m.total), deep = Math.max(0, ...on.map(m => m.total));
+  const rows: Cell[][] = [on.flatMap(m => [`${m.name} (${m.total})`, "", "", "", null] as Cell[]), on.flatMap(() => ["Name", "Number", "App", "Date", null] as Cell[])];
+  for (let i = 0; i < deep; i++) rows.push(on.flatMap(m => { const y = m.rows[i]; return y ? [y.x.name, y.x.phone, y.app, istDay(y.x.t), null] as Cell[] : [null, null, null, null, null]; }));
+  const side: Sheet = { name: "Member wise", widths: on.flatMap(() => [22, 14, 10, 13, 3]), head: [1, 2], rows: on.length ? rows : [["No trades done in these dates"]] };
+  return xlsx([first, side]);
 }
 
 export function revenueWorkbook(r: Range, v: RevenueView) {

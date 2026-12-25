@@ -1,10 +1,9 @@
 import { readReportToken } from "@/lib/report-token";
 import { BOT_NAME, IS_AISHA, TEAM_APPS } from "@/lib/brand";
-import { buildAdmin } from "@/lib/admin-stats";
-import { listMembers } from "@/lib/team";
+import { adminView } from "@/lib/admin-view";
 import { sameName } from "@/lib/auth";
 import { computeRevenue, countByDay, loadSettings } from "@/lib/revenue";
-import { memberWorkbook, revenueWorkbook, teamWorkbook } from "@/lib/report-xlsx";
+import { listWorkbook, memberWorkbook, revenueWorkbook, teamWorkbook } from "@/lib/report-xlsx";
 import { rangeFor, loadData, accounts, trades, leads, istDay } from "@/lib/admin-data";
 
 // Name on the report file. 23 Dec 2026: Aarohi shows as XeroCode; the Aisha dashboard output is left as it was.
@@ -29,12 +28,14 @@ export async function GET(req: Request) {
       const file = (b: Buffer, name: string) => new Response(new Uint8Array(b), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Cache-Control": "no-store",
         "Content-Disposition": `attachment; filename="${name.replace(/[^A-Za-z0-9_-]+/g, "_")}_${r.from}${r.from === r.to ? "" : "_to_" + r.to}.xlsx"` } });
       if (tok.kind === "revenue") { const set = await loadSettings(r); return file(revenueWorkbook(r, computeRevenue(r, countByDay(clients, r), set.rates, set.fixes)), "Revenue"); }
-      const { body, lists } = buildAdmin(data, r, await listMembers());
+      const { body, lists } = await adminView(r);
+      // v5.0: the file holds exactly the list it was asked from ("accounts", "app:Upstox", "member:Rahul:done:angel" …).
+      if (tok.key) return tok.key in lists ? file(await listWorkbook(tok.title || tok.key, tok.key, r, lists[tok.key]), tok.title || "List") : new Response("List not found", { status: 404 });
       if (tok.member) {
         const m = body.members.find(x => sameName(x.name, tok.member!));
-        return m ? file(await memberWorkbook(m.name, r, lists), m.name) : new Response("Member not found", { status: 404 });
+        return m ? file(await memberWorkbook(m.name, r, lists), m.name + "_trades") : new Response("Member not found", { status: 404 });
       }
-      return file(await teamWorkbook(r, lists, body.members as any, [["New leads", body.leads], ["Accounts opened", body.accounts.total], ...Object.entries(body.accounts.byApp).filter(([, n]) => n > 0), ["Funds sent", body.trade.payment], ["Trades done", body.trade.done], ["Not interested", body.trade.notInt]]), "Ashish_Team");
+      return file(await teamWorkbook(r, lists, body.members as any), "Team_trades");
     } catch (e) {
       console.log("[report] " + (e instanceof Error ? e.message : e));
       return new Response("The report could not be made. Please try again from the app.", { status: 502 });

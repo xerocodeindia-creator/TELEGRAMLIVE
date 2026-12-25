@@ -118,9 +118,9 @@ class FakeServer {
                     JSONObject st = new JSONObject()
                         .put("range", new JSONObject().put("label", "Aaj").put("from", "2026-11-27").put("to", "2026-11-27"))
                         .put("leads", 40)
-                        .put("accounts", new JSONObject().put("total", 17).put("byApp", new JSONObject().put("Choice FinX", 12).put("Angel One", 5).put("Bajaj", 0)).put("byTask", new JSONArray().put(11).put(6).put(0)))
+                        .put("accounts", new JSONObject().put("total", 17).put("byApp", new JSONObject().put("Choice FinX", 12).put("Angel One", 5).put("Upstox", 0)).put("liveApp", "Upstox").put("apps", new JSONArray().put("Choice FinX").put("Angel One").put("Bajaj").put("Upstox")).put("byTask", new JSONArray().put(11).put(6).put(0)))
                         .put("trade", new JSONObject().put("payment", 4).put("done", 3).put("notInt", 1))
-                        .put("bonus", new JSONObject().put("total", 110).put("replied", 55).put("noReply", 55).put("active", 90).put("unassigned", 30))
+                        .put("bonus", new JSONObject().put("total", 110).put("replied", 55).put("noReply", 55).put("active", 90).put("unassigned", 30).put("allUnassigned", 30).put("allActive", 90).put("interested", 48).put("notInterested", 7).put("funds", 107))
                         .put("members", new JSONArray()
                             .put(new JSONObject().put("name", "Rahul").put("assigned", 30).put("payment", 2).put("done", 2).put("notInt", 0).put("target", 5).put("todayDone", 2))
                             .put(new JSONObject().put("name", "Ashu").put("assigned", 30).put("payment", 2).put("done", 1).put("notInt", 1).put("target", 0).put("todayDone", 1)));
@@ -132,6 +132,20 @@ class FakeServer {
                     int[][] dd = { {4, 0}, {9, 3}, {12, 8}, {2, 0}, {15, 11}, {18, 22}, {7, 13} };
                     JSONArray days = new JSONArray(); for (int i = 0; i < 7; i++) days.put(new JSONObject().put("d", "2026-12-" + (18 + i)).put("choice", dd[i][0]).put("angel", dd[i][1]));
                     st.put("daily", days).put("goal", goal).put("leadsWithPhone", 22);
+                    st.getJSONArray("members").getJSONObject(0).put("given", 64).put("replied", 41);
+                    st.getJSONArray("members").getJSONObject(1).put("given", 46).put("replied", 14);
+                    if (String.valueOf(query).contains("range=all")) {
+                        JSONObject all = new JSONObject();
+                        String[] ks = { "today", "yesterday", "7d", "month" };
+                        for (String k : ks) {
+                            JSONObject o = new JSONObject(st.toString());
+                            String to = Ui.day(System.currentTimeMillis() - (k.equals("yesterday") ? 86400000L : 0));
+                            o.put("range", new JSONObject().put("label", k).put("from", k.equals("7d") ? Ui.day(System.currentTimeMillis() - 6 * 86400000L) : k.equals("month") ? to.substring(0, 8) + "01" : to).put("to", to));
+                            if (k.equals("yesterday")) o.getJSONArray("members").getJSONObject(0).getJSONObject("byApp").getJSONObject("choice").put("done", 93);
+                            all.put(k, o);
+                        }
+                        return send(200, new JSONObject().put("all", all).put("goal", goal));
+                    }
                     return send(200, st);
                 }
                 case "/api/admin/bonus": {

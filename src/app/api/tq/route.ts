@@ -7,6 +7,7 @@ import { n8nConfig, readRows, listRows, type Row } from "@/lib/n8n";
 import { toMillis, mapMessage } from "@/lib/mappers";
 import { IS_AISHA } from "@/lib/brand";
 import { noteReply } from "@/lib/reply-times";
+import { hasMoves, movedTo } from "@/lib/assign-patch";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,10 @@ const IST = 5.5 * 3600 * 1000;
 const istDay = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
 let cache: { at: number; body: unknown } | null = null;
 let inflight: Promise<unknown> | null = null;
+// Speed (Ashish Team v5.0, 25 Dec 2026), only for the admin: he gets the kept list at once and a new read runs behind it.
+// Right after a server start (before: up to 200 s of waiting) his list comes without last messages first. Team members: as before.
+const SWR = !IS_AISHA;
+let quickBody: { at: number; body: any } | null = null;
 
 // Messages per Trade Qualified user (27 Nov 2026): the old version read every message of the last 72 h
 // (37k rows after the follow-ups started, 134 s cold) and the app gave up after 60 s, showing 0 users.
@@ -55,7 +60,18 @@ async function messagesForChats(tableId: string, chatIds: string[], paths: strin
   const top = await listRows(tableId, { limit: 1, sortBy: "id:desc" });
   const maxId = Number(top.rows[0]?.id) || 0;
   const byChat = new Map<string, Row[]>();
-  await inBatches(chatIds, 60, async id => { byChat.set(id, await lastMessagesFor(tableId, id).catch(() => [])); });
+  // v5.0: five chats per request (before one, 2,600 requests = 200 s). A chat that got no line because others filled the page is read alone.
+  if (IS_AISHA) await inBatches(chatIds, 60, async id => { byChat.set(id, await lastMessagesFor(tableId, id).catch(() => [])); });
+  const groups: string[][] = [];
+  if (!IS_AISHA) for (let i = 0; i < chatIds.length; i += 5) groups.push(chatIds.slice(i, i + 5));
+  let alone = 0;
+  await inBatches(groups, 40, async g => {
+    const { rows } = await listRows(tableId, { limit: 250, sortBy: "id:desc", filter: { type: "or", filters: g.map(id => ({ columnName: "chat_id", condition: "eq", value: id })) } }).catch(() => ({ rows: null as Row[] | null }));
+    for (const id of g) byChat.set(id, (rows || []).filter(r => String(r.chat_id ?? "").trim() === id).slice(0, PER_CHAT));
+    if (rows && rows.length < 250) return;
+    await Promise.all(g.filter(id => (byChat.get(id) || []).length < PER_CHAT).map(async id => { alone++; byChat.set(id, await lastMessagesFor(tableId, id).catch(() => [])); }));
+  });
+  paths.push(`alone=${alone}`);
   chatCache = { byChat, maxId, at: Date.now() };
   paths.push(`msgs:cold chats=${chatIds.length}`);
   return byChat;
@@ -65,6 +81,8 @@ async function messagesForChats(tableId: string, chatIds: string[], paths: strin
 // users he marked Done are locked (no messages shown). Master / website see everything.
 async function viewFor(body: any, session: Session | null, bonusOnly = false, asMember = "") {
   const role = session?.role || "web";
+  const readAt = Number(body.readAt) || 0;
+  if (SWR && readAt && hasMoves(readAt)) body = { ...body, users: (body.users as any[]).map(u => { const to = movedTo(u.id, readAt); return to === undefined ? u : { ...u, assignedTo: to }; }) };
   // Ashish Team (2 Dec 2026): the master admin opens one member's chats — only users given to that member.
   if (role === "master" && asMember) {
     if (bonusOnly) body = { ...body, users: (body.users as any[]).filter(u => u.bonus) };
@@ -96,12 +114,26 @@ export async function GET(req: Request) {
   const asMember = String(url.searchParams.get("as") || "").trim().slice(0, 40);
   if (!warmOnly && !fresh && cache && Date.now() - cache.at < 3000) return NextResponse.json(await viewFor(cache.body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
   // Several phones poll every few seconds: requests that arrive while a load is running wait for it instead of starting another.
+  // One read at a time; whoever asks meanwhile waits for it.
+  const start = (): Promise<Response> => {
+    let release: (b: unknown) => void = () => undefined;
+    const mine = new Promise<unknown>(res => { release = res; });
+    inflight = mine;
+    return build(false).finally(() => { release(cache?.body ?? null); if (inflight === mine) inflight = null; });
+  };
+  if (SWR && !warmOnly && !fresh && session?.role === "master") {
+    const ready = cache && Date.now() - cache.at < 10 * 60000 ? cache : null; // older (n8n not answering): wait for a real read
+    if (ready || !chatCache) {
+      if (!inflight) waitUntil(start().catch(() => undefined));
+      if (ready) return NextResponse.json(await viewFor(ready.body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
+      if (quickBody && Date.now() - quickBody.at < 20000) return NextResponse.json(await viewFor(quickBody.body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
+      return build(true);
+    }
+  }
+  // Several phones poll every few seconds: requests that arrive while a load is running wait for it instead of starting another.
   if (!warmOnly && !fresh && inflight) { const b = await inflight.catch(() => null); if (b) return NextResponse.json(await viewFor(b, session, bonusOnly, asMember), { headers: privateJsonHeaders }); }
-  let release: (b: unknown) => void = () => undefined;
-  const mine = new Promise<unknown>(res => { release = res; });
-  inflight = mine;
-  try { return await build(); } finally { release(cache?.body ?? null); if (inflight === mine) inflight = null; }
-  async function build() {
+  return start();
+  async function build(quick: boolean) {
   const cfg = n8nConfig();
   const t0 = Date.now();
   const paths: string[] = [];
@@ -126,7 +158,8 @@ export async function GET(req: Request) {
       return !!r.bonus_status || (!!day && day >= monthKey && done.some(t => t === "task_1_angel_one" || t === "task_2_choice_finx" || t === "task_2_5paisa" || t === "task_3" || t === "task_3_hdfc"));
     };
     const tqIds = (clientRows as Row[]).filter(r => /^\d+$/.test(String(r.client_id || "")) && qualifies(r)).map(r => String(r.client_id));
-    const rawByChat = await messagesForChats(cfg.tables.messages, tqIds, paths);
+    if (quick) paths.push("quick");
+    const rawByChat = quick ? new Map<string, Row[]>() : await messagesForChats(cfg.tables.messages, tqIds, paths);
     const byChat = new Map<string, ReturnType<typeof mapMessage>[]>();
     for (const id of tqIds) byChat.set(id, (rawByChat.get(id) || []).map(mapMessage));
     const msgCount = [...byChat.values()].reduce((n, l) => n + l.length, 0);
@@ -150,7 +183,7 @@ export async function GET(req: Request) {
       // Ashish Team (24 Dec 2026): "Replied" = a message from the user after the last bonus message (bonus_status is set to
       // step2 / angel already when the message is sent, so it cannot say who answered).
       let shownBonus = bonus;
-      if (!IS_AISHA && bonus) {
+      if (!IS_AISHA && bonus && !quick) {
         const lastIn = Math.max(0, ...list.filter(m => m.direction === "in").map(m => toMillis(m.time)));
         const sent = [...list].reverse().find(m => m.direction !== "in" && String(m.text || "").includes("Bonus Ready"));
         if (lastIn) noteReply(id, lastIn);
@@ -180,10 +213,10 @@ export async function GET(req: Request) {
       });
     }
     users.sort((a, b) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0) || b.lastTime - a.lastTime);
-    const body = { users, month: monthKey, serverTime: new Date().toISOString() };
+    const body = { users, month: monthKey, serverTime: new Date().toISOString(), ...(SWR ? { readAt: t0 } : {}), ...(quick ? { partial: true } : {}) };
     const cnt = (st: string) => users.filter(u => u.tradeStatus === st).length;
     console.log(`[tq] ${Date.now() - t0} ms fresh=${fresh} clients=${clientRows.length} messages=${msgCount} users=${users.length} tq=${cnt("")} done=${cnt("done")} notint=${cnt("not_interested")} payment=${cnt("payment_sent")} ${paths.join(" ")}`);
-    cache = { at: Date.now(), body };
+    if (quick) quickBody = { at: Date.now(), body }; else cache = { at: Date.now(), body };
     if (warmOnly) return NextResponse.json({ ok: true, users: users.length, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
     return NextResponse.json(await viewFor(body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
   } catch (error) {

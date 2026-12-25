@@ -502,8 +502,8 @@ public class AppFlowTest {
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
         ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         View ar = ac.get().getWindow().getDecorView();
-        waitFor("admin loaded", () -> findText(ar, "Payment messages") != null);
-        findText(ar, "Payment messages").performClick();
+        waitFor("admin loaded", () -> findText(ar, BuildConfig.IS_AAROHI ? "Payment message badlo" : "Payment messages") != null);
+        findText(ar, BuildConfig.IS_AAROHI ? "Payment message badlo" : "Payment messages").performClick();
         waitFor("app list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing() && findText(ShadowAlertDialog.getLatestDialog().getWindow().getDecorView(), "⚙️") != null);
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         l.getListView().performItemClick(null, 1, 1); // Angel
@@ -526,6 +526,8 @@ public class AppFlowTest {
         AdminActivity a = ac.get();
         View ar = a.getWindow().getDecorView();
         waitFor("members shown", () -> findText(ar, "Rahul") != null);
+        if (BuildConfig.IS_AAROHI) for (View v : allViews(ar)) { if ("Chats of Rahul".contentEquals(String.valueOf(v.getContentDescription()))) v.performClick(); }
+        else {
         TextView rahul = findText(ar, "Rahul");
         View p = rahul; while (p != null && !p.hasOnClickListeners()) p = (View) p.getParent();
         p.performClick();
@@ -533,6 +535,7 @@ public class AppFlowTest {
         int n = md.getListView().getAdapter().getCount();
         assertEquals("👁 See Rahul's chats", md.getListView().getAdapter().getItem(n - 1).toString());
         md.getListView().performItemClick(null, n - 1, n - 1);
+        }
         Intent i = shadowOf(a).getNextStartedActivity();
         assertEquals(ListActivity.class.getName(), i.getComponent().getClassName());
         assertEquals("Rahul", i.getStringExtra("asMember"));
@@ -568,10 +571,18 @@ public class AppFlowTest {
         View ar = ac.get().getWindow().getDecorView();
         waitFor("admin loaded", () -> findText(ar, "Team IDs") != null);
         findText(ar, "Team IDs").performClick();
+        if (BuildConfig.IS_AAROHI) {
+            Intent ti = shadowOf(ac.get()).getNextStartedActivity();
+            assertEquals("ids", ti.getStringExtra("mode"));
+            View tr = Robolectric.buildActivity(TeamActivity.class, ti).setup().get().getWindow().getDecorView();
+            waitFor("ID screen", () -> findText(tr, "+  Naya member banao") != null);
+            findText(tr, "+  Naya member banao").performClick();
+        } else {
         waitFor("ID list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         assertEquals("➕ New member ID", l.getListView().getAdapter().getItem(0).toString());
         l.getListView().performItemClick(null, 0, 0);
+        }
         shadowOf(Looper.getMainLooper()).idle();
         AlertDialog nd = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         List<EditText> f = new ArrayList<>(); for (TextView t : texts(nd.getWindow().getDecorView())) if (t instanceof EditText) f.add((EditText) t);
@@ -671,7 +682,7 @@ public class AppFlowTest {
         View ar = ac.get().getWindow().getDecorView();
         waitFor("stats shown", () -> findText(ar, BuildConfig.IS_AAROHI ? "Choice" : "Choice FinX") != null && findText(ar, "Rahul") != null);
         assertNotNull(findText(ar, "17"));
-        assertTrue(server.log.contains("GET /api/admin/stats?range=today"));
+        assertTrue(server.log.contains("GET /api/admin/stats?range=" + (BuildConfig.IS_AAROHI ? "all" : "today")));
         if (BuildConfig.V2) {
             // v2.0: tap a number → the users behind it, with phone numbers
             findText(ar, "17").performClick();
@@ -695,8 +706,9 @@ public class AppFlowTest {
             }
         }
         findText(ar, Ui.t("Yesterday", "Kal")).performClick();
-        waitFor("yesterday loaded", () -> server.log.contains("GET /api/admin/stats?range=yesterday"));
+        if (!BuildConfig.IS_AAROHI) waitFor("yesterday loaded", () -> server.log.contains("GET /api/admin/stats?range=yesterday"));
         // Split users: pick both members, "only not given", confirm
+        if (!BuildConfig.IS_AAROHI) { // Ashish Team v5.0 gives users on its own screen (ShotTest.teamScreens)
         findText(ar, Ui.t("Give users", "Users baanto")).performClick();
         AlertDialog d1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         d1.getListView().performItemClick(null, 0, 0);
@@ -712,8 +724,9 @@ public class AppFlowTest {
         JSONObject call = server.assignCalls.get(0);
         assertEquals("unassigned", call.getString("scope"));
         assertEquals(2, call.getJSONArray("members").length());
+        }
         // Bonus message: paste → Check (dry) → Bhejo → Pakka → send
-        findText(ar, Ui.t("Send bonus", "Bonus message bhejo")).performClick();
+        findText(ar, BuildConfig.IS_AAROHI ? "Message bhejo" : Ui.t("Send bonus", "Bonus message bhejo")).performClick();
         AlertDialog b1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText && nums == null) nums = (EditText) t; // first box = numbers
         nums.setText("+91 98765 11111\n9876522222, 919876533333");
@@ -737,7 +750,7 @@ public class AppFlowTest {
         if (BuildConfig.V2) {
             // v2.0: custom message — own text to the pasted numbers
             shadowOf(android.os.Looper.getMainLooper()).idle();
-            findText(ar, "Send bonus").performClick();
+            findText(ar, BuildConfig.IS_AAROHI ? "Message bhejo" : "Send bonus").performClick();
             AlertDialog c1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
             List<EditText> eds = new ArrayList<>(); for (TextView t : texts(c1.getWindow().getDecorView())) if (t instanceof EditText) eds.add((EditText) t);
             eds.get(0).setText("9876511111");

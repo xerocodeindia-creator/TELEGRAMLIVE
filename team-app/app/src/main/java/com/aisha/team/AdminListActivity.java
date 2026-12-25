@@ -46,10 +46,12 @@ public class AdminListActivity extends Activity {
     private TextView sub, empty, copyAll;
     private Adapter adapter;
 
+    @Override protected void onResume() { super.onResume(); if (BuildConfig.IS_AAROHI) Ui.use(this); }
     private int dp(float v) { return Ui.dp(this, v); }
 
     @Override
     protected void onCreate(Bundle b) {
+        if (BuildConfig.IS_AAROHI) Ui.use(this);
         super.onCreate(b);
         if (!Api.hasSession(this) || !Api.isMaster(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         getWindow().setStatusBarColor(Ui.A_HERO_TOP);
@@ -74,16 +76,32 @@ public class AdminListActivity extends Activity {
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        // v5.0: which list this is must be seen at once: logo of the app + big title, and an Excel of exactly this list.
+        String ak = key == null ? "" : key.startsWith("app:") ? Glass.appKey(key.substring(4)) : key.endsWith(":angel") ? "angel" : key.endsWith(":choice") ? "choice" : "";
+        if (Ui.G && !ak.isEmpty()) { View bg = Glass.badge(this, ak, title == null ? "" : title, 40); ((LinearLayout.LayoutParams) bg.getLayoutParams()).leftMargin = dp(2); top.addView(bg); }
         LinearLayout tcol = new LinearLayout(this);
         tcol.setOrientation(LinearLayout.VERTICAL);
         tcol.setPadding(dp(4), 0, 0, 0);
-        TextView t = Ui.text(this, title == null ? "" : title, 22, Ui.A_TEXT, true);
-        t.setSingleLine(true);
+        TextView t = Ui.text(this, title == null ? "" : title, Ui.G ? 17 : 22, Ui.A_TEXT, true);
+        if (Ui.G) t.setMaxLines(2); else t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         tcol.addView(t);
         sub = Ui.text(this, "Loading…", 13, Ui.A_MUTED, false);
         tcol.addView(sub);
         top.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
+        String own = getIntent().getStringExtra("query"), days = own != null && !own.isEmpty() ? own : "range=" + range;
+        if (Ui.G) {
+            LinearLayout x = new LinearLayout(this);
+            x.setGravity(Gravity.CENTER_VERTICAL);
+            x.setPadding(dp(12), dp(9), dp(14), dp(9));
+            x.setBackground(Ui.round(Glass.ACCENT, dp(18)));
+            x.addView(Glass.icon(this, "excel", 0xFFFFFFFF, 17));
+            TextView xt = Ui.text(this, "Excel", 13, 0xFFFFFFFF, true); xt.setPadding(dp(6), dp(1), 0, 0); xt.setSingleLine(true);
+            x.addView(xt);
+            x.setContentDescription("Excel of this list");
+            x.setOnClickListener(v -> Glass.download(this, days + "&key=" + Api.enc(key == null ? "" : key) + "&title=" + Api.enc(title == null ? "List" : title), title == null ? "List" : title));
+            top.addView(x);
+        }
         header.addView(top);
 
         LinearLayout search = new LinearLayout(this);
@@ -135,7 +153,7 @@ public class AdminListActivity extends Activity {
         copyAll = Ui.text(this, "", 15, Ui.A_TEXT, true);
         copyAll.setGravity(Gravity.CENTER);
         copyAll.setPadding(dp(16), dp(14), dp(16), dp(14));
-        copyAll.setBackground(Ui.vgrad(this, 0xFF3AA6FF, Ui.A_BLUE_DARK, 0, 16));
+        copyAll.setBackground(Ui.G ? Ui.tile(this, Glass.RAISED, Glass.ACCENT, 16) : Ui.vgrad(this, 0xFF3AA6FF, Ui.A_BLUE_DARK, 0, 16));
         copyAll.setOnClickListener(v -> copyNumbers());
         copyAll.setVisibility(View.GONE);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
@@ -146,7 +164,7 @@ public class AdminListActivity extends Activity {
         String q = getIntent().getStringExtra("query");
         String rq = q != null && !q.isEmpty() ? q : "range=" + range;
         Api.get(this, "/api/admin/list?" + rq + "&key=" + Api.enc(key == null ? "" : key), new Api.Done<JSONObject>() {
-            public void ok(JSONObject j) { fill(j); }
+            public void ok(JSONObject j) { if (BuildConfig.IS_AAROHI) Ui.use(AdminListActivity.this); fill(j); }
             public void fail(Exception e) {
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(AdminListActivity.this, LoginActivity.class)); finish(); return; }
                 sub.setText("");
@@ -222,7 +240,8 @@ public class AdminListActivity extends Activity {
             TextView c = (TextView) chips.getChildAt(i);
             Object[] tag = (Object[]) c.getTag();
             boolean on = tag[0].equals(appFilter);
-            int color = (Integer) tag[1];
+            int color = Ui.G ? 0 : (Integer) tag[1];
+            if (on && Ui.G) { c.setBackground(Ui.round(Ui.SEL, dp(18))); c.setTextColor(0xFFFFFFFF); continue; }
             if (on) { c.setBackground(Ui.round(0xFFFFFFFF, dp(18))); c.setTextColor(0xFF000000); }
             else { c.setBackground(Ui.tile(this, 0x1FFFFFFF, 0x1FFFFFFF, 18)); c.setTextColor(color == 0 ? Ui.A_TEXT : color); }
         }
@@ -315,11 +334,11 @@ public class AdminListActivity extends Activity {
                 l2.setGravity(Gravity.CENTER_VERTICAL);
                 l2.setPadding(0, dp(3), 0, 0);
                 h.phone = Ui.text(AdminListActivity.this, "", 13, 0xFFC7C7CC, false);
-                h.phone.setLetterSpacing(0.04f);
+                if (!Ui.G) h.phone.setLetterSpacing(0.04f);
                 l2.addView(h.phone);
                 h.tag = Ui.text(AdminListActivity.this, "", 11, Ui.A_TEXT, true);
-                h.tag.setPadding(dp(8), dp(2), dp(8), dp(2));
-                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2); tlp.leftMargin = dp(8);
+                h.tag.setPadding(dp(Ui.G ? 6 : 8), dp(2), dp(Ui.G ? 6 : 8), dp(2));
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2); tlp.leftMargin = dp(Ui.G ? 6 : 8);
                 l2.addView(h.tag, tlp);
                 mid.addView(l2);
                 h.extra = Ui.text(AdminListActivity.this, "", 12, Ui.A_MUTED, false);
@@ -340,7 +359,7 @@ public class AdminListActivity extends Activity {
             } else h = (H) cv.getTag();
 
             Row r = shown.get(pos);
-            int color = appColor.containsKey(r.app) ? appColor.get(r.app) : Ui.A_BLUE;
+            int color = Ui.G ? Glass.SOFT : appColor.containsKey(r.app) ? appColor.get(r.app) : Ui.A_BLUE;
             h.av.setText(Ui.initials(r.name));
             h.av.setTextColor(color);
             h.av.setBackground(Ui.round((color & 0x00FFFFFF) | 0x2E000000, dp(21)));
@@ -350,7 +369,8 @@ public class AdminListActivity extends Activity {
             if (r.app.isEmpty()) h.tag.setVisibility(View.GONE);
             else {
                 h.tag.setVisibility(View.VISIBLE);
-                h.tag.setText(r.app);
+                h.tag.setSingleLine(true);
+                h.tag.setText(Ui.G ? r.app.replace(" One", "").replace(" FinX", "") : r.app);
                 h.tag.setTextColor(color);
                 h.tag.setBackground(Ui.round((color & 0x00FFFFFF) | 0x2E000000, dp(10)));
             }

@@ -68,7 +68,7 @@ public class RevenueActivity extends Activity {
             e.setOnClickListener(v -> new AlertDialog.Builder(this).setItems(new String[]{ "Edit rates (report %, trade %, ₹)", "Change revenue password" }, (d, i) -> { if (i == 0) editRates(); else changePin(); }).show());
             h.addView(e);
             View x = Glass.circle(this, "excel", Glass.CARD, Glass.GOLD, 44);
-            x.setContentDescription("Revenue Excel");
+            x.setContentDescription("Revenue Excel: kaun se din?");
             ((LinearLayout.LayoutParams) x.getLayoutParams()).leftMargin = dp(8);
             x.setOnClickListener(v -> Glass.excel(this, "Revenue Excel", "&kind=revenue"));
             h.addView(x);
@@ -143,19 +143,17 @@ public class RevenueActivity extends Activity {
     private void shell() {
         root.removeAllViews(); chips.clear();
         root.addView(header("Revenue", true));
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout row = new LinearLayout(this);
-        row.setPadding(dp(16), dp(16), dp(8), dp(4));
+        LinearLayout row = new LinearLayout(this); // all five in one line, like the home screen
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 16));
         for (String[] r : RANGES) {
             TextView t = Ui.text(this, r[1], 13, Ui.TEXT, true);
-            t.setPadding(dp(15), dp(9), dp(15), dp(8));
+            t.setGravity(android.view.Gravity.CENTER); t.setSingleLine(true); t.setPadding(0, dp(9), 0, dp(8));
             t.setOnClickListener(v -> { if (r[0].equals("custom")) Glass.pickRange(this, from, to, (f, e) -> { from = f; to = e; range = "custom"; load(); }); else { range = r[0]; load(); } });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(8);
-            row.addView(t, lp); chips.add(t);
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, r[0].equals("yesterday") ? 1.3f : 1)); chips.add(t);
         }
-        hs.addView(row);
-        root.addView(hs);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.setMargins(dp(16), dp(16), dp(16), dp(4));
+        root.addView(row, rl);
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         body = new LinearLayout(this);
@@ -171,9 +169,8 @@ public class RevenueActivity extends Activity {
     private void load() {
         for (int i = 0; i < RANGES.length; i++) {
             boolean on = RANGES[i][0].equals(range);
-            chips.get(i).setTextColor(on ? Ui.SEL_TEXT : Ui.TEXT);
-            chips.get(i).setBackground(on ? Ui.round(Ui.SEL, dp(20)) : Glass.tint(dp(20)));
-            if (RANGES[i][0].equals("custom")) chips.get(i).setText(on ? Glass.span(from, to) : "Custom");
+            chips.get(i).setTextColor(on ? Ui.SEL_TEXT : Glass.INK2);
+            chips.get(i).setBackground(on ? Ui.round(Ui.SEL, dp(12)) : null);
         }
         sub.setText("Loading…");
         final String q = query();
@@ -215,7 +212,7 @@ public class RevenueActivity extends Activity {
             LinearLayout l = new LinearLayout(this);
             l.setGravity(Gravity.CENTER_VERTICAL);
             l.setPadding(0, dp(10), 0, dp(10));
-            l.addView(Glass.badge(this, key, name, 30, false));
+            l.addView(Glass.badge(this, key, name, 30));
             LinearLayout t = new LinearLayout(this);
             t.setOrientation(LinearLayout.VERTICAL);
             t.setPadding(dp(4), 0, dp(6), 0);
@@ -257,7 +254,7 @@ public class RevenueActivity extends Activity {
             for (int i = 0; i < n; i++) {
                 JSONObject o = d.optJSONObject(i); double v = o.optDouble("rs", 0);
                 float x = slot * i + slot / 2, h = (float) Math.max(Ui.dp(getContext(), 2), (base - top) * v / max);
-                p.setColor(v <= 0 ? Glass.LINE : i == n - 1 ? Glass.GOLD : Glass.CHOICE);
+                p.setColor(v <= 0 ? Glass.LINE : i == n - 1 ? Glass.CHOICE : Glass.ANGEL);
                 c.drawRoundRect(new android.graphics.RectF(x - w / 2, base - h, x + w / 2, base), Math.min(r, h / 2), Math.min(r, h / 2), p);
                 if (v > 0) { p.setColor(Glass.INK); c.drawText(v >= 100000 ? String.format(java.util.Locale.US, "%.1fL", v / 100000) : v >= 1000 ? Math.round(v / 1000) + "k" : String.valueOf(Math.round(v)), x, base - h - Ui.dp(getContext(), 5), p); }
                 p.setColor(Glass.INK2); c.drawText(Glass.span(o.optString("d"), o.optString("d")), x, getHeight() - Ui.dp(getContext(), 5), p);
