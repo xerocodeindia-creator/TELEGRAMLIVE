@@ -77,6 +77,7 @@ public class ShotTest {
         find(r, "78").performClick(); assertEquals("msg:sent:angel", next(a).getStringExtra("key"));
         find(r, "Today").performClick(); idle(3);
         desc(r, "Alerts").performClick(); assertEquals("alerts", next(a).getStringExtra("mode"));
+        desc(r, "All agents").performClick(); assertEquals("agents", next(a).getStringExtra("mode"));
         desc(r, "My photo").performClick(); assertEquals("profile", next(a).getStringExtra("mode"));
         desc(r, "Transfer chats").performClick(); idle(2); dialog().getListView().performItemClick(null, 2, 2); idle(2); assertEquals("history", next(a).getStringExtra("mode"));
         int asked = (int) server.log.stream().filter(x -> x.contains("/api/admin/stats")).count();
@@ -236,6 +237,10 @@ public class ShotTest {
         FakeServer server = new FakeServer(); login(server, ctx);
         server.alertSet = new JSONObject("{\"telegram\":false,\"goal\":true,\"links\":true,\"timed\":[{\"id\":\"a\",\"time\":\"18:00\",\"text\":\"\",\"count\":true,\"daily\":true,\"on\":true}]}");
         View r = more(ctx, "compare"); assertNotNull(find(r, "488")); assertNotNull(find(r, "1,932 new leads, 227 of them opened an account (12%)")); if (out != null) v0(r, 720, 1500, out + "/compare.png");
+        r = more(ctx, "agents"); assertNotNull(find(r, "1 online  ·  4 agents")); assertNotNull(find(r, "Last seen 12 min ago")); assertNotNull(find(r, "2h 14m")); assertNotNull(find(r, "ID off")); assertNotNull(find(r, "Last login"));
+        desc(r, "Times of Rahul").performClick(); assertNotNull(desc(r, "Refresh")); if (out != null) v0(r, 720, 1300, out + "/agents.png");
+        assertEquals("1h 5m", MoreActivity.span(65));
+        if (out != null) { ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "").apply(); v0(Robolectric.buildActivity(LoginActivity.class).setup().get().getWindow().getDecorView(), 720, 1280, out + "/login.png"); login(server, ctx); }
         r = more(ctx, "history"); assertNotNull(find(r, "12 chats")); assertNotNull(find(r, "New users")); if (out != null) v0(r, 720, 1100, out + "/history.png");
         r = more(ctx, "alerts"); assertNotNull(find(r, "6:00 PM")); assertNotNull(find(r, "Goal complete 🎯"));
         assertEquals("shown on the phone", 1, Shadows.shadowOf((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).size());

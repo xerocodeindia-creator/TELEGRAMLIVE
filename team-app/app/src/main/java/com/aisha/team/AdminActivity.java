@@ -299,6 +299,7 @@ public class AdminActivity extends Activity {
     private TextView when, clock, live;
     private android.widget.FrameLayout face, bell;
     private View bellDot, turn;
+    private int online;
     private JSONObject pace; // now against the last days, and the forecast
     private static float waterAt = 0; private static int shownAccounts = -1;
     private static final int DONE = 0xFF5BE3A8, FUNDS = 0xFF9CC3FF, NOT = 0xFFFF9DBB;
@@ -469,6 +470,7 @@ public class AdminActivity extends Activity {
                 loading = false;
                 JSONObject all = j.optJSONObject("all");
                 Fx.stop(turn); live.setText("Live"); live.setTextColor(DONE);
+                if (all != null) online = j.optInt("online");
                 if (j.optJSONObject("pace") != null) pace = j.optJSONObject("pace");
                 if (j.optJSONObject("photos") != null) { Fx.versions(AdminActivity.this, j.optJSONObject("photos")); paintFace(); }
                 if (all != null) keep(all, j.opt("goal"));
@@ -491,7 +493,7 @@ public class AdminActivity extends Activity {
         String f = r == null ? "" : r.optString("from"), t = r == null ? "" : r.optString("to");
         status.setText((f.isEmpty() || range.equals("today") ? "" : Glass.span(f, t) + "  ·  ") + (loadedAt == 0 ? "Loading…" : "Updated " + Ui.time(loadedAt)));
         // Same numbers as on the screen: nothing is drawn again (before: the whole page, every minute).
-        String text = range + j + (range.equals("today") ? pace : "") + getSharedPreferences("aisha_team", MODE_PRIVATE).getString("photos", "");
+        String text = range + online + j + (range.equals("today") ? pace : "") + getSharedPreferences("aisha_team", MODE_PRIVATE).getString("photos", "");
         if (text.equals(shownText) && body.getChildCount() > 0) return;
         shownText = text;
         body.removeAllViews();
@@ -548,6 +550,17 @@ public class AdminActivity extends Activity {
         r.addView(big("send", "Messages", 0xFFC98A25, 0xFF95610F, v -> menu("Messages", new String[]{ "Bonus message", "Custom message", "Payment messages" }, i -> { if (i == 2) { paymentMessages(); return; } bonusMode = i == 0 ? "step1" : "custom"; bonusDialog(""); })), third(8));
         r.addView(big("person", "Team IDs", 0xFF2E9465, 0xFF1D6B47, v -> team("ids", "")), third(8));
         body.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        // v6.1: everybody of the team with online / last seen.
+        LinearLayout ag = new LinearLayout(this);
+        ag.setGravity(Gravity.CENTER_VERTICAL); ag.setPadding(dp(16), dp(13), dp(16), dp(12));
+        ag.setBackground(Ui.vgrad(this, 0xFF6A4BE0, 0xFF4A2FB0, 0, 18));
+        ag.addView(Glass.icon(this, "group", 0xFFFFFFFF, 22));
+        TextView at = Ui.text(this, "All agents", 15, 0xFFFFFFFF, true); at.setPadding(dp(11), 0, 0, 0); ag.addView(at, new LinearLayout.LayoutParams(0, -2, 1));
+        View gd = new View(this); gd.setBackground(Ui.round(online > 0 ? 0xFF3DDC84 : 0xFFB5A8E8, dp(5))); LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(dp(9), dp(9)); gl.rightMargin = dp(7); ag.addView(gd, gl);
+        ag.addView(Ui.text(this, online + " online  ›", 14, 0xFFFFFFFF, true));
+        ag.setContentDescription("All agents"); ag.setOnClickListener(v -> more("agents"));
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(8);
+        body.addView(ag, al);
     }
     private interface Pick { void at(int i); }
     private void menu(String title, String[] items, Pick p) { new AlertDialog.Builder(this).setTitle(title).setItems(items, (d, i) -> p.at(i)).setNegativeButton("Cancel", null).show(); }

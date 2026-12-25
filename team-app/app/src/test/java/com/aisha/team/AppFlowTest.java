@@ -59,7 +59,10 @@ public class AppFlowTest {
         if (!BuildConfig.IS_AAROHI) { findText(ar, old).performClick(); return; }
         for (View v : allViews(ar)) if ("Messages".contentEquals(String.valueOf(v.getContentDescription()))) { v.performClick(); break; }
         shadowOf(Looper.getMainLooper()).idle();
-        ((AlertDialog) ShadowAlertDialog.getLatestDialog()).getListView().performItemClick(null, which, which);
+        // An answer of the step before can open its own dialog on top: take the newest one that is a list.
+        AlertDialog menu = null;
+        for (android.app.Dialog d : org.robolectric.shadows.ShadowDialog.getShownDialogs()) if (d instanceof AlertDialog && d.isShowing() && ((AlertDialog) d).getListView() != null) menu = (AlertDialog) d;
+        menu.getListView().performItemClick(null, which, which);
         shadowOf(Looper.getMainLooper()).idle();
     }
     @After public void tearDown() { server.stop(); }

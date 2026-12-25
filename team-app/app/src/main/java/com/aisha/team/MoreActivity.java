@@ -50,7 +50,10 @@ public class MoreActivity extends Activity {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
     /** This screen has the blue look for everybody; the team's other screens keep theirs. */
     private void look() { Ui.look(true); }
-    @Override protected void onResume() { super.onResume(); look(); }
+    @Override protected void onResume() { super.onResume(); look(); if (mode != null && mode.equals("agents")) { Api.MAIN.removeCallbacks(again); Api.MAIN.postDelayed(again, 10000); } }
+    @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(again); }
+    /** All agents: looks again by itself every 10 seconds while open. */
+    private final Runnable again = new Runnable() { public void run() { Api.get(MoreActivity.this, "/api/admin/agents", new Api.Done<JSONObject>() { public void ok(JSONObject j) { if (!isFinishing()) showAgents(j); } public void fail(Exception e) { } }); Api.MAIN.postDelayed(this, 10000); } };
     @Override public void finish() { super.finish(); Fx.out(this); }
 
     @Override protected void onCreate(Bundle b) {
@@ -70,7 +73,7 @@ public class MoreActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        tc.addView(Ui.text(this, mode.equals("profile") ? "My photo" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : "Transfer history", 21, Glass.INK, true));
+        tc.addView(Ui.text(this, mode.equals("profile") ? "My photo" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "All agents" : "Transfer history", 21, Glass.INK, true));
         sub = Ui.text(this, "", 13, Glass.INK2, false); sub.setVisibility(View.GONE);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
@@ -108,6 +111,7 @@ public class MoreActivity extends Activity {
         if (turn != null) Fx.spin(turn);
         if (mode.equals("compare")) Api.get(this, "/api/admin/compare?at=" + at + "&days=" + days, answer(this::showCompare));
         else if (mode.equals("alerts")) { if (list.getChildCount() == 0 && Alerts.last(this).has("set")) showAlerts(Alerts.last(this)); Api.get(this, "/api/admin/alerts", answer(j -> { Alerts.got(this, j); Alerts.read(this); showAlerts(j); })); }
+        else if (mode.equals("agents")) Api.get(this, "/api/admin/agents", answer(this::showAgents));
         else Api.get(this, "/api/admin/transfers", answer(this::showHistory));
     }
 
@@ -261,6 +265,61 @@ public class MoreActivity extends Activity {
     }
     /** A one-time alert for a time already gone today is meant for tomorrow. */
     private static String day(int h, int m) { long now = System.currentTimeMillis(); String t = String.format(java.util.Locale.US, "%02d:%02d", h, m); return Ui.day(Ui.at("HH:mm", now).compareTo(t) > 0 ? now + 86400000L : now); }
+
+    // ---------- all agents ----------
+
+    private final java.util.Set<String> opened = new java.util.HashSet<>();
+
+    static String ago(long last, long now) {
+        long m = Math.max(1, (now - last) / 60000);
+        String day = Ui.day(last), t = Ui.time(last);
+        if (m < 60) return "Last seen " + m + " min ago";
+        if (day.equals(Ui.day(now))) return "Last seen today " + t;
+        if (day.equals(Ui.day(now - 86400000L))) return "Last seen yesterday " + t;
+        return "Last seen " + Ui.at("d MMM", last) + ", " + t;
+    }
+    static String span(int min) { return min < 60 ? min + " min" : min / 60 + "h " + (min % 60) + "m"; }
+
+    private void showAgents(JSONObject j) {
+        if (j.optJSONObject("photos") != null) Fx.versions(this, j.optJSONObject("photos"));
+        JSONArray a = j.optJSONArray("agents"); long now = j.optLong("now", System.currentTimeMillis());
+        int n = a == null ? 0 : a.length(), on = 0;
+        for (int i = 0; i < n; i++) if (a.optJSONObject(i).optBoolean("online")) on++;
+        sub(on + " online  ·  " + n + " agents");
+        list.removeAllViews();
+        for (int i = 0; i < n; i++) {
+            JSONObject o = a.optJSONObject(i);
+            String name = o.optString("name"); boolean live = o.optBoolean("online"); long last = o.optLong("last");
+            LinearLayout c = card();
+            LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL);
+            FrameLayout f = Fx.avatar(this, name, name, 48);
+            View d = new View(this); android.graphics.drawable.GradientDrawable g = Ui.round(live ? 0xFF3DDC84 : 0xFF5E6C8A, dp(8)); g.setStroke(dp(2.5f), Glass.CARD); d.setBackground(g);
+            f.addView(d, new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.END | Gravity.BOTTOM));
+            r.addView(f);
+            LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(12), 0, dp(6), 0);
+            TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(nm);
+            t.addView(Ui.text(this, live ? "Online" : last > 0 ? ago(last, now) : o.optLong("login") > 0 ? "Last login " + Ui.at("d MMM, h:mm a", o.optLong("login")) : "Not logged in yet", 13, live ? 0xFF5BE3A8 : Glass.INK2, live));
+            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout w = new LinearLayout(this); w.setOrientation(LinearLayout.VERTICAL); w.setGravity(Gravity.END);
+            if (o.optBoolean("off")) w.addView(Ui.text(this, "ID off", 13, 0xFFFF9DBB, true));
+            else { w.addView(Ui.text(this, "Today", 12, Glass.INK2, false)); w.addView(Ui.text(this, span(o.optInt("minutes")), 16, Glass.INK, true)); }
+            r.addView(w);
+            c.addView(r);
+            JSONArray times = o.optJSONArray("times");
+            if (times == null || times.length() == 0) continue;
+            LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setPadding(dp(60), dp(10), 0, 0);
+            for (int k = times.length() - 1; k >= 0; k--) {
+                JSONArray x = times.optJSONArray(k); long s = x.optLong(0), e = x.optLong(1); boolean still = live && k == times.length() - 1;
+                all.addView(Ui.text(this, Ui.time(s) + "  –  " + (still ? "now" : Ui.time(e)), 13, still ? 0xFF5BE3A8 : Glass.INK, false));
+            }
+            all.setVisibility(opened.contains(name) ? View.VISIBLE : View.GONE);
+            c.addView(all);
+            c.setContentDescription("Times of " + name);
+            c.setOnClickListener(v -> { if (!opened.remove(name)) opened.add(name); all.setVisibility(opened.contains(name) ? View.VISIBLE : View.GONE); });
+        }
+        TextView tip = Ui.text(this, "Naam dabao, aaj kab-kab online tha wo dikhega.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), 0, 0);
+        list.addView(tip);
+    }
 
     // ---------- transfer history ----------
 

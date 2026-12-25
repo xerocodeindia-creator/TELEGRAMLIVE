@@ -1,0 +1,66 @@
+import { n8nConfig, readRows } from "@/lib/n8n";
+import { IS_AISHA, TEAM_MEMBERS_TABLE } from "@/lib/brand";
+
+// Ashish Team v6.1 (25 Dec 2026): who of the team has the app open, and when. The app asks the server every few seconds only while it is
+// open on the screen, so a request of a member = he is there. Kept in memory, written to the members table about once a minute
+// (columns last_seen, online_today). Only today's times are kept.
+const IST = 5.5 * 3600 * 1000, ONLINE = 60000, GAP = 3 * 60000, SAVE = 60000;
+const dayOf = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
+export type Seen = { name: string; last: number; day: string; times: [number, number][]; saved: number };
+const g = globalThis as unknown as { __seen?: Map<string, Seen>; __seenLoad?: Promise<void>; __seenReady?: boolean };
+const all = () => (g.__seen ||= new Map());
+
+/** One more sign of life at time t. Shorter breaks than 3 minutes count as the same visit. */
+export function mark(s: Seen, t: number) {
+  const day = dayOf(t);
+  if (s.day !== day) { s.day = day; s.times = []; }
+  const cur = s.times[s.times.length - 1];
+  if (cur && t - cur[1] < GAP) cur[1] = Math.max(cur[1], t); else s.times.push([t, t]);
+  if (s.times.length > 60) s.times.shift();
+  s.last = Math.max(s.last, t);
+}
+
+function load(): Promise<void> {
+  if (g.__seenReady) return Promise.resolve();
+  return (g.__seenLoad ||= readRows(TEAM_MEMBERS_TABLE, { max: 500 }).then(rows => {
+    const today = dayOf(Date.now());
+    for (const r of rows) {
+      const name = String(r.name || "").trim(), last = Date.parse(String(r.last_seen || "")) || 0;
+      if (!name || !last) continue;
+      let o: { day?: string; times?: [number, number][] } = {};
+      try { o = JSON.parse(String(r.online_today || "{}")) || {}; } catch {}
+      const old = o.day === today && Array.isArray(o.times) ? o.times : [], now = all().get(name.toLowerCase());
+      if (!now) { all().set(name.toLowerCase(), { name, last, day: today, times: old, saved: Date.now() }); continue; }
+      const since = now.times;
+      now.times = [...old];
+      for (const [a, b] of since) { const c = now.times[now.times.length - 1]; if (c && a - c[1] < GAP) c[1] = Math.max(c[1], b); else now.times.push([a, b]); }
+      now.last = Math.max(now.last, last);
+    }
+    g.__seenReady = true;
+  }).catch(() => undefined).finally(() => { g.__seenLoad = undefined; }));
+}
+
+async function save(s: Seen) {
+  const { baseUrl, apiKey } = n8nConfig();
+  const res = await fetch(new URL(`/api/v1/data-tables/${encodeURIComponent(TEAM_MEMBERS_TABLE)}/rows/upsert`, baseUrl), {
+    method: "POST", headers: { "X-N8N-API-KEY": apiKey, "Content-Type": "application/json", Accept: "application/json" }, cache: "no-store",
+    body: JSON.stringify({ filter: { type: "and", filters: [{ columnName: "name", condition: "eq", value: s.name }] }, data: { name: s.name, last_seen: new Date(s.last).toISOString(), online_today: JSON.stringify({ day: s.day, times: s.times }) }, returnData: false }),
+  });
+  if (!res.ok) throw new Error(`n8n returned ${res.status}`);
+}
+
+export function touchSeen(name: string) {
+  if (IS_AISHA || !name) return;
+  const t = Date.now(), k = name.toLowerCase();
+  let s = all().get(k);
+  if (!s) all().set(k, s = { name, last: t, day: dayOf(t), times: [], saved: 0 });
+  mark(s, t);
+  if (!g.__seenReady) { load(); return; } // never write before the older times of today are read
+  if (t - s.saved < SAVE) return;
+  s.saved = t;
+  save(s).catch(e => console.log("[seen] " + (e instanceof Error ? e.message : e)));
+}
+
+export const isOnline = (s: { last: number }, now = Date.now()) => now - s.last < ONLINE;
+export function onlineCount() { load(); let n = 0; for (const s of all().values()) if (isOnline(s)) n++; return n; }
+export async function seenOf(): Promise<Map<string, Seen>> { await load(); return all(); }

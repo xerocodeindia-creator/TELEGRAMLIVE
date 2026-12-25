@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
 import { memberAllowed } from "@/lib/accounts";
+import { touchSeen } from "@/lib/seen";
 
 const COOKIE = "aarohi_admin_session";
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
@@ -33,7 +34,9 @@ export async function getSession(): Promise<Session | null> {
   try {
     const p = JSON.parse(Buffer.from(token.slice(0, token.indexOf(".")), "base64url").toString());
     const role = p.role === "master" ? "master" : p.role === "member" && String(p.name || "").trim() ? "member" : "web";
-    return { role, name: String(p.name || "").trim().slice(0, 40) };
+    const name = String(p.name || "").trim().slice(0, 40);
+    if (role === "member") touchSeen(name); // v6.1: online / last seen for the admin
+    return { role, name };
   } catch { return { role: "web", name: "" }; }
 }
 export async function requireMaster() { const s = await getSession(); return !!s && s.role === "master"; }

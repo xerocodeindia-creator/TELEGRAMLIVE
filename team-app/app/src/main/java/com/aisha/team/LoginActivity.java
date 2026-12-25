@@ -23,7 +23,8 @@ public class LoginActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
         Ui.root(root);
 
-        TextView title = Ui.text(this, BuildConfig.APP_TITLE, 26, Ui.TEXT, true);
+        TextView title = Ui.text(this, BuildConfig.APP_TITLE, BuildConfig.IS_AAROHI ? 30 : 26, Ui.TEXT, true);
+        if (BuildConfig.IS_AAROHI) title.setTypeface(Glass.font(this, true), android.graphics.Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
         TextView sub = Ui.text(this, BuildConfig.V24 ? "Team member: your ID + password (from the admin)\nAdmin: admin password" : BuildConfig.TEAM_ADMIN ? Ui.t("Team member: your name + team password\nAdmin: admin password", "Team member: naam + team password\nAdmin: admin password") : Ui.t("Team login — dashboard password", "Team login — dashboard wala password"), 14, Ui.MUTED, false);
         sub.setGravity(Gravity.CENTER);
@@ -77,6 +78,10 @@ public class LoginActivity extends Activity {
         go.setOnClickListener(v -> submit.run());
         pass.setOnEditorActionListener((v, id, ev) -> { submit.run(); return true; });
 
+        if (BuildConfig.IS_AAROHI) {
+            android.widget.ImageView pic = new android.widget.ImageView(this); pic.setImageResource(getResources().getIdentifier("logo_app", "drawable", getPackageName()));
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(this, 104), Ui.dp(this, 104)); il.bottomMargin = Ui.dp(this, 14); root.addView(pic, il);
+        }
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
         root.addView(sub, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2); mlp.bottomMargin = Ui.dp(this, 12);

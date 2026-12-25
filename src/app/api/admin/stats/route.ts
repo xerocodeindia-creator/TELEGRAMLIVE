@@ -6,6 +6,7 @@ import { REVENUE_ON, loadGoal } from "@/lib/revenue";
 import { pace } from "@/lib/pace";
 import { photoVersions } from "@/lib/photos";
 import { IS_AISHA } from "@/lib/brand";
+import { onlineCount } from "@/lib/seen";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
     if (u.searchParams.get("range") === "all") {
       const [all, goal, now, photos] = await Promise.all([allRanges(), REVENUE_ON ? loadGoal() : undefined, IS_AISHA ? undefined : pace().catch(() => undefined), IS_AISHA ? undefined : photoVersions()]);
       console.log(`[admin-stats] all ${Date.now() - t0} ms`);
-      return NextResponse.json({ all, goal, pace: now, photos, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
+      return NextResponse.json({ all, goal, pace: now, photos, online: IS_AISHA ? undefined : onlineCount(), ms: Date.now() - t0 }, { headers: privateJsonHeaders });
     }
     const [{ body }, goal] = await Promise.all([adminView(r, u.searchParams.get("fresh") === "1"), REVENUE_ON ? loadGoal() : undefined]);
     console.log(`[admin-stats] ${r.from}..${r.to} ${Date.now() - t0} ms`);

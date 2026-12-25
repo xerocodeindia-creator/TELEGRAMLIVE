@@ -44,15 +44,16 @@ android {
             // v4.0 (versionCode 23, 25 Dec 2026): navy + ocean admin look, water goal card, who did how many (Angel / Choice / Total), Revenue screen behind its own password, Excel per member with day choice.
             // v5.0 (versionCode 24, 25 Dec 2026): blue-black look, leaderboard, transfer / give users screens, Excel of one list, Team IDs screen, all dates in one answer.
             // v6.0 (versionCode 25, 25 Dec 2026): new admin home (clock, water card, forecast, trade messages per app, alerts, photos, transfer history), chats open from the phone at once, Refresh button.
-            versionCode 25; versionName "6.0"
+            // v6.1 (versionCode 26, 25 Dec 2026): new icon and name, All agents (online / last seen).
+            versionCode 26; versionName "6.1"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
-            buildConfigField "String", "APP_TITLE", '"Ashish Team"'
+            buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'
             buildConfigField "boolean", "IS_AAROHI", "true"
             buildConfigField "boolean", "TEAM_ADMIN", "true"
             buildConfigField "boolean", "V2", "true"
             buildConfigField "boolean", "V24", "true"
-            resValue "string", "app_name", "Ashish Team"
+            resValue "string", "app_name", "ASHISH TEAM"
         }
     }
     // Release signing: the key is NOT in the repo. Put it at AISHA_KEYSTORE (default ../aisha-release.jks)

@@ -13,6 +13,7 @@ export const REVENUE_ON = !IS_AISHA;
 export type AppRate = { app: string; report: number; trade: number; tradeRs: number; nonTradeRs: number };
 export type DayFix = Record<string, { opened?: number; reported?: number; traded?: number }>;
 
+// 25 Dec 2026: 5paisa = of 100 accounts 40 trade, only those are paid, Rs 390 each (100 accounts = Rs 15,600).
 // Ashish's numbers (22 Dec 2026, replaces 19 Dec). Percent values: report% of opened, trade% of reported.
 export const DEFAULT_RATES: AppRate[] = [
   { app: "Angel One", report: 25, trade: 50, tradeRs: 400, nonTradeRs: 300 },
@@ -20,7 +21,7 @@ export const DEFAULT_RATES: AppRate[] = [
   { app: "Upstox", report: 50, trade: 0, tradeRs: 0, nonTradeRs: 300 },
   { app: "Stocko", report: 25, trade: 0, tradeRs: 0, nonTradeRs: 200 },
   { app: "HDFC SKY", report: 50, trade: 0, tradeRs: 0, nonTradeRs: 120 },
-  { app: "5paisa", report: 0, trade: 0, tradeRs: 0, nonTradeRs: 0 },
+  { app: "5paisa", report: 100, trade: 40, tradeRs: 390, nonTradeRs: 0 },
   { app: "Bajaj", report: 0, trade: 0, tradeRs: 0, nonTradeRs: 0 },
 ];
 
@@ -94,7 +95,9 @@ export async function loadSettings(r: Range): Promise<{ rates: AppRate[]; fixes:
     if (id === "rates") rates = cleanRates(val);
     else if (id.startsWith("day:")) { const d = id.slice(4); if (d >= r.from && d <= r.to) fixes[d] = cleanFix(val); }
   }
-  return { rates: cleanRates(rates), fixes };
+  // An app saved with only zeros was never set by him: use the numbers above (5paisa was saved like that on 24 Dec).
+  const unset = (x: AppRate) => !x.report && !x.trade && !x.tradeRs && !x.nonTradeRs;
+  return { rates: cleanRates(rates).map(x => unset(x) ? DEFAULT_RATES.find(y => y.app === x.app) || x : x), fixes };
 }
 
 export async function saveRates(rates: AppRate[], by: string) {

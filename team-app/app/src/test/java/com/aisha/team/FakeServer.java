@@ -152,7 +152,7 @@ class FakeServer {
                             if (k.equals("yesterday")) o.getJSONArray("members").getJSONObject(0).getJSONObject("byApp").getJSONObject("choice").put("done", 93);
                             all.put(k, o);
                         }
-                        return send(200, new JSONObject().put("all", all).put("goal", goal).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("pace", new JSONObject().put("at", now).put("expected", 790).put("today", new JSONObject().put("accounts", 17)).put("yesterday", new JSONObject().put("accounts", 407))));
+                        return send(200, new JSONObject().put("all", all).put("online", 1).put("goal", goal).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("pace", new JSONObject().put("at", now).put("expected", 790).put("today", new JSONObject().put("accounts", 17)).put("yesterday", new JSONObject().put("accounts", 407))));
                     }
                     return send(200, st);
                 }
@@ -166,6 +166,14 @@ class FakeServer {
                 case "/api/admin/alerts": {
                     if (method.equals("POST")) { alertSet = new JSONObject(body).getJSONObject("set"); return send(200, new JSONObject().put("ok", true).put("set", alertSet)); }
                     return send(200, new JSONObject().put("set", alertSet).put("log", new JSONArray().put(new JSONObject().put("id", "goal:x").put("t", now).put("title", "Goal complete 🎯").put("text", "1002 accounts ho gaye, goal 1000 tha."))));
+                }
+                case "/api/admin/agents": {
+                    long m = 60000;
+                    return send(200, new JSONObject().put("now", now).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("agents", new JSONArray()
+                        .put(new JSONObject().put("name", "Rahul").put("online", true).put("last", now).put("minutes", 134).put("times", new JSONArray().put(new JSONArray().put(now - 300 * m).put(now - 200 * m)).put(new JSONArray().put(now - 34 * m).put(now))))
+                        .put(new JSONObject().put("name", "Abhay Thakur").put("online", false).put("last", now - 12 * m).put("minutes", 48).put("times", new JSONArray().put(new JSONArray().put(now - 60 * m).put(now - 12 * m))))
+                        .put(new JSONObject().put("name", "Saniya").put("online", false).put("last", 0).put("login", now - 2 * 1440 * m).put("minutes", 0).put("times", new JSONArray()))
+                        .put(new JSONObject().put("name", "Ansh").put("online", false).put("last", 0).put("login", 0).put("minutes", 0).put("off", true).put("times", new JSONArray()))));
                 }
                 case "/api/admin/compare": {
                     compareCalls.add(query);
