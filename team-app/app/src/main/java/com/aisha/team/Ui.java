@@ -108,8 +108,15 @@ final class Ui {
         } catch (Exception e) { return 0; }
     }
 
-    private static String fmt(String pattern, long t) { SimpleDateFormat f = new SimpleDateFormat(pattern, new Locale("en", "IN")); f.setTimeZone(IST); return f.format(new Date(t)); }
+    // v6.0: one formatter per pattern and thread (before: a new one for every row, thousands per refresh).
+    private static final ThreadLocal<java.util.HashMap<String, SimpleDateFormat>> FMT = ThreadLocal.withInitial(java.util.HashMap::new);
+    private static String fmt(String pattern, long t) {
+        SimpleDateFormat f = FMT.get().get(pattern);
+        if (f == null) { f = new SimpleDateFormat(pattern, new Locale("en", "IN")); f.setTimeZone(IST); FMT.get().put(pattern, f); }
+        return f.format(new Date(t));
+    }
     static String day(long t) { return fmt("yyyy-MM-dd", t); }
+    static String at(String pattern, long t) { return fmt(pattern, t); }
     static String time(long t) { return t == 0 ? "" : fmt("h:mm a", t).toLowerCase(Locale.ROOT); }
 
     static String listTime(long t) {

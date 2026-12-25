@@ -54,6 +54,14 @@ public class AppFlowTest {
         // The list defaults to "This month"; tests use all dates so they pass on any day (also the 1st of a month).
         ListActivity.DEFAULT_DATE = "any";
     }
+    /** Ashish Team v6.0: Messages is one button with three choices. */
+    private void messages(View ar, int which, String old) {
+        if (!BuildConfig.IS_AAROHI) { findText(ar, old).performClick(); return; }
+        for (View v : allViews(ar)) if ("Messages".contentEquals(String.valueOf(v.getContentDescription()))) { v.performClick(); break; }
+        shadowOf(Looper.getMainLooper()).idle();
+        ((AlertDialog) ShadowAlertDialog.getLatestDialog()).getListView().performItemClick(null, which, which);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
     @After public void tearDown() { server.stop(); }
 
     private static void waitFor(String what, BooleanSupplier ok) throws Exception {
@@ -502,8 +510,8 @@ public class AppFlowTest {
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").apply();
         ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         View ar = ac.get().getWindow().getDecorView();
-        waitFor("admin loaded", () -> findText(ar, BuildConfig.IS_AAROHI ? "Payment message badlo" : "Payment messages") != null);
-        findText(ar, BuildConfig.IS_AAROHI ? "Payment message badlo" : "Payment messages").performClick();
+        waitFor("admin loaded", () -> findText(ar, BuildConfig.IS_AAROHI ? "Messages" : "Payment messages") != null);
+        messages(ar, 2, "Payment messages");
         waitFor("app list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing() && findText(ShadowAlertDialog.getLatestDialog().getWindow().getDecorView(), "⚙️") != null);
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         l.getListView().performItemClick(null, 1, 1); // Angel
@@ -689,6 +697,10 @@ public class AppFlowTest {
             {
                 // v2.7 / v3.3: the list opens on its own dark screen (both apps)
             Intent li = shadowOf(ac.get()).getNextStartedActivity();
+            if (BuildConfig.IS_AAROHI) { // v6.0: the big number opens the comparison; its button opens this list
+                assertEquals("compare", li.getStringExtra("mode"));
+                li = new Intent(ctx, AdminListActivity.class).putExtra("key", "accounts").putExtra("title", "Account open").putExtra("range", "today").putExtra("count", 2).putExtra("query", "range=today");
+            }
             assertEquals(AdminListActivity.class.getName(), li.getComponent().getClassName());
             assertEquals("accounts", li.getStringExtra("key"));
             ActivityController<AdminListActivity> lc = Robolectric.buildActivity(AdminListActivity.class, li).setup();
@@ -726,7 +738,7 @@ public class AppFlowTest {
         assertEquals(2, call.getJSONArray("members").length());
         }
         // Bonus message: paste → Check (dry) → Bhejo → Pakka → send
-        findText(ar, BuildConfig.IS_AAROHI ? "Message bhejo" : Ui.t("Send bonus", "Bonus message bhejo")).performClick();
+        messages(ar, 0, Ui.t("Send bonus", "Bonus message bhejo"));
         AlertDialog b1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         EditText nums = null; for (TextView t : texts(b1.getWindow().getDecorView())) if (t instanceof EditText && nums == null) nums = (EditText) t; // first box = numbers
         nums.setText("+91 98765 11111\n9876522222, 919876533333");
@@ -750,7 +762,7 @@ public class AppFlowTest {
         if (BuildConfig.V2) {
             // v2.0: custom message — own text to the pasted numbers
             shadowOf(android.os.Looper.getMainLooper()).idle();
-            findText(ar, BuildConfig.IS_AAROHI ? "Message bhejo" : "Send bonus").performClick();
+            messages(ar, 1, "Send bonus");
             AlertDialog c1 = (AlertDialog) ShadowAlertDialog.getLatestDialog();
             List<EditText> eds = new ArrayList<>(); for (TextView t : texts(c1.getWindow().getDecorView())) if (t instanceof EditText) eds.add((EditText) t);
             eds.get(0).setText("9876511111");

@@ -38,6 +38,7 @@ public class TeamActivity extends Activity {
     private JSONArray members = new JSONArray();
 
     @Override protected void onResume() { super.onResume(); Ui.use(this); }
+    @Override public void finish() { super.finish(); Fx.out(this); }
     private int dp(float v) { return Ui.dp(this, v); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
@@ -128,12 +129,9 @@ public class TeamActivity extends Activity {
         main.setEnabled(on);
     }
 
-    private TextView avatar(String name) {
-        TextView av = Ui.text(this, Ui.initials(name), 14, 0xFFFFFFFF, true);
-        av.setGravity(Gravity.CENTER);
-        av.setBackground(Ui.vgrad(this, 0xFF3B82FF, 0xFF1D4ED8, 0, 20));
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(dp(40), dp(40)); al.rightMargin = dp(12);
-        av.setLayoutParams(al);
+    private View avatar(String name) {
+        View av = Fx.avatar(this, name, name, 40);
+        ((LinearLayout.LayoutParams) av.getLayoutParams()).rightMargin = dp(12);
         return av;
     }
     private LinearLayout card() {

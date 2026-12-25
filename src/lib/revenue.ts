@@ -106,15 +106,15 @@ export async function saveDayFix(day: string, fix: DayFix, by: string) {
 
 // ---------- Ashish Team v4.0 (25 Dec 2026): the same numbers as the Revenue page, worked out on the server for the app ----------
 
-export type AppRevenue = { app: string; opened: number; reported: number; traded: number; rs: number };
-export type RevenueView = { total: number; opened: number; apps: AppRevenue[]; days: { d: string; opened: number; rs: number }[] };
+export type AppRevenue = { app: string; opened: number; reported: number; traded: number; rs: number; tradeRs: number };
+export type RevenueView = { total: number; tradeRs: number; opened: number; apps: AppRevenue[]; days: { d: string; opened: number; rs: number }[] };
 
 /** Same formula as calc() in src/app/revenue/page.tsx. */
 function dayApp(opened: number, r?: AppRate, f?: DayFix[string]) {
   const o = f?.opened ?? opened;
   const rep = f?.reported ?? (o * (r?.report || 0)) / 100;
   const tr = Math.min(rep, f?.traded ?? (rep * (r?.trade || 0)) / 100);
-  return { opened: o, reported: rep, traded: tr, rs: tr * (r?.tradeRs || 0) + (rep - tr) * (r?.nonTradeRs || 0) };
+  return { opened: o, reported: rep, traded: tr, tradeRs: tr * (r?.tradeRs || 0), rs: tr * (r?.tradeRs || 0) + (rep - tr) * (r?.nonTradeRs || 0) };
 }
 
 export function computeRevenue(r: Range, counts: Record<string, Record<string, number>>, rates: AppRate[], fixes: Record<string, DayFix>): RevenueView {
@@ -123,14 +123,14 @@ export function computeRevenue(r: Range, counts: Record<string, Record<string, n
     const d = new Date(t).toISOString().slice(0, 10), day = { d, opened: 0, rs: 0 };
     for (const app of new Set([...Object.keys(counts[d] || {}), ...Object.keys(fixes[d] || {})])) {
       const c = dayApp(counts[d]?.[app] || 0, rate.get(app), fixes[d]?.[app]);
-      const s = sum.get(app) || { app, opened: 0, reported: 0, traded: 0, rs: 0 };
-      s.opened += c.opened; s.reported += c.reported; s.traded += c.traded; s.rs += c.rs; sum.set(app, s);
+      const s = sum.get(app) || { app, opened: 0, reported: 0, traded: 0, rs: 0, tradeRs: 0 };
+      s.opened += c.opened; s.reported += c.reported; s.traded += c.traded; s.rs += c.rs; s.tradeRs += c.tradeRs; sum.set(app, s);
       day.opened += c.opened; day.rs += c.rs;
     }
     days.push(day);
   }
   const apps = [...sum.values()].filter(a => a.opened || a.rs).sort((a, b) => b.rs - a.rs || b.opened - a.opened);
-  return { total: apps.reduce((n, a) => n + a.rs, 0), opened: apps.reduce((n, a) => n + a.opened, 0), apps, days };
+  return { total: apps.reduce((n, a) => n + a.rs, 0), tradeRs: apps.reduce((n, a) => n + a.tradeRs, 0), opened: apps.reduce((n, a) => n + a.opened, 0), apps, days };
 }
 
 /** Accounts goal per day (water card on the app's home). */

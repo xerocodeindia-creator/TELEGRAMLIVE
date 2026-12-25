@@ -43,7 +43,8 @@ android {
             // v3.3 (versionCode 22, 24 Dec 2026): dark look for the admin (black, dark tiles, blue accent, like Team Dhruv v2.7) + clean list screen (search, app chips, call / WhatsApp / copy, copy all); expired admin login opens login.
             // v4.0 (versionCode 23, 25 Dec 2026): navy + ocean admin look, water goal card, who did how many (Angel / Choice / Total), Revenue screen behind its own password, Excel per member with day choice.
             // v5.0 (versionCode 24, 25 Dec 2026): blue-black look, leaderboard, transfer / give users screens, Excel of one list, Team IDs screen, all dates in one answer.
-            versionCode 24; versionName "5.0"
+            // v6.0 (versionCode 25, 25 Dec 2026): new admin home (clock, water card, forecast, trade messages per app, alerts, photos, transfer history), chats open from the phone at once, Refresh button.
+            versionCode 25; versionName "6.0"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"Ashish Team"'

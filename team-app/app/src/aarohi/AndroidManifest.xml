@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ashish Team v6.0 (25 Dec 2026): admin alerts as phone notifications, photo and tools screens. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <application>
+        <activity android:name=".MoreActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <service android:name=".Alerts$Job" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <receiver android:name=".Alerts$Rx" android:exported="false" />
+    </application>
+</manifest>

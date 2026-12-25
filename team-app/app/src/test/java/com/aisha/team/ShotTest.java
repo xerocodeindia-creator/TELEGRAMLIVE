@@ -53,9 +53,10 @@ public class ShotTest {
         org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         AdminActivity a = ac.get(); View r = a.getWindow().getDecorView(); idle(30);
         assertEquals("one request brings all four ranges", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
-        for (String t : new String[]{ "Accounts khule", "683 baaki", "Goal 700", "Upstox", "Leaderboard", "Roz kitne trade hue", "Sab members ka total", "Interested", "Users baanto", "Open users", "All apps" }) assertNotNull(t, find(r, t));
+        for (String t : new String[]{ "Account open", " / 700", "Yesterday till", "407", "Expected till 12 AM", "790", "Today account opening journey", "Upstox", "New leads", "Number diya", "Account khola", "Trade message", "5paisa", "Quick actions", "Transfer chats", "Messages", "Leaderboard", "Users baanto", "Open users", "All apps", "Live" }) assertNotNull(t, find(r, t));
         assertNull("removed", find(r, "Accounts by task")); assertNull(find(r, "Excel report")); assertNull("only live apps", find(r, "Bajaj"));
-        assertTrue(count(r, "Funds") >= 4 && count(r, "Not int") >= 4 && count(r, "Done") >= 4);
+        assertTrue(count(r, "Funds") == 2 && count(r, "Done") == 2);
+        idle(40); assertEquals("water and clock do not ask the server", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         // Ashu 30 + 20 = 50 trades is first, Rahul 7 + 21 = 28.
         java.util.List<String> texts = new java.util.ArrayList<>(); for (TextView t : tv(r)) texts.add(t.getText().toString());
         assertTrue(texts.indexOf("Ashu") < texts.indexOf("Rahul")); assertTrue(texts.contains("50")); assertTrue(texts.contains("28"));
@@ -68,10 +69,18 @@ public class ShotTest {
         }
         find(r, "50").performClick();
         Intent li = next(a); assertEquals("member:Ashu:done", li.getStringExtra("key")); assertEquals("range=today", li.getStringExtra("query"));
-        // The leaderboard has its own dates; the page stays on Today.
-        desc(r, "Leaderboard Yesterday").performClick(); idle(3);
-        assertNotNull(find(r, "93")); find(r, "93").performClick();
+        // The page dates move everything; a list opened then has the same dates.
+        find(r, "Yesterday").performClick(); idle(3);
+        assertNull("only today has a forecast", find(r, "Expected till"));
+        find(r, "93").performClick();
         li = next(a); assertEquals("range=yesterday", li.getStringExtra("query")); assertEquals("member:Rahul:done:choice", li.getStringExtra("key"));
+        find(r, "78").performClick(); assertEquals("msg:sent:angel", next(a).getStringExtra("key"));
+        find(r, "Today").performClick(); idle(3);
+        desc(r, "Alerts").performClick(); assertEquals("alerts", next(a).getStringExtra("mode"));
+        desc(r, "My photo").performClick(); assertEquals("profile", next(a).getStringExtra("mode"));
+        desc(r, "Transfer chats").performClick(); idle(2); dialog().getListView().performItemClick(null, 2, 2); idle(2); assertEquals("history", next(a).getStringExtra("mode"));
+        int asked = (int) server.log.stream().filter(x -> x.contains("/api/admin/stats")).count();
+        desc(r, "Refresh").performClick(); idle(15); assertEquals(asked + 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         desc(r, "Chats of Rahul").performClick(); li = next(a); assertEquals(ListActivity.class.getName(), li.getComponent().getClassName()); assertEquals("Rahul", li.getStringExtra("asMember"));
         desc(r, "Transfer from Rahul").performClick(); li = next(a); assertEquals("transfer", li.getStringExtra("mode")); assertEquals("Rahul", li.getStringExtra("member"));
         // Custom dates reach the server.
@@ -172,10 +181,10 @@ public class ShotTest {
         desc(r, "Accounts Excel").performClick(); idle(3); desc(dialog().getWindow().getDecorView(), "Excel Choose one day").performClick(); idle(3);
         android.app.DatePickerDialog p = (android.app.DatePickerDialog) dialog(); p.updateDate(2026, 11, 5); p.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertEquals("range=custom&from=2026-12-05&to=2026-12-05&key=accounts&title=Accounts", server.reportCalls.get(2));
-        find(r, "Goal 700").performClick(); idle(3);
+        find(r, " / 700").performClick(); idle(3);
         for (TextView t : tv(dialog().getWindow().getDecorView())) if (t instanceof EditText) t.setText("900");
         dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(30);
-        assertEquals(900, server.goal); assertNotNull(find(r, "Goal 900"));
+        assertEquals(900, server.goal); assertNotNull(find(r, " / 900"));
 
         desc(r, "Revenue").performClick();
         android.content.Intent ri = Shadows.shadowOf(a).getNextStartedActivity(); while (ri != null && ri.getComponent() == null) ri = Shadows.shadowOf(a).getNextStartedActivity();
@@ -186,7 +195,7 @@ public class ShotTest {
         type(rv, "111111"); idle(15);
         assertNotNull(find(rv, "Wrong password. 4 tries left")); assertNull(find(rv, "₹")); assertEquals("", Api.revenueToken);
         type(rv, "246810"); idle(25);
-        assertNotNull(find(rv, "₹74,020")); assertNotNull(find(rv, "₹25,638")); assertNotNull(find(rv, "from 695 accounts"));
+        assertNotNull(find(rv, "₹74,020")); assertNotNull(find(rv, "₹25,638")); assertNotNull(find(rv, "from 695 accounts")); assertNotNull(find(rv, "Till 12 AM: about ₹91,000")); assertNotNull(find(rv, "₹31,020"));
         if (out != null) v0(rv, 720, 1500, out + "/revenue.png");
         desc(rv, "Edit rates or password").performClick(); idle(3); dialog().getListView().performItemClick(null, 0, 0); idle(3); dialog().getListView().performItemClick(null, 1, 1); idle(3);
         java.util.List<EditText> f = new java.util.ArrayList<>(); for (TextView t : tv(dialog().getWindow().getDecorView())) if (t instanceof EditText) f.add((EditText) t);
@@ -196,6 +205,50 @@ public class ShotTest {
         rc.pause().stop(); assertTrue("closes when left", rc.get().isFinishing()); rc.destroy(); assertEquals("password needed again", "", Api.revenueToken);
         assertEquals("₹12,34,567", RevenueActivity.rs(1234567)); assertEquals("₹999", RevenueActivity.rs(999));
     }
+
+    /** v6.0: a chat is on the phone before it is tapped, the photo shows at once, Refresh is next to the name for the team too. */
+    @Test public void fastChat() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR");
+        FakeServer server = new FakeServer(); login(server, ctx); ListActivity.DEFAULT_DATE = "any";
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "member").putString("member", "Rahul").apply();
+        ListActivity l = Robolectric.buildActivity(ListActivity.class).setup().get(); View r = l.getWindow().getDecorView();
+        save(r, "/dev/null"); idle(40); save(r, "/dev/null"); Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(300)); idle(20);
+        assertNotNull(find(r, "Rahul")); assertNotNull(desc(r, "Refresh"));
+        assertFalse(server.chatCalls.isEmpty()); assertNotNull("on the phone before the tap", Api.cachedChat(ctx, "111"));
+        if (out != null) save(r, out + "/agent_list.png");
+        int n = (int) server.log.stream().filter(x -> x.contains("/api/tq")).count();
+        desc(r, "Refresh").performClick(); idle(10); assertTrue(server.log.stream().filter(x -> x.contains("/api/tq?fresh=1")).count() >= 1);
+        assertNotNull(find(r, "Updated ✓"));
+        Api.DISK.submit(() -> { }).get(); Api.chatCache.clear(); assertNotNull("kept as a file", Api.cachedChat(ctx, "111"));
+        ChatActivity c = Robolectric.buildActivity(ChatActivity.class, new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "")).create().get();
+        ListView lv = (ListView) lists(c.getWindow().getDecorView()); assertEquals("messages there before any answer", 2, lv.getAdapter().getCount());
+        Api.clearSession(ctx); Api.DISK.submit(() -> { }).get(); assertNull("log out leaves nothing", Api.cachedChat(ctx, "111"));
+        JSONObject old = new JSONObject("{\"messages\":[{\"id\":1},{\"id\":2}]}"), part = new JSONObject("{\"part\":true,\"messages\":[{\"id\":2},{\"id\":5}]}"), gap = new JSONObject("{\"messages\":[{\"id\":7}]}");
+        assertEquals(3, Api.merge(old, part).getJSONArray("messages").length()); assertSame(gap, Api.merge(old, gap)); assertSame(old, Api.merge(old, new JSONObject("{\"messages\":[{\"id\":2}]}"))); assertSame(part, Api.merge(null, part));
+    }
+    private static View lists(View v) { if (v instanceof ListView) return v; if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { View x = lists(((ViewGroup) v).getChildAt(i)); if (x != null) return x; } return null; }
+
+    /** v6.0: compare, alerts, transfer history, my photo. */
+    @Test public void moreScreens() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR");
+        FakeServer server = new FakeServer(); login(server, ctx);
+        server.alertSet = new JSONObject("{\"telegram\":false,\"goal\":true,\"links\":true,\"timed\":[{\"id\":\"a\",\"time\":\"18:00\",\"text\":\"\",\"count\":true,\"daily\":true,\"on\":true}]}");
+        View r = more(ctx, "compare"); assertNotNull(find(r, "488")); assertNotNull(find(r, "1,932 new leads, 227 of them opened an account (12%)")); if (out != null) v0(r, 720, 1500, out + "/compare.png");
+        r = more(ctx, "history"); assertNotNull(find(r, "12 chats")); assertNotNull(find(r, "New users")); if (out != null) v0(r, 720, 1100, out + "/history.png");
+        r = more(ctx, "alerts"); assertNotNull(find(r, "6:00 PM")); assertNotNull(find(r, "Goal complete 🎯"));
+        assertEquals("shown on the phone", 1, Shadows.shadowOf((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).size());
+        assertNotNull("clock set for 6 PM", Shadows.shadowOf((android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE)).getNextScheduledAlarm());
+        if (out != null) v0(r, 720, 1600, out + "/alerts.png");
+        desc(r, "Delete alert 18:00").performClick(); idle(15); assertEquals(0, server.alertSet.getJSONArray("timed").length());
+        long six = Alerts.nextAt(new JSONObject("{\"timed\":[{\"time\":\"18:00\",\"daily\":true}]}"), 1766665800000L); // 25 Dec 2025 6:00 PM exactly → the next day
+        assertEquals("18:00", Ui.at("HH:mm", six)); assertTrue(six > 1766665800000L);
+        r = more(ctx, "profile"); assertNotNull(find(r, "Gallery")); assertNotNull(find(r, "Remove photo")); if (out != null) v0(r, 720, 1200, out + "/profile.png");
+        Bitmap b = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF336699);
+        MoreActivity.Crop cr = new MoreActivity.Crop(ctx, b); cr.layout(0, 0, 500, 400); Bitmap o = cr.result(320); assertEquals(320, o.getWidth()); assertEquals(0xFF336699, o.getPixel(2, 2)); assertEquals(0xFF336699, o.getPixel(317, 317));
+    }
+    private static View more(Context ctx, String mode) throws Exception { MoreActivity m = Robolectric.buildActivity(MoreActivity.class, new Intent(ctx, MoreActivity.class).putExtra("mode", mode)).setup().get(); idle(25); return m.getWindow().getDecorView(); }
 
     private static void v0(View v, int w, int h, String f) throws Exception {
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h);

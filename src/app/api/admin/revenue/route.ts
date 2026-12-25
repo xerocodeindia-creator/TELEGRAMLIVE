@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders, reqHost } from "@/lib/auth";
 import { rangeFor, loadData, istDay } from "@/lib/admin-data";
 import { REVENUE_ON, cleanRates, computeRevenue, countByDay, loadSettings, saveRates } from "@/lib/revenue";
+import { pace } from "@/lib/pace";
 import { checkPin, goodPin, goodRevenueToken, makeRevenueToken, savePin } from "@/lib/revenue-pin";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,10 @@ export async function GET(req: Request) {
     const week = istDay(Date.parse(r.to + "T12:00:00Z") - 6 * 86400000), wide = { ...r, from: week < r.from ? week : r.from };
     const [d, set] = await Promise.all([loadData(wide), loadSettings(wide)]);
     const counts = countByDay(d.clients, wide), v = computeRevenue(r, counts, set.rates, set.fixes);
-    return NextResponse.json({ range: r, total: v.total, opened: v.opened, apps: v.apps, days: computeRevenue({ ...r, from: week }, counts, set.rates, set.fixes).days, rates: set.rates }, { headers: privateJsonHeaders });
+    // v6.0: today only, about how much by 12 AM = the same money per account for the accounts expected by midnight.
+    const day = istDay(Date.now()), p = r.from === day && r.to === day && v.opened ? await pace().catch(() => null) : null;
+    const till = p ? Math.round(v.total * Math.max(1, p.expected / v.opened)) : undefined;
+    return NextResponse.json({ range: r, total: v.total, tradeRs: v.tradeRs, till, opened: v.opened, apps: v.apps, days: computeRevenue({ ...r, from: week }, counts, set.rates, set.fixes).days, rates: set.rates }, { headers: privateJsonHeaders });
   } catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }
 

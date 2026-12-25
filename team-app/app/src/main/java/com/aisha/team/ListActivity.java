@@ -36,6 +36,15 @@ public class ListActivity extends Activity {
     private EditText search;
     private Adapter adapter;
     private boolean loading;
+    private int asked;
+    private Fx.Refresh refresh;
+    private FrameLayout face;
+    private ListView list;
+    /** The list as last shown, kept in memory: the screen is never empty when it is opened again. */
+    static List<User> lastUsers;
+    private String lastText = "";
+    private final java.util.Map<String, Long> ready = new java.util.HashMap<>(); // chats whose newest messages are on the phone
+    private final Runnable preloadRun = this::preload;
     // Filter chips: key → label. "all" clears the filter.
     private static final String[][] FILTERS = BuildConfig.TEAM_ADMIN
         ? new String[][] { {"all", Ui.t("All", "Sab")}, {"unread", "Unread"}, {"bonus1", Ui.t("No reply", "Reply nahi")}, {"bonus2", Ui.t("Replied", "Reply aaya")}, {"angel", "Angel One"}, {"choice", "Choice FinX"}, {"hdfc", "HDFC SKY"} }
@@ -78,6 +87,8 @@ public class ListActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         Ui.root(root);
+
+        if (BuildConfig.IS_AAROHI) root.addView(nameRow()); // v6.0: photo, name and the big Refresh button at the very top
 
         // Row 1: search + Filter + logout (compact).
         LinearLayout top = new LinearLayout(this);
@@ -165,7 +176,7 @@ public class ListActivity extends Activity {
         info.addView(clearBtn);
         root.addView(info);
 
-        ListView list = new ListView(this);
+        list = new ListView(this);
         list.setDivider(null);
         list.setSelector(android.R.color.transparent);
         adapter = new Adapter();
@@ -176,23 +187,25 @@ public class ListActivity extends Activity {
             Intent i = new Intent(this, ChatActivity.class);
             i.putExtra("id", u.id); i.putExtra("name", u.name); i.putExtra("phone", u.phone); i.putExtra("apps", u.apps);
             i.putExtra("tradeStatus", u.tradeStatus); i.putExtra("tradeBy", u.tradeBy); i.putExtra("tradeAt", u.tradeAt); i.putExtra("tradeCampaign", u.tradeCampaign); i.putExtra("trades", u.trades);
-            startActivity(i);
+            startActivity(i); Fx.in(this);
+        });
+        if (BuildConfig.IS_AAROHI) list.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
+            public void onScrollStateChanged(android.widget.AbsListView v, int st) { if (st == SCROLL_STATE_IDLE) preloadSoon(); }
+            public void onScroll(android.widget.AbsListView v, int a, int b2, int n) { }
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        // Show the last saved list at once; the live list replaces it a moment later.
-        if (asMember == null) { try { String c = Api.cachedList(this); if (!c.isEmpty()) apply(new JSONObject(c)); } catch (Exception ignored) { } }
+        // Show the last list at once (memory, else the saved file); the live list replaces it a moment later.
+        if (lastUsers != null) showUsers(new ArrayList<>(lastUsers), true);
         else {
-            // His users from the full list this phone already has, so the screen is not empty while loading.
-            try {
-                String c = Api.cachedList(this);
-                if (BuildConfig.IS_AAROHI && !c.isEmpty()) {
-                    JSONArray in = new JSONObject(c).optJSONArray("users"), his = new JSONArray();
-                    for (int i = 0; in != null && i < in.length(); i++) if (in.optJSONObject(i).optString("assignedTo").equalsIgnoreCase(asMember)) his.put(in.optJSONObject(i));
-                    apply(new JSONObject().put("users", his));
-                }
-            } catch (Exception ignored) { }
-            status.setText("👁 " + asMember + "'s chats — loading…"); search.setHint("👁 " + asMember + "'s chats · search"); }
+            final android.content.Context app = getApplicationContext();
+            Api.IO.execute(() -> { try {
+                String c = Api.cachedList(app); if (c.isEmpty()) return;
+                List<User> l = parse(new JSONObject(c));
+                Api.MAIN.post(() -> { if (all.isEmpty() && !isFinishing()) showUsers(l, true); });
+            } catch (Exception ignored) { } });
+        }
+        if (asMember != null) { status.setText("👁 " + asMember + "'s chats — loading…"); search.setHint("👁 " + asMember + "'s chats · search"); }
         filter();
         if (Api.memberName(this).isEmpty()) askMemberName();
     }
@@ -200,7 +213,7 @@ public class ListActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Ui.look(false);
-        if (!Api.hasSession(this)) return;
+        if (!Api.hasSession(this)) { if (!isFinishing()) { startActivity(new Intent(this, LoginActivity.class)); finish(); } return; }
         boolean moved = false;
         for (User u : all) {
             Object[] sent = Api.lastSent.get(u.id);
@@ -209,7 +222,50 @@ public class ListActivity extends Activity {
         if (moved) { java.util.Collections.sort(all, (x, y) -> Long.compare(y.lastTime, x.lastTime)); filter(); }
         Api.MAIN.removeCallbacks(tick); tick.run();
     }
-    @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); }
+    @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(preloadRun); }
+
+    private LinearLayout nameRow() {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 10), 0);
+        face = new FrameLayout(this);
+        r.addView(face);
+        String me = Api.memberName(this).trim();
+        TextView n = Ui.text(this, asMember != null ? asMember + "'s chats" : Api.isMaster(this) ? "All chats" : me, 19, Ui.TEXT, true);
+        n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END); n.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 8), 0);
+        r.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
+        refresh = new Fx.Refresh(this, 0xFF2563EB, () -> { Api.needFresh = true; loading = false; ready.clear(); lastText = ""; load(); loadPhotos(); });
+        r.addView(refresh);
+        paintFace(); loadPhotos();
+        return r;
+    }
+    private void paintFace() {
+        if (face == null) return;
+        String me = Api.memberName(this).trim();
+        face.removeAllViews();
+        face.addView(asMember != null ? Fx.avatar(this, asMember, asMember, 44) : Fx.avatar(this, Fx.mine(this), me.isEmpty() ? "Admin" : me, 44));
+        face.setContentDescription("My photo");
+        if (asMember == null) face.setOnClickListener(v -> { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "profile")); Fx.in(this); });
+    }
+    private void loadPhotos() {
+        Api.get(this, "/api/photo", new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (isFinishing() || j.optJSONObject("photos") == null) return; Fx.versions(ListActivity.this, j.optJSONObject("photos")); paintFace(); }
+            public void fail(Exception e) { }
+        });
+    }
+
+    private void preloadSoon() { if (!BuildConfig.IS_AAROHI) return; Api.MAIN.removeCallbacks(preloadRun); Api.MAIN.postDelayed(preloadRun, 120); }
+    /** Brings the last messages of the chats on the screen (and the next ones) to the phone before he taps them. */
+    private void preload() {
+        List<String> ids = new ArrayList<>();
+        int from = Math.max(0, list.getFirstVisiblePosition() - 10), to = Math.min(shown.size(), Math.max(from + 45, list.getLastVisiblePosition() + 25));
+        for (int i = from; i < to && ids.size() < 50; i++) {
+            User u = shown.get(i); Long at = ready.get(u.id);
+            if (u.locked || (at != null && at >= u.lastTime)) continue;
+            ready.put(u.id, u.lastTime); ids.add(u.id);
+        }
+        if (!ids.isEmpty()) Api.preload(this, ids);
+    }
 
     private void load() {
         if (loading) return;
@@ -220,25 +276,61 @@ public class ListActivity extends Activity {
         if (asMember != null) q += "&as=" + android.net.Uri.encode(asMember);
         String path = Api.needFresh ? "/api/tq?fresh=1" + (q.isEmpty() ? "" : "&" + q) : "/api/tq" + (q.isEmpty() ? "" : "?" + q);
         Api.needFresh = false;
-        Api.get(this, path, new Api.Done<JSONObject>() {
-            public void ok(JSONObject j) {
+        final int mine = ++asked;
+        final String before = lastText;
+        final android.content.Context app = getApplicationContext();
+        // Read, compare and prepare away from the screen thread; when nothing changed nothing is drawn (v6.0).
+        Api.work(this, path, j -> {
+            JSONObject me = j.optJSONObject("me");
+            Loaded l = new Loaded(); l.target = me == null ? -1 : me.optInt("target", 0);
+            j.remove("serverTime"); j.remove("readAt");
+            l.text = j.toString();
+            if (l.text.equals(before)) return l;
+            if (asMember == null) Api.saveList(app, l.text);
+            l.users = parse(j);
+            return l;
+        }, new Api.Done<Loaded>() {
+            public void ok(Loaded l) {
+                if (mine != asked || isFinishing()) return;
                 loading = false;
-                if (asMember == null) Api.saveList(ListActivity.this, j.toString());
-                apply(j);
+                if (refresh != null) refresh.done(true);
+                if (l.target >= 0) target = l.target;
+                if (l.users == null) { filterStatus(); return; }
+                lastText = l.text;
+                showUsers(l.users, false);
             }
             public void fail(Exception e) {
+                if (mine != asked) return;
                 loading = false;
+                if (refresh != null) refresh.done(false);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ListActivity.this, LoginActivity.class)); finish(); return; }
                 status.setText(Ui.t("Could not load: ", "Load nahi hua: ") + e.getMessage() + Ui.t(" — retrying", " — dobara try ho raha hai"));
             }
         });
     }
+    private static class Loaded { String text; List<User> users; int target; }
+    private void filterStatus() { if (status.getText().toString().startsWith("Could not load") || status.getText().toString().startsWith("Load nahi")) filter(); }
 
-    private void apply(JSONObject j) {
-                JSONObject me = j.optJSONObject("me");
-                if (me != null) target = me.optInt("target", 0);
+    private void showUsers(List<User> l, boolean saved) {
+        all.clear();
+        for (User u : l) {
+            if (saved && asMember != null && !u.assignedTo.equalsIgnoreCase(asMember)) continue; // his users from the full list
+            Object[] sent = Api.lastSent.get(u.id);
+            if (sent != null) { // a reply just sent from this phone counts at once, even before the server has it
+                long t = (Long) sent[0];
+                if (t > u.lastTime) { u.lastTime = t; u.preview = "You: " + sent[1]; u.unread = 0; } else if (!saved) Api.lastSent.remove(u.id);
+            }
+            all.add(u);
+        }
+        if (asMember == null && !saved) lastUsers = new ArrayList<>(l);
+        // Same order as the web dashboard: most recent message first.
+        java.util.Collections.sort(all, (x, y) -> Long.compare(y.lastTime, x.lastTime));
+        filter();
+    }
+
+    private List<User> parse(JSONObject j) {
+                List<User> all = new ArrayList<>();
                 JSONArray arr = j.optJSONArray("users");
-                all.clear();
                 for (int i = 0; arr != null && i < arr.length(); i++) {
                     JSONObject o = arr.optJSONObject(i);
                     User u = new User();
@@ -263,18 +355,9 @@ public class ListActivity extends Activity {
                     u.tradeAt = Ui.parse(o.optString("tradeStatusAt"));
                     u.locked = o.optBoolean("locked") && Api.isMember(this);
                     u.assignedTo = o.optString("assignedTo");
-                    // A reply just sent from this phone counts at once, even before the server has it.
-                    Object[] sent = Api.lastSent.get(u.id);
-                    if (sent != null) {
-                        long t = (Long) sent[0];
-                        if (t > u.lastTime) { u.lastTime = t; u.preview = "You: " + sent[1]; u.unread = 0; }
-                        else Api.lastSent.remove(u.id);
-                    }
                     all.add(u);
                 }
-                // Same order as the web dashboard: most recent message first.
-                java.util.Collections.sort(all, (x, y) -> Long.compare(y.lastTime, x.lastTime));
-                filter();
+                return all;
     }
 
     private boolean matches(User u, String key) {
@@ -427,6 +510,7 @@ public class ListActivity extends Activity {
         }
         updateBanner();
         adapter.notifyDataSetChanged();
+        preloadSoon();
     }
 
     /** Member's own score for the chosen date filter (counted on the Done time), plus today vs target. */

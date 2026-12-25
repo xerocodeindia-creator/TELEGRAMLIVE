@@ -45,7 +45,7 @@ public class ChatActivity extends Activity {
     /** Name of the "no status yet" list: Ashish Team calls it Activate (bonus users), Team Dhruv Trade Qualified. */
     static final String LIST = BuildConfig.TEAM_ADMIN ? "Activate" : "Trade Qualified";
 
-    static class Msg { long id; String dir, text, fileId, status; long time; boolean dayLabel, pending, photo; long keepUntil; }
+    static class Msg { long id; String dir, text, fileId, status; long time; boolean dayLabel, pending, photo; long keepUntil; Bitmap bmp; }
 
     private String chatId, name, tradeStatus, tradeBy;
     private long tradeAt;
@@ -56,7 +56,9 @@ public class ChatActivity extends Activity {
     private EditText input;
     private TextView sendBtn, info;
     private long lastSig = -1;
-    private boolean loading;
+    private boolean loading, atEnd;
+    private int asked; // answers of an older request are not used after Refresh
+    private View turn;
     private final Runnable tick = new Runnable() { public void run() { load(); Api.MAIN.postDelayed(this, 3000); } };
 
     @Override
@@ -97,6 +99,14 @@ public class ChatActivity extends Activity {
             call.setPadding(p, 0, Ui.dp(this, 4), 0);
             call.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone))));
             top.addView(call);
+        }
+        if (BuildConfig.IS_AAROHI) {
+            LinearLayout rf = Glass.circle(this, "refresh", 0xFF26344E, 0xFFFFFFFF, 42);
+            ((LinearLayout.LayoutParams) rf.getLayoutParams()).leftMargin = Ui.dp(this, 10);
+            rf.setContentDescription("Refresh chat");
+            turn = rf.getChildAt(0);
+            rf.setOnClickListener(v -> { Fx.spin(turn); loading = false; lastSig = -1; load(); });
+            top.addView(rf);
         }
         root.addView(top);
 
@@ -150,12 +160,15 @@ public class ChatActivity extends Activity {
         root.addView(bar);
         setContentView(root);
         // Chat opened before: show it at once, the live history replaces it a moment later.
-        JSONObject cached = Api.chatCache.get(chatId);
+        JSONObject cached = Api.cachedChat(this, chatId);
+        atEnd = true;
         if (cached != null) { applyMsgs(cached); list.setSelection(Math.max(0, items.size() - 1)); }
     }
 
     @Override protected void onResume() { super.onResume(); Api.MAIN.removeCallbacks(tick); tick.run(); }
     @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); }
+
+    @Override public void finish() { super.finish(); Fx.out(this); }
 
     private TextView actionButton(String label, int color, Runnable onClick) {
         TextView b = Ui.text(this, label, 14, 0xFFFFFFFF, true);
@@ -364,20 +377,30 @@ public class ChatActivity extends Activity {
     private void load() {
         if (loading) return;
         loading = true;
-        Api.get(this, "/api/messages?chatId=" + Api.enc(chatId), new Api.Done<JSONObject>() {
+        final int mine = ++asked;
+        Api.open(this, "/api/messages?chatId=" + Api.enc(chatId), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
+                if (mine != asked) return;
                 loading = false;
-                Api.chatCache.put(chatId, j);
+                if (turn != null) Fx.stop(turn);
+                Api.keepChat(ChatActivity.this, chatId, j);
                 applyMsgs(j);
+                // The first full answer puts older messages above: stay on the newest one.
+                if (atEnd) { atEnd = false; list.setSelection(Math.max(0, items.size() - 1)); }
             }
             public void fail(Exception e) {
+                if (mine != asked) return;
                 loading = false;
+                if (turn != null) Fx.stop(turn);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
                 String m = e.getMessage() == null ? "" : e.getMessage();
-                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.V2 ? (m.startsWith("Trade Done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
+                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Api.dropChat(ChatActivity.this, chatId); Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.V2 ? (m.startsWith("Trade Done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
             }
         });
     }
+
+    /** Right after a send: read now and once more when the server has written it down. */
+    private void loadSoon() { load(); Api.MAIN.postDelayed(() -> { if (!isFinishing()) load(); }, 1200); }
 
     private void applyMsgs(JSONObject j) {
                 JSONArray arr = j.optJSONArray("messages");
@@ -421,6 +444,13 @@ public class ChatActivity extends Activity {
         for (Msg m : items) if (m.pending && m.text != null && (m.text.startsWith("📷") || m.text.startsWith("💰"))) { m.pending = false; m.photo = true; m.keepUntil = System.currentTimeMillis() + 30000; }
         adapter.notifyDataSetChanged();
     }
+    /** v6.0: the photo itself is in the chat at once, with "sending…" under it. */
+    private Msg addPhoto(Bitmap b, String caption) {
+        addPending(caption);
+        Msg m = items.get(items.size() - 1); m.bmp = b; m.photo = true; m.text = caption;
+        adapter.notifyDataSetChanged(); list.setSelection(items.size() - 1);
+        return m;
+    }
     private void addPending(String text) {
         Msg m = new Msg(); m.dir = "admin"; m.text = text; m.pending = true; m.time = System.currentTimeMillis(); m.fileId = ""; m.keepUntil = Long.MAX_VALUE;
         items.add(m); adapter.notifyDataSetChanged(); list.setSelection(items.size() - 1);
@@ -440,7 +470,7 @@ public class ChatActivity extends Activity {
                     // Sent: show it as sent straight away (no "bhej rahe…" while the history reloads).
                     for (int i = items.size() - 1; i >= 0; i--) { Msg m = items.get(i); if (m.pending && text.equals(m.text)) { m.pending = false; m.status = "sent"; m.keepUntil = System.currentTimeMillis() + 30000; break; } }
                     adapter.notifyDataSetChanged();
-                    lastSig = -1; load();
+                    lastSig = -1; loadSoon();
                 }
                 public void fail(Exception e) {
                     for (int i = items.size() - 1; i >= 0; i--) { Msg m = items.get(i); if (m.pending && text.equals(m.text)) { items.remove(i); break; } }
@@ -500,12 +530,17 @@ public class ChatActivity extends Activity {
             .setPositiveButton("Send", (d, w) -> {
                 String caption = cap.getText().toString().trim();
                 if (caption.equals(input.getText().toString().trim())) input.setText("");
-                addPending(Ui.t("📷 Sending photo…", "📷 Photo bhej rahe…") + (caption.isEmpty() ? "" : "\n" + caption));
+                final Msg sending = addPhoto(preview, caption);
                 try {
                     Api.post(this, "/api/send-photo", new JSONObject().put("chatId", chatId).put("imageBase64", b64).put("mimeType", "image/jpeg").put("caption", caption), new Api.Done<JSONObject>() {
-                        public void ok(JSONObject j) { Api.lastSent.put(chatId, new Object[]{ System.currentTimeMillis(), "📷 Photo" }); Api.needFresh = true; markPhotoSent(); lastSig = -1; load(); }
+                        public void ok(JSONObject j) {
+                            Api.lastSent.put(chatId, new Object[]{ System.currentTimeMillis(), "📷 Photo" }); Api.needFresh = true;
+                            Api.rememberImage(j.optString("fileId"), 720, preview); // the history shows the same picture without a download
+                            sending.pending = false; sending.status = "sent"; sending.keepUntil = System.currentTimeMillis() + 30000;
+                            adapter.notifyDataSetChanged(); lastSig = -1; loadSoon();
+                        }
                         public void fail(Exception e) {
-                            items.remove(items.size() - 1); adapter.notifyDataSetChanged();
+                            items.remove(sending); adapter.notifyDataSetChanged();
                             Toast.makeText(ChatActivity.this, Ui.t("Photo not sent: ", "Photo nahi gayi: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                         }
                     });
@@ -557,7 +592,9 @@ public class ChatActivity extends Activity {
                 h.text.setOnLongClickListener(copier);
                 h.photo.setOnLongClickListener(copier);
             }
-            if (m.fileId != null && !m.fileId.isEmpty()) {
+            if (m.bmp != null) {
+                h.photo.setVisibility(View.VISIBLE); h.photo.setTag(null); h.photo.setMinimumHeight(0); h.photo.setImageBitmap(m.bmp); h.photo.setOnClickListener(null);
+            } else if (m.fileId != null && !m.fileId.isEmpty()) {
                 h.photo.setVisibility(View.VISIBLE);
                 h.photo.setTag(m.fileId);
                 h.photo.setImageBitmap(null);

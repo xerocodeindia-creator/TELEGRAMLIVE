@@ -5,6 +5,7 @@ import { toMillis } from "@/lib/mappers";
 import { patchAssigned } from "@/lib/admin-data";
 import { noteMoved } from "@/lib/assign-patch";
 import { listMembers, ownerOf } from "@/lib/team";
+import { logTransfers } from "@/lib/transfer-log";
 
 export const dynamic = "force-dynamic";
 
@@ -49,12 +50,14 @@ export async function POST(req: Request) {
     const pool = b.scope === "active" ? active : active.filter(r => !String(r.assigned_to || "").trim());
     pool.forEach((r, i) => plan.push([r, members[i % members.length]]));
   }
+  const before = new Map(plan.map(([r]) => [String(r.client_id), ownerOf(r)])); // v6.0: whose chat it was, for the history
   let ok = 0, failed = 0;
   for (let i = 0; i < plan.length; i += 15) {
     await Promise.all(plan.slice(i, i + 15).map(([r, to]) => upsertByClientId(cfg.tables.clients, String(r.client_id), { assigned_to: to }).then(() => ok++, () => failed++)));
   }
   patchAssigned(new Map(plan.map(([r, to]) => [String(r.client_id), to])));
   for (const to of new Set(plan.map(p => p[1]))) noteMoved(plan.filter(p => p[1] === to).map(p => String(p[0].client_id)), to);
+  await logTransfers(plan.map(([r, to]) => ({ id: String(r.client_id), name: String(r.first_name || ""), from: before.get(String(r.client_id)) || "", to })), s.name || "Admin").catch(e => console.log("[transfer-log] " + (e instanceof Error ? e.message : e)));
   const counts: Record<string, number> = {};
   for (const [, to] of plan) counts[to || "(koi nahi)"] = (counts[to || "(koi nahi)"] || 0) + 1;
   console.log(`[admin-assign] ${plan.length} users ok=${ok} failed=${failed} ${Date.now() - t0} ms ${JSON.stringify(counts)}`);

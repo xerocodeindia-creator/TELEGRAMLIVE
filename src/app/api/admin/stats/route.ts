@@ -3,6 +3,9 @@ import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { rangeFor } from "@/lib/admin-data";
 import { adminView, allRanges } from "@/lib/admin-view";
 import { REVENUE_ON, loadGoal } from "@/lib/revenue";
+import { pace } from "@/lib/pace";
+import { photoVersions } from "@/lib/photos";
+import { IS_AISHA } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +20,9 @@ export async function GET(req: Request) {
   try {
     // v5.0: ?range=all → the four ranges of the buttons in one answer.
     if (u.searchParams.get("range") === "all") {
-      const [all, goal] = await Promise.all([allRanges(), REVENUE_ON ? loadGoal() : undefined]);
+      const [all, goal, now, photos] = await Promise.all([allRanges(), REVENUE_ON ? loadGoal() : undefined, IS_AISHA ? undefined : pace().catch(() => undefined), IS_AISHA ? undefined : photoVersions()]);
       console.log(`[admin-stats] all ${Date.now() - t0} ms`);
-      return NextResponse.json({ all, goal, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
+      return NextResponse.json({ all, goal, pace: now, photos, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
     }
     const [{ body }, goal] = await Promise.all([adminView(r, u.searchParams.get("fresh") === "1"), REVENUE_ON ? loadGoal() : undefined]);
     console.log(`[admin-stats] ${r.from}..${r.to} ${Date.now() - t0} ms`);

@@ -29,8 +29,11 @@ public final class Api {
     public static final ExecutorService IO = Executors.newFixedThreadPool(4);
     // 27 Nov 2026: photos and sends get their own threads, so slow photo downloads can never hold up
     // opening a chat or sending a reply (before, everything shared these 4 threads and queued up).
-    public static final ExecutorService IMG = Executors.newFixedThreadPool(3);
+    public static final ExecutorService IMG = Executors.newFixedThreadPool(4);
     public static final ExecutorService SEND = Executors.newFixedThreadPool(3);
+    // v6.0 (25 Dec 2026): opening a chat never waits for list or number requests; files are written on one thread of their own.
+    public static final ExecutorService OPEN = Executors.newFixedThreadPool(4);
+    public static final ExecutorService DISK = Executors.newSingleThreadExecutor();
     private static final java.util.Map<String, List<Done<Bitmap>>> loadingImages = new java.util.HashMap<>();
     private static final java.util.Map<String, Long> failedImages = new java.util.concurrent.ConcurrentHashMap<>();
     static void resetImageState() { failedImages.clear(); synchronized (loadingImages) { loadingImages.clear(); } }
@@ -52,7 +55,14 @@ public final class Api {
         if (prefs(c).getString("cookie", "").isEmpty()) return false;
         return !BuildConfig.TEAM_ADMIN || prefs(c).getInt("auth_v", 0) >= AUTH_V;
     }
-    public static void clearSession(Context c) { prefs(c).edit().remove("cookie").remove("role").apply(); }
+    public static void clearSession(Context c) {
+        prefs(c).edit().remove("cookie").remove("role").apply();
+        // Logged out: nothing of the chats stays on the phone.
+        chatCache.clear(); ListActivity.lastUsers = null;
+        final java.io.File files = c.getApplicationContext().getFilesDir();
+        DISK.execute(() -> { wipe(new java.io.File(files, "chats")); wipe(new java.io.File(files, "img")); new java.io.File(files, "list.json").delete(); });
+    }
+    private static void wipe(java.io.File d) { java.io.File[] l = d.listFiles(); if (l != null) for (java.io.File f : l) f.delete(); }
     /** "master" (admin), "member" (team member) or "web". */
     public static String role(Context c) { return prefs(c).getString("role", "member"); }
     public static boolean isMaster(Context c) { return BuildConfig.TEAM_ADMIN && role(c).equals("master"); }
@@ -65,8 +75,61 @@ public final class Api {
     public static final java.util.Map<String, Object[]> lastSent = new java.util.concurrent.ConcurrentHashMap<>();
     // Speed (27 Nov 2026): last answers kept so the list and a chat show at once, then refresh in the background.
     public static final java.util.Map<String, JSONObject> chatCache = new java.util.concurrent.ConcurrentHashMap<>();
-    public static String cachedList(Context c) { return prefs(c).getString("tq_cache", ""); }
-    public static void saveList(Context c, String json) { prefs(c).edit().putString("tq_cache", json).apply(); }
+    // v6.0: the list and the opened chats are files, written away from the screen thread (before: one big preference, felt as a jerk).
+    public static String cachedList(Context c) { return readFile(new java.io.File(c.getFilesDir(), "list.json")); }
+    public static void saveList(Context c, String json) { final java.io.File f = new java.io.File(c.getApplicationContext().getFilesDir(), "list.json"); DISK.execute(() -> writeFile(f, json.getBytes(StandardCharsets.UTF_8))); }
+
+    private static String readFile(java.io.File f) { try { return f.exists() ? new String(readAll(new java.io.FileInputStream(f)), StandardCharsets.UTF_8) : ""; } catch (Exception e) { return ""; } }
+    private static void writeFile(java.io.File f, byte[] b) {
+        try {
+            f.getParentFile().mkdirs();
+            java.io.File t = new java.io.File(f.getPath() + ".tmp");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(t)) { o.write(b); }
+            t.renameTo(f);
+        } catch (Exception ignored) { }
+    }
+    private static java.io.File chatFile(Context c, String id) { return new java.io.File(new java.io.File(c.getApplicationContext().getFilesDir(), "chats"), id.replaceAll("[^0-9-]", "") + ".json"); }
+    /** The chat as this phone last saw it (memory, else file), or null. */
+    public static JSONObject cachedChat(Context c, String id) {
+        JSONObject j = chatCache.get(id);
+        if (j != null || !BuildConfig.IS_AAROHI) return j;
+        String s = readFile(chatFile(c, id));
+        if (s.isEmpty()) return null;
+        try { j = new JSONObject(s); chatCache.put(id, j); return j; } catch (Exception e) { return null; }
+    }
+    private static String mark(JSONObject j) { org.json.JSONArray a = j == null ? null : j.optJSONArray("messages"); return a == null ? "" : a.length() + "|" + (a.length() == 0 ? "" : a.optJSONObject(a.length() - 1).optString("id")); }
+    public static void keepChat(Context c, String id, JSONObject j) {
+        String before = mark(chatCache.get(id));
+        if (chatCache.size() > 600) chatCache.clear();
+        chatCache.put(id, j);
+        if (!BuildConfig.IS_AAROHI || before.equals(mark(j))) return;
+        final java.io.File f = chatFile(c, id);
+        DISK.execute(() -> writeFile(f, j.toString().getBytes(StandardCharsets.UTF_8)));
+    }
+    public static void dropChat(Context c, String id) { chatCache.remove(id); final java.io.File f = chatFile(c, id); DISK.execute(f::delete); }
+
+    /** Last messages of many chats in one small answer, so a tap finds its messages already on the phone. */
+    public static void preload(Context c, List<String> ids) {
+        OPEN.execute(() -> {
+            try {
+                JSONObject got = call(c, "/api/chats?ids=" + android.text.TextUtils.join(",", ids), "GET", null).optJSONObject("chats");
+                if (got == null) return;
+                for (java.util.Iterator<String> it = got.keys(); it.hasNext(); ) { String id = it.next(); keepChat(c, id, merge(cachedChat(c, id), got.getJSONObject(id))); }
+            } catch (Exception ignored) { }
+        });
+    }
+    /** Newer messages are added to the history already here; if some are missing in between, only the new part is kept. */
+    static JSONObject merge(JSONObject old, JSONObject part) throws Exception {
+        org.json.JSONArray a = old == null ? null : old.optJSONArray("messages"), b = part.optJSONArray("messages");
+        if (a == null || a.length() == 0 || b == null || b.length() == 0) return b == null || b.length() == 0 && old != null ? old : part;
+        long last = a.optJSONObject(a.length() - 1).optLong("id");
+        if (b.optJSONObject(0).optLong("id") > last) return part;
+        if (b.optJSONObject(b.length() - 1).optLong("id") <= last) return old;
+        org.json.JSONArray m = new org.json.JSONArray();
+        for (int i = 0; i < a.length(); i++) m.put(a.get(i));
+        for (int i = 0; i < b.length(); i++) if (b.optJSONObject(i).optLong("id") > last) m.put(b.get(i));
+        return new JSONObject().put("chatId", part.optString("chatId")).put("messages", m).put("part", old.optBoolean("part"));
+    }
 
     private static HttpURLConnection open(Context c, String path, String method) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(BASE + path).openConnection();
@@ -158,11 +221,47 @@ public final class Api {
         });
     }
 
+    /** Same as get, on the threads kept free for opening a chat. */
+    public static void open(Context c, String path, Done<JSONObject> done) {
+        OPEN.execute(() -> {
+            try { JSONObject j = call(c, path, "GET", null); MAIN.post(() -> done.ok(j)); }
+            catch (Exception e) { MAIN.post(() -> done.fail(e)); }
+        });
+    }
+    public interface Work<T> { T run(JSONObject j) throws Exception; }
+    /** Loads and also prepares the answer away from the screen thread, so scrolling stays smooth. */
+    public static <T> void work(Context c, String path, Work<T> w, Done<T> done) {
+        IO.execute(() -> {
+            try { T v = w.run(call(c, path, "GET", null)); MAIN.post(() -> done.ok(v)); }
+            catch (Exception e) { MAIN.post(() -> done.fail(e)); }
+        });
+    }
+
     public static void post(Context c, String path, JSONObject body, Done<JSONObject> done) {
         SEND.execute(() -> {
             try { JSONObject j = call(c, path, "POST", body); MAIN.post(() -> done.ok(j)); }
             catch (Exception e) { MAIN.post(() -> done.fail(e)); }
         });
+    }
+
+    /** A photo just sent from this phone: shown from memory, never downloaded again. */
+    public static void rememberImage(String fileId, int maxSide, Bitmap b) { if (fileId != null && !fileId.isEmpty() && b != null) IMAGES.put(fileId + "@" + maxSide, b); }
+    private static java.io.File imageFile(Context c, String fileId) throws Exception {
+        StringBuilder s = new StringBuilder();
+        for (byte b : java.security.MessageDigest.getInstance("SHA-1").digest(fileId.getBytes(StandardCharsets.UTF_8))) s.append(String.format("%02x", b));
+        return new java.io.File(new java.io.File(c.getApplicationContext().getFilesDir(), "img"), s.toString());
+    }
+    private static boolean trimmed;
+    /** Keeps the newest 500 photos. */
+    private static void trimImages(java.io.File dir) {
+        if (trimmed) return; trimmed = true;
+        DISK.execute(() -> { java.io.File[] l = dir.listFiles(); if (l == null || l.length <= 500) return; java.util.Arrays.sort(l, (a, b) -> Long.compare(b.lastModified(), a.lastModified())); for (int i = 500; i < l.length; i++) l[i].delete(); });
+    }
+    /** Small picture from the server (profile photo), full bytes. */
+    static byte[] bytes(Context c, String path) throws Exception {
+        HttpURLConnection h = open(c, path, "GET"); h.setRequestProperty("Accept", "image/*");
+        if (h.getResponseCode() != 200) { readAll(h.getErrorStream()); return null; }
+        return readAll(h.getInputStream());
     }
 
     public static Bitmap cachedImage(String fileId) { return IMAGES.get(fileId); }
@@ -186,12 +285,18 @@ public final class Api {
         };
         IMG.execute(() -> {
             try {
-                HttpURLConnection h = open(c, "/api/telegram-file?file_id=" + URLEncoder.encode(fileId, "UTF-8"), "GET");
-                h.setRequestProperty("Accept", "image/*");
-                int code = h.getResponseCode();
-                if (code == 401) { clearSession(c); throw new Unauthorized(); }
-                if (code != 200) throw new Exception("Image " + code);
-                byte[] raw = readAll(h.getInputStream());
+                // v6.0: a photo is downloaded once and then comes from the phone.
+                java.io.File file = BuildConfig.IS_AAROHI ? imageFile(c, fileId) : null;
+                byte[] raw = file != null && file.exists() ? readAll(new java.io.FileInputStream(file)) : null;
+                if (raw == null) {
+                    HttpURLConnection h = open(c, "/api/telegram-file?file_id=" + URLEncoder.encode(fileId, "UTF-8"), "GET");
+                    h.setRequestProperty("Accept", "image/*");
+                    int code = h.getResponseCode();
+                    if (code == 401) { clearSession(c); throw new Unauthorized(); }
+                    if (code != 200) throw new Exception("Image " + code);
+                    raw = readAll(h.getInputStream());
+                    if (file != null && raw.length > 100) { final byte[] keep = raw; trimImages(file.getParentFile()); DISK.execute(() -> writeFile(file, keep)); }
+                }
                 BitmapFactory.Options o = new BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
                 BitmapFactory.decodeByteArray(raw, 0, raw.length, o);

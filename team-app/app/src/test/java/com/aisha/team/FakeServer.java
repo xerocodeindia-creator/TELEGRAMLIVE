@@ -61,6 +61,13 @@ class FakeServer {
         tradeStatus.put("444", "");          // Plain (TQ, no bonus)
     }
 
+    final java.util.List<JSONObject> photoCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    final java.util.List<String> chatCalls = new java.util.concurrent.CopyOnWriteArrayList<>(), compareCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    JSONObject alertSet = new JSONObject();
+    private static byte[] photo() {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(0xFFCC7722);
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, o); return o.toByteArray();
+    }
     String base() { return "http://127.0.0.1:" + http.getPort(); }
     void stop() { try { http.shutdown(); } catch (Exception ignored) { } }
 
@@ -134,6 +141,7 @@ class FakeServer {
                     st.put("daily", days).put("goal", goal).put("leadsWithPhone", 22);
                     st.getJSONArray("members").getJSONObject(0).put("given", 64).put("replied", 41);
                     st.getJSONArray("members").getJSONObject(1).put("given", 46).put("replied", 14);
+                    st.put("leadsOpened", 9).put("msgApps", new JSONObject().put("angel", new JSONObject().put("sent", 78).put("replied", 33).put("notInt", 3)).put("choice", new JSONObject().put("sent", 54).put("replied", 21).put("notInt", 2)).put("5paisa", new JSONObject().put("sent", 20).put("replied", 8).put("notInt", 1)));
                     if (String.valueOf(query).contains("range=all")) {
                         JSONObject all = new JSONObject();
                         String[] ks = { "today", "yesterday", "7d", "month" };
@@ -144,10 +152,28 @@ class FakeServer {
                             if (k.equals("yesterday")) o.getJSONArray("members").getJSONObject(0).getJSONObject("byApp").getJSONObject("choice").put("done", 93);
                             all.put(k, o);
                         }
-                        return send(200, new JSONObject().put("all", all).put("goal", goal));
+                        return send(200, new JSONObject().put("all", all).put("goal", goal).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("pace", new JSONObject().put("at", now).put("expected", 790).put("today", new JSONObject().put("accounts", 17)).put("yesterday", new JSONObject().put("accounts", 407))));
                     }
                     return send(200, st);
                 }
+                case "/api/photo": { if (query != null) return new MockResponse().setResponseCode(200).setHeader("Content-Type", "image/jpeg").setBody(new okio.Buffer().write(photo())); if (method.equals("POST")) photoCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("photos", new JSONObject().put("rahul", "1").put("@admin", "2"))); }
+                case "/api/chats": {
+                    chatCalls.add(query);
+                    JSONObject c = new JSONObject();
+                    for (String id : query.replace("ids=", "").split(",|%2C")) c.put(id, new JSONObject().put("chatId", id).put("part", true).put("messages", new JSONArray().put(new JSONObject().put("id", 3).put("direction", "in").put("text", "Preloaded " + id).put("fileId", "").put("time", iso(now - 60000)).put("status", "received"))));
+                    return send(200, new JSONObject().put("chats", c));
+                }
+                case "/api/admin/alerts": {
+                    if (method.equals("POST")) { alertSet = new JSONObject(body).getJSONObject("set"); return send(200, new JSONObject().put("ok", true).put("set", alertSet)); }
+                    return send(200, new JSONObject().put("set", alertSet).put("log", new JSONArray().put(new JSONObject().put("id", "goal:x").put("t", now).put("title", "Goal complete 🎯").put("text", "1002 accounts ho gaye, goal 1000 tha."))));
+                }
+                case "/api/admin/compare": {
+                    compareCalls.add(query);
+                    JSONArray d = new JSONArray(); int[][] n = { {488, 1932, 227, 488}, {407, 1610, 190, 832}, {351, 1420, 151, 690} };
+                    for (int i = 0; i < 3; i++) d.put(new JSONObject().put("day", Ui.day(now - i * 86400000L)).put("accounts", n[i][0]).put("leads", n[i][1]).put("people", n[i][2]).put("full", n[i][3]).put("byApp", new JSONObject().put("Angel One", n[i][0] / 2).put("Choice FinX", n[i][0] / 3)));
+                    return send(200, new JSONObject().put("at", (17 * 60 + 5) * 60000L).put("days", d));
+                }
+                case "/api/admin/transfers": return send(200, new JSONObject().put("transfers", new JSONArray().put(new JSONObject().put("at", iso(now - 600000)).put("from", "Rahul").put("to", "Ashu").put("chats", 12).put("names", "Ravi, Anu, Sofiya").put("by", "Ashu")).put(new JSONObject().put("at", iso(now - 86400000L)).put("from", "").put("to", "Rahul").put("chats", 30).put("names", "Mohit").put("by", "Ashu"))));
                 case "/api/admin/bonus": {
                     JSONObject b = new JSONObject(body); bonusCalls.add(b);
                     if (b.optString("step").equals("dry")) return send(200, new JSONObject().put("parsed", 3).put("willSend", 2)
@@ -178,7 +204,7 @@ class FakeServer {
                     for (int i = 0; i < 7; i++) days.put(new JSONObject().put("d", "2026-12-" + (19 + i)).put("rs", v[i]).put("opened", 1));
                     JSONArray rates = new JSONArray().put(new JSONObject().put("app", "Angel One").put("report", 25).put("trade", 50).put("tradeRs", 400).put("nonTradeRs", 300)).put(new JSONObject().put("app", "Choice FinX").put("report", 65).put("trade", 50).put("tradeRs", 300).put("nonTradeRs", 0));
                     JSONArray apps = new JSONArray().put(new JSONObject().put("app", "Upstox").put("opened", 175).put("reported", 87.5).put("traded", 0).put("rs", 26250)).put(new JSONObject().put("app", "Angel One").put("opened", 293).put("reported", 73.25).put("traded", 36.6).put("rs", 25637.5)).put(new JSONObject().put("app", "Choice FinX").put("opened", 227).put("reported", 147.55).put("traded", 73.8).put("rs", 22132.5));
-                    return send(200, new JSONObject().put("range", new JSONObject().put("from", "2026-12-24").put("to", "2026-12-24")).put("total", 74020).put("opened", 695).put("apps", apps).put("days", days).put("rates", rates));
+                    return send(200, new JSONObject().put("range", new JSONObject().put("from", "2026-12-24").put("to", "2026-12-24")).put("tradeRs", 43000).put("till", 91000).put("total", 74020).put("opened", 695).put("apps", apps).put("days", days).put("rates", rates));
                 }
                 case "/api/admin/assign": assignCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("changed", 30).put("failed", 0).put("counts", new JSONObject().put("Rahul", 15).put("Ashu", 15)));
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));

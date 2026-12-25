@@ -9,7 +9,7 @@ import { lastReply } from "@/lib/reply-times";
 // Ashish Team master admin numbers (1 Dec 2026). Every number follows the chosen date filter, and every number
 // has a list behind it (/api/admin/list?key=…) so the admin can tap it and see exactly those people + phone numbers.
 export type ListRow = { id: string; name: string; phone: string; info: string; t: number; status?: string; statusBy?: string; statusAt?: string };
-type Data = { from?: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number>; bonusTimes?: Map<string, number[]> };
+type Data = { from?: string; clients: Row[]; history: Row[]; bonusSent: Map<string, number>; bonusTimes?: Map<string, number[]>; bonusApps?: { id: string; t: number; app: string }[] };
 
 const phoneOf = (c?: Row) => String(c?.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
 // Ashish Team v3.0 (24 Dec 2026): funds / done / not interested are shown per trade app, never mixed.
@@ -98,6 +98,37 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     allUnassigned: openAll.filter(c => !String(c.assigned_to || "").trim()).length,
   };
 
+  // v6.0 (25 Dec 2026): trade messages, one line per app the message was about: sent, replied, not interested.
+  const msgApps: Record<string, { sent: number; replied: number; notInt: number }> = {};
+  if (!IS_AISHA) {
+    const by = new Map<string, Map<string, number>>();
+    for (const x of d.bonusApps || []) {
+      if (!inRange(x.t, r)) continue;
+      const app = x.app || splitApp(String(byId.get(x.id)?.trade_campaign || ""));
+      const m = by.get(app) || by.set(app, new Map()).get(app)!;
+      m.set(x.id, Math.max(m.get(x.id) || 0, x.t));
+    }
+    for (const k of ["angel", "choice", "5paisa"]) if (!by.has(k)) by.set(k, new Map());
+    const said = new Map<string, number>();
+    for (const h of d.history) if (h.event === "not_interested") { const id = String(h.client_id), t = toMillis(h.at); said.set(id, Math.max(said.get(id) || 0, t)); }
+    for (const app of [...by.keys()].sort((a, b) => ["angel", "choice", "5paisa"].indexOf(a) - ["angel", "choice", "5paisa"].indexOf(b) || a.localeCompare(b))) {
+      const people = [...by.get(app)!];
+      const row = ([id, t]: [string, number]) => { const c = byId.get(id); return { id, name: String(c?.first_name || ""), phone: phoneOf(c), info: "Trade message", t }; };
+      msgApps[app] = {
+        sent: put(`msg:sent:${app}`, people.map(row)),
+        replied: put(`msg:replied:${app}`, people.filter(([id, t]) => { const c = byId.get(id); return lastReply.size ? (lastReply.get(id) || 0) > t : c?.bonus_status === "step2"; }).map(row)),
+        notInt: put(`msg:notInt:${app}`, people.filter(([id, t]) => (said.get(id) || 0) > t || status(byId.get(id) || {}) === "not_interested").map(row)),
+      };
+    }
+    const did = (k: string, what: string) => new Set(lists[`msg:${what}:${k}`].map(x => x.id));
+    put("msg:sent", Object.keys(msgApps).flatMap(k => { const rep = did(k, "replied"), no = did(k, "notInt"); return lists[`msg:sent:${k}`].map(x => ({ ...x, info: `${k.charAt(0).toUpperCase() + k.slice(1)} · ${no.has(x.id) ? "Not interested" : rep.has(x.id) ? "Replied" : "No reply"}` })); }));
+  }
+  // v6.0: how many of the new people of these dates opened at least one account.
+  const newIds = new Set(leadRows.map(x => x.id)), opened = new Map<string, (typeof acc)[number]>();
+  for (const a of acc) if (newIds.has(a.id) && !opened.has(a.id)) opened.set(a.id, a);
+  put("leads:phone", leadRows.filter(x => x.phone));
+  const leadsOpened = put("leads:opened", [...opened.values()].map(accRow));
+
   // Team members (same date filter). "Open users" = bonus users of this range given to the member and not finished.
   const names = new Map<string, string>();
   for (const m of members) names.set(m.name.toLowerCase(), m.name);
@@ -131,6 +162,6 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     const c = byId.get(x.id);
     if (c) { x.status = String(c.trade_status || ""); x.statusBy = String(c.trade_status_by || ""); x.statusAt = String(c.trade_status_at || ""); }
   }
-  const body = { range: r, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps, liveApp }, trade, tradeByApp, daily, bonus, members: perMember };
+  const body = { range: r, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps, liveApp }, trade, tradeByApp, daily, bonus, msgApps, leadsOpened, members: perMember };
   return { body, lists };
 }

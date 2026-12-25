@@ -30,6 +30,7 @@ public class RevenueActivity extends Activity {
     private TextView msg, sub;
     private JSONArray rates;
     private boolean checking;
+    private static final int GOLD = 0xFFEDCF92;
 
     private int dp(float v) { return Ui.dp(this, v); }
 
@@ -47,6 +48,8 @@ public class RevenueActivity extends Activity {
     /** Leaving the app (or opening an Excel file) closes Revenue: next time the password is asked again. */
     @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations()) finish(); }
     @Override protected void onDestroy() { super.onDestroy(); Api.revenueToken = ""; }
+
+    @Override public void finish() { super.finish(); Fx.out(this); }
 
     private LinearLayout header(String title, boolean tools) {
         LinearLayout h = new LinearLayout(this);
@@ -196,37 +199,62 @@ public class RevenueActivity extends Activity {
         body.removeAllViews();
         JSONObject r = j.optJSONObject("range");
         if (r != null) sub.setText(Glass.span(r.optString("from"), r.optString("to")));
-        body.addView(Ui.text(this, "Expected revenue", 14, Ui.MUTED, false));
-        TextView big = Ui.text(this, rs(j.optDouble("total", 0)), 54, Ui.TEXT, true);
+        double total = j.optDouble("total", 0), tr = j.optDouble("tradeRs", 0);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setPadding(dp(20), dp(18), dp(20), dp(18));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BL_TR, new int[]{ 0xFF0C1533, 0xFF0E1A3E, 0xFF24366F });
+        bg.setCornerRadius(dp(24)); bg.setStroke(dp(1), 0xFF6E5B33); top.setBackground(bg);
+        LinearLayout h1 = new LinearLayout(this);
+        h1.addView(Ui.text(this, "Expected revenue", 15, 0xFFC9D4EC, false), new LinearLayout.LayoutParams(0, -2, 1));
+        if (r != null) h1.addView(Ui.text(this, Glass.span(r.optString("from"), r.optString("to")), 14, 0xFFC9D4EC, false));
+        top.addView(h1);
+        TextView big = Ui.text(this, rs(total), 50, GOLD, true);
         big.setSingleLine(true); big.setIncludeFontPadding(false); big.setLetterSpacing(-0.03f);
-        if (android.os.Build.VERSION.SDK_INT >= 26) big.setAutoSizeTextTypeUniformWithConfiguration(26, 54, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
-        body.addView(big, new LinearLayout.LayoutParams(-1, dp(66)));
-        body.addView(Ui.text(this, "from " + j.optInt("opened") + " accounts opened", 14, Ui.MUTED, false));
-        LinearLayout c = card(dp(18));
+        if (android.os.Build.VERSION.SDK_INT >= 26) big.setAutoSizeTextTypeUniformWithConfiguration(26, 50, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        top.addView(big, new LinearLayout.LayoutParams(-1, dp(62)));
+        if (j.has("till")) top.addView(Ui.text(this, "Till 12 AM: about " + rs(j.optDouble("till", 0)), 16, Glass.INK, true));
+        top.addView(Ui.text(this, "from " + j.optInt("opened") + " accounts opened", 13, Glass.INK2, false));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(8)); bl.topMargin = dp(16); bl.bottomMargin = dp(10);
+        top.addView(new Glass.Bar(this, total > 0 ? (float) (tr / total) : 0, GOLD, total > 0 ? Glass.ACCENT : Glass.LINE), bl);
+        LinearLayout h2 = new LinearLayout(this);
+        for (int i = 0; i < 2; i++) {
+            LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setGravity(i == 0 ? Gravity.START : Gravity.END);
+            for (TextView t : new TextView[]{ Ui.text(this, i == 0 ? "Trade" : "Non-trade", 13, Glass.INK2, false), Ui.text(this, rs(i == 0 ? tr : total - tr), 18, Glass.INK, true) }) { t.setGravity(i == 0 ? Gravity.START : Gravity.END); x.addView(t, new LinearLayout.LayoutParams(-1, -2)); }
+            h2.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        top.addView(h2);
+        body.addView(top, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout c = card(dp(12));
+        TextView ah = Ui.text(this, "App wise", 16, Ui.TEXT, true); ah.setPadding(0, dp(8), 0, dp(8)); c.addView(ah);
         JSONArray apps = j.optJSONArray("apps");
         if (apps == null || apps.length() == 0) c.addView(Ui.text(this, "No accounts in these dates.", 14, Ui.MUTED, false));
         for (int i = 0; apps != null && i < apps.length(); i++) {
             JSONObject a = apps.optJSONObject(i);
             String name = a.optString("app"), key = Glass.appKey(name);
-            if (i > 0) { View l = new View(this); l.setBackgroundColor(Glass.LINE); c.addView(l, new LinearLayout.LayoutParams(-1, dp(1))); }
+            View ln = new View(this); ln.setBackgroundColor(Glass.LINE); c.addView(ln, new LinearLayout.LayoutParams(-1, dp(1)));
             LinearLayout l = new LinearLayout(this);
             l.setGravity(Gravity.CENTER_VERTICAL);
-            l.setPadding(0, dp(10), 0, dp(10));
-            l.addView(Glass.badge(this, key, name, 30));
+            l.setPadding(0, dp(12), 0, dp(9));
+            l.addView(Glass.badge(this, key, name, 34));
             LinearLayout t = new LinearLayout(this);
             t.setOrientation(LinearLayout.VERTICAL);
-            t.setPadding(dp(4), 0, dp(6), 0);
+            t.setPadding(dp(5), 0, dp(6), 0);
             t.addView(Ui.text(this, name, 15, Ui.TEXT, true));
-            t.addView(Ui.text(this, a.optInt("opened") + " opened\n" + Math.round(a.optDouble("reported", 0)) + " in report, " + Math.round(a.optDouble("traded", 0)) + " trade", 12, Ui.MUTED, false));
+            t.addView(Ui.text(this, a.optInt("opened") + " accounts  ·  " + Math.round(a.optDouble("reported", 0)) + " in report  ·  " + Math.round(a.optDouble("traded", 0)) + " trade", 11.5f, Ui.MUTED, false));
             l.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             l.addView(Ui.text(this, rs(a.optDouble("rs", 0)), 18, Ui.TEXT, true));
             c.addView(l);
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, dp(5)); pl.bottomMargin = dp(13);
+            c.addView(new Glass.Bar(this, total > 0 ? (float) (a.optDouble("rs", 0) / total) : 0, i % 3 == 2 ? Glass.ACCENT : GOLD, Glass.LINE), pl);
         }
         JSONArray days = j.optJSONArray("days");
         if (days != null && days.length() > 1) {
-            TextView h = Ui.text(this, "Revenue per day", 17, Ui.TEXT, true); h.setPadding(dp(2), dp(18), 0, 0);
-            body.addView(h);
-            card(dp(10)).addView(new Bars(this, days), new LinearLayout.LayoutParams(-1, dp(170)));
+            LinearLayout dc = card(dp(12));
+            TextView h = Ui.text(this, "Last " + days.length() + " days", 16, Ui.TEXT, true); h.setPadding(0, dp(8), 0, 0);
+            dc.addView(h);
+            dc.addView(new Bars(this, days), new LinearLayout.LayoutParams(-1, dp(170)));
         }
         TextView n = Ui.text(this, "Worked out from your rates. Client rewards and ad spend are not taken off.", 12, Ui.MUTED, false);
         n.setPadding(dp(2), dp(12), 0, 0);
@@ -254,7 +282,7 @@ public class RevenueActivity extends Activity {
             for (int i = 0; i < n; i++) {
                 JSONObject o = d.optJSONObject(i); double v = o.optDouble("rs", 0);
                 float x = slot * i + slot / 2, h = (float) Math.max(Ui.dp(getContext(), 2), (base - top) * v / max);
-                p.setColor(v <= 0 ? Glass.LINE : i == n - 1 ? Glass.CHOICE : Glass.ANGEL);
+                p.setColor(v <= 0 ? Glass.LINE : i == n - 1 ? GOLD : 0xFF2B4488);
                 c.drawRoundRect(new android.graphics.RectF(x - w / 2, base - h, x + w / 2, base), Math.min(r, h / 2), Math.min(r, h / 2), p);
                 if (v > 0) { p.setColor(Glass.INK); c.drawText(v >= 100000 ? String.format(java.util.Locale.US, "%.1fL", v / 100000) : v >= 1000 ? Math.round(v / 1000) + "k" : String.valueOf(Math.round(v)), x, base - h - Ui.dp(getContext(), 5), p); }
                 p.setColor(Glass.INK2); c.drawText(Glass.span(o.optString("d"), o.optString("d")), x, getHeight() - Ui.dp(getContext(), 5), p);

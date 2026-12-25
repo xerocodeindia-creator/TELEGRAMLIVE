@@ -8,6 +8,8 @@ import { toMillis, mapMessage } from "@/lib/mappers";
 import { IS_AISHA } from "@/lib/brand";
 import { noteReply } from "@/lib/reply-times";
 import { hasMoves, movedTo } from "@/lib/assign-patch";
+import { shareChats } from "@/lib/chat-share";
+import { checkAlerts } from "@/lib/alerts";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -109,6 +111,7 @@ export async function GET(req: Request) {
   const fresh = url.searchParams.get("fresh") === "1";
   // Keep-warm ping also keeps the admin dashboard numbers ready (Ashish Team only).
   if (warmOnly) waitUntil(warmAdmin().catch(() => undefined));
+  if (warmOnly && !IS_AISHA) waitUntil(checkAlerts().catch(e => console.log("[alerts] " + (e instanceof Error ? e.message : e))));
   const session = warmOnly ? null : await getSession();
   const bonusOnly = url.searchParams.get("bonusOnly") === "1";
   const asMember = String(url.searchParams.get("as") || "").trim().slice(0, 40);
@@ -216,6 +219,7 @@ export async function GET(req: Request) {
     const body = { users, month: monthKey, serverTime: new Date().toISOString(), ...(SWR ? { readAt: t0 } : {}), ...(quick ? { partial: true } : {}) };
     const cnt = (st: string) => users.filter(u => u.tradeStatus === st).length;
     console.log(`[tq] ${Date.now() - t0} ms fresh=${fresh} clients=${clientRows.length} messages=${msgCount} users=${users.length} tq=${cnt("")} done=${cnt("done")} notint=${cnt("not_interested")} payment=${cnt("payment_sent")} ${paths.join(" ")}`);
+    if (!quick && !IS_AISHA) shareChats(rawByChat, users);
     if (quick) quickBody = { at: Date.now(), body }; else cache = { at: Date.now(), body };
     if (warmOnly) return NextResponse.json({ ok: true, users: users.length, ms: Date.now() - t0 }, { headers: privateJsonHeaders });
     return NextResponse.json(await viewFor(body, session, bonusOnly, asMember), { headers: privateJsonHeaders });
