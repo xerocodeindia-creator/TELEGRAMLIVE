@@ -84,3 +84,17 @@ drop trigger if exists tt_links_change on tracking_links;
 create trigger tt_links_change after insert or update or delete on tracking_links for each row execute function tt_log_link_change();
 -- Starting point: the links as they were on 18 Dec 2026 (added once per campaign).
 insert into change_log(form_id,entity,field,old_value,new_value,changed_at) select f.id,'form','baseline',null,f.target_url,now() from forms f where f.created_at<'2026-12-19' and not exists(select 1 from change_log c where c.form_id=f.id and c.field='baseline');
+-- 26 Dec 2026: Claude connector (go.thetask.tech/mcp). Only hashes of codes and tokens are kept.
+create table if not exists mcp_codes(code_hash text primary key, client_id text not null, redirect_uri text not null, challenge text not null, used boolean not null default false, expires_at timestamptz not null);
+create table if not exists mcp_sessions(
+ id uuid primary key default gen_random_uuid(),
+ access_hash text unique not null,
+ access_expires timestamptz not null,
+ refresh_hash text unique not null,
+ old_refresh_hash text,
+ refreshed_at timestamptz not null default now(),
+ created_at timestamptz not null default now(),
+ last_used_at timestamptz not null default now()
+);
+create index if not exists mcp_sessions_old on mcp_sessions(old_refresh_hash);
+create index if not exists leads_phone on leads(phone);

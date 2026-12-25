@@ -15,7 +15,7 @@ export async function one<T=any>(sql:string,params:unknown[]=[]):Promise<T|null>
 export const isUnique=(e:unknown)=>String((e as {code?:string})?.code||"")==="23505";
 
 // Short link endings that would clash with the site's own pages.
-export const RESERVED=new Set(["api","form","go","r","terms","privacy","logos","_next","favicon.ico","robots.txt","admin","login"]);
+export const RESERVED=new Set(["api","form","go","r","terms","privacy","logos","_next","favicon.ico","robots.txt","admin","login","mcp","oauth",".well-known"]);
 
 export function requireAdmin(request:Request){
  const secret=process.env.SESSION_SECRET;if(!secret)return false;

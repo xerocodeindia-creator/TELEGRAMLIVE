@@ -10,3 +10,5 @@ but the data lives in our own PostgreSQL on the Hostinger VPS (no Supabase).
 - Schema: `db/schema.sql`, applied at every start by `db/migrate.mjs`.
 - One-time import from the old tracker: `POST /api/admin/import {url, password, dryRun}` (admin only).
 - The old formtraceker on Vercel keeps running unchanged.
+- Claude connector (26 Dec 2026): `https://go.thetask.tech/mcp` (`app/mcp`, `lib/mcp-tools.ts`), sign-in with the tracker password (`app/oauth`, `lib/mcp-auth.ts`). Changes need a preview and its confirm_code; there is no delete. Connected accounts: Settings tab.
+- Leads page: newest 100 rows, 100 more per press, refresh every 30 s; Excel still has all rows.
