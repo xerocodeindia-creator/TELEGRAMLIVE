@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   try {
     // Only existing users can be marked (upsert must never create a new progress row).
     const row = await findByColumn(cfg.tables.clients, "client_id", chatId);
-    if (!row) return jsonError("User nahi mila", 404);
+    if (!row) return jsonError("User not found", 404);
     const isMember = session.role === "member";
     // Ashish Team: a Done user is locked for members (only the master admin can move him back).
     if (isMember && String(row.trade_status || "") === "done") return jsonError("Trade Done — sirf admin badal sakta hai", 403);
@@ -57,6 +57,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, chatId, status: finalStatus, at, by: finalStatus || status ? by : "", campaign, ...(trades ? { trades } : {}) }, { headers: privateJsonHeaders });
   } catch (error) {
     console.log(`[trade-status] ERROR ${chatId}: ${error instanceof Error ? error.message : String(error)}`);
-    return NextResponse.json({ error: "Save nahi hua", detail: error instanceof Error ? error.message : "" }, { status: 502, headers: privateJsonHeaders });
+    return NextResponse.json({ error: "Not saved", detail: error instanceof Error ? error.message : "" }, { status: 502, headers: privateJsonHeaders });
   }
 }

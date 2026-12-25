@@ -19,7 +19,7 @@ const EVENT: Record<string, string> = { payment_sent: "Funds / payment bheja", d
 
 export async function GET(req: Request) {
   const tok = readReportToken(new URL(req.url).searchParams.get("t") || "");
-  if (!tok) return new Response("Link expire ho gaya. App se dobara Excel report dabao.", { status: 403 });
+  if (!tok) return new Response("The link has expired. Tap Excel in the app again.", { status: 403 });
   const r = rangeFor(tok.range, tok.from, tok.to);
   const data = await loadData(r), { clients, history } = data;
   // Ashish Team v4.0 (25 Dec 2026): real Excel files with Angel and Choice on their own sheets. Team Dhruv keeps the CSV below.

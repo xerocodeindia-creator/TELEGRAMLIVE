@@ -139,6 +139,8 @@ export async function GET(req: Request) {
     }
   }
   // Several phones poll every few seconds: requests that arrive while a load is running wait for it instead of starting another.
+  // v6.3: right after a start the keep-warm ping waits for the running read too (before: two full reads side by side, 7 minutes instead of 3).
+  if (warmOnly && !IS_AISHA && !chatCache && inflight) { await inflight.catch(() => null); return NextResponse.json({ ok: true, waited: true }, { headers: privateJsonHeaders }); }
   if (!warmOnly && !fresh && inflight) { const b = await inflight.catch(() => null); if (b) return NextResponse.json(await viewFor(b, session, bonusOnly, asMember), { headers: privateJsonHeaders }); }
   return start();
   async function build(quick: boolean) {

@@ -10,11 +10,18 @@ public final class App extends Application implements Application.ActivityLifecy
     private final Runnable away = () -> { if (shown == 0) Duty.gone(this); }; // a moment later: turning the phone is not going away
     @Override public void onCreate() { super.onCreate(); registerActivityLifecycleCallbacks(this); }
     /** The alarm itself and the login page are not "in the app". */
-    private static boolean counts(Activity a) { return !(a instanceof AlarmActivity) && !(a instanceof LoginActivity); }
-    @Override public void onActivityStarted(Activity a) { if (!counts(a)) return; shown++; Api.MAIN.removeCallbacks(away); Duty.here(this); }
+    private static boolean counts(Activity a) { return !(a instanceof AlarmActivity) && !(a instanceof LoginActivity) && !(a instanceof SetupActivity); }
+    /** v6.3: without every permission nothing of the app opens, not even the login. */
+    private static boolean gate(Activity a) {
+        if (a instanceof SetupActivity || a instanceof AlarmActivity || a.isFinishing() || SetupActivity.ready(a)) return false;
+        a.startActivity(new android.content.Intent(a, SetupActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        a.finish();
+        return true;
+    }
+    @Override public void onActivityStarted(Activity a) { if (!counts(a)) return; shown++; Api.MAIN.removeCallbacks(away); if (SetupActivity.ready(a)) Duty.here(this); }
     @Override public void onActivityStopped(Activity a) { if (!counts(a)) return; shown = Math.max(0, shown - 1); if (shown == 0) { Duty.left(this); Api.MAIN.removeCallbacks(away); Api.MAIN.postDelayed(away, 1200); } }
     @Override public void onActivityCreated(Activity a, Bundle b) { }
-    @Override public void onActivityResumed(Activity a) { }
+    @Override public void onActivityResumed(Activity a) { gate(a); }
     @Override public void onActivityPaused(Activity a) { }
     @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
     @Override public void onActivityDestroyed(Activity a) { }

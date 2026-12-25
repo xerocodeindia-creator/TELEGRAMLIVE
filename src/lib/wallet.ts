@@ -65,8 +65,8 @@ export async function hold(member: string, app: string, appName: string, chatId:
   const s = await state(), w = sumUp(mine(s, member));
   if (!w.active) return { ok: true, move: null };
   const own = Math.round(Number(asked)), rs = s.rates[app] || (own > 0 && own <= 5000 ? own : 0);
-  if (!rs) return { ok: false, error: `${appName} ka amount fix nahi hai. Naye app mein amount likh kar bhejo` };
-  if (w.balance < rs) return { ok: false, error: `Wallet mein sirf ₹${w.balance} hai, ${appName} ke liye ₹${rs} chahiye. Admin ko bata diya hai`, short: { rs, balance: w.balance, lastAdd: w.lastAdd } };
+  if (!rs) return { ok: false, error: `${appName} has no fixed amount. Enter the amount in the new app` };
+  if (w.balance < rs) return { ok: false, error: `Not enough money in your wallet. Balance ₹${w.balance}, ${appName} needs ₹${rs}. The admin has been informed`, short: { rs, balance: w.balance, lastAdd: w.lastAdd } };
   const move: Move = { t: Date.now(), member, kind: "pay", amount: -rs, app, chatId, user, note: "", by: member };
   s.rows.push(move);
   return { ok: true, move };

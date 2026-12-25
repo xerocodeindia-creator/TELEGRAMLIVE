@@ -32,13 +32,13 @@ export async function POST(req: Request) {
   try {
     const d = await getDuty(), next = { ...d, days: { ...d.days } };
     if (b.name) {
-      if (day < today) return jsonError("Purani date nahi badal sakte");
+      if (day < today) return jsonError("A past date cannot be changed");
       const m = (await listMembers()).find(x => x.name.toLowerCase() === String(b.name).trim().toLowerCase());
-      if (!m) return jsonError("Ye agent nahi mila");
+      if (!m) return jsonError("Agent not found");
       const rest = (d.days[day] || []).filter(x => x.toLowerCase() !== m.name.toLowerCase());
       next.days[day] = b.on === true ? [...rest, m.name] : rest;
     }
-    if (b.from || b.to) { next.from = String(b.from || d.from); next.to = String(b.to || d.to); if (!(next.from < next.to)) return jsonError("Shuru ka time khatam ke time se pehle rakho"); }
+    if (b.from || b.to) { next.from = String(b.from || d.from); next.to = String(b.to || d.to); if (!(next.from < next.to)) return jsonError("The start must be before the end"); }
     await saveDuty(next, s.name || "Admin");
     console.log(`[duty] ${day} ${b.name ? b.name + " " + (b.on === true ? "on" : "off") : next.from + "-" + next.to}`);
     return NextResponse.json(await answer(day), { headers: privateJsonHeaders });

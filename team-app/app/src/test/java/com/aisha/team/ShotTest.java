@@ -53,7 +53,7 @@ public class ShotTest {
         org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         AdminActivity a = ac.get(); View r = a.getWindow().getDecorView(); idle(30);
         assertEquals("one request brings all four ranges", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
-        for (String t : new String[]{ "Account open", " / 700", "Yesterday till", "407", "Expected till 12 AM", "790", "Today account opening journey", "Upstox", "New leads", "Number diya", "Account khola", "Trade message", "5paisa", "Quick actions", "Transfer chats", "Messages", "Leaderboard", "Users baanto", "Open users", "All apps", "Live" }) assertNotNull(t, find(r, t));
+        for (String t : new String[]{ "Account open", " / 700", "Yesterday till", "407", "Expected till 12 AM", "790", "Today account opening journey", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Quick actions", "Transfer chats", "Messages", "Leaderboard", "Give users", "Open users", "All apps", "Live" }) assertNotNull(t, find(r, t));
         assertNull("removed", find(r, "Accounts by task")); assertNull(find(r, "Excel report")); assertNull("only live apps", find(r, "Bajaj"));
         assertTrue(count(r, "Funds") == 2 && count(r, "Done") == 2);
         idle(40); assertEquals("water and clock do not ask the server", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
@@ -116,12 +116,12 @@ public class ShotTest {
         TeamActivity t = Robolectric.buildActivity(TeamActivity.class, new Intent(ctx, TeamActivity.class).putExtra("mode", "transfer").putExtra("member", "Rahul")).setup().get();
         View r = t.getWindow().getDecorView(); idle(25);
         assertTrue(server.log.toString(), server.log.stream().anyMatch(x -> x.contains("/api/tq?bonusOnly=1&as=Rahul")));
-        assertNotNull(find(r, "Pehle chat chuno")); assertNotNull(find(r, "Payment gaya  1"));
-        desc(r, "Filter Reply nahi").performClick(); idle(3);
-        find(r, "☐  Ye saare").performClick(); idle(3);
+        assertNotNull(find(r, "Select chats first")); assertNotNull(find(r, "Payment sent  1"));
+        desc(r, "Filter No reply").performClick(); idle(3);
+        find(r, "☐  Select all").performClick(); idle(3);
         if (out != null) v0(r, 720, 1500, out + "/transfer.png");
-        String btn = find(r, "3 chats").getText().toString(); assertEquals("3 chats transfer karo", btn); // Sofiya, Anu, Plain; "Old" is not interested
-        find(r, "3 chats").performClick(); idle(3);
+        String btn = find(r, "Transfer 3 chats").getText().toString(); assertEquals("Transfer 3 chats", btn); // Sofiya, Anu, Plain; "Old" is not interested
+        find(r, "Transfer 3 chats").performClick(); idle(3);
         assertTrue(dialog().getListView().getAdapter().getItem(0).toString().startsWith("Ashu")); assertEquals("not to himself", 1, dialog().getListView().getAdapter().getCount());
         dialog().getListView().performItemClick(null, 0, 0); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(20);
         JSONObject sent = server.assignCalls.get(0); assertEquals("Ashu", sent.getString("to")); assertEquals(3, sent.getJSONArray("ids").length()); assertFalse(sent.toString(), sent.getJSONArray("ids").toString().contains("\"333\""));
@@ -129,16 +129,16 @@ public class ShotTest {
         TeamActivity g = Robolectric.buildActivity(TeamActivity.class, new Intent(ctx, TeamActivity.class).putExtra("mode", "give")).setup().get();
         r = g.getWindow().getDecorView(); idle(25);
         ((EditText) desc(r, "Users for Rahul")).setText("20"); ((EditText) desc(r, "Users for Ashu")).setText("15"); idle(2);
-        assertNotNull(find(r, "Sirf 30 users bache hain"));
+        assertNotNull(find(r, "Only 30 users left"));
         ((EditText) desc(r, "Users for Ashu")).setText("5"); idle(2);
         if (out != null) v0(r, 720, 1300, out + "/give.png");
-        find(r, "25 users do").performClick(); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(20);
+        find(r, "Give 25 users").performClick(); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(20);
         JSONArray gv = server.assignCalls.get(1).getJSONArray("give"); assertEquals(2, gv.length()); assertTrue(gv.toString(), gv.toString().contains("\"n\":20") && gv.toString().contains("\"n\":5"));
 
         server.accounts.put(new JSONObject().put("id", "rahul01").put("name", "Rahul").put("active", true)).put(new JSONObject().put("id", "ashu").put("name", "Ashu").put("active", false));
         TeamActivity i = Robolectric.buildActivity(TeamActivity.class, new Intent(ctx, TeamActivity.class).putExtra("mode", "ids")).setup().get();
         r = i.getWindow().getDecorView(); idle(25);
-        assertNotNull(find(r, "ID: rahul01")); assertNotNull(find(r, "1 chalu")); assertNotNull(find(r, "ID chalu karo"));
+        assertNotNull(find(r, "ID: rahul01")); assertNotNull(find(r, "1 active")); assertNotNull(find(r, "Turn ID on"));
         if (out != null) v0(r, 720, 1100, out + "/ids.png");
     }
 
@@ -261,14 +261,14 @@ public class ShotTest {
         if (!BuildConfig.IS_AAROHI) return;
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR");
         FakeServer server = new FakeServer(); login(server, ctx);
-        View r = more(ctx, "wallet"); assertNotNull(find(r, "Bacha ₹490  ·  aaj kharch ₹110")); assertNotNull(find(r, "fix nahi")); assertNotNull(find(r, "Wallet abhi shuru nahi hua"));
+        View r = more(ctx, "wallet"); assertNotNull(find(r, "Balance ₹490  ·  spent today ₹110")); assertNotNull(find(r, "not fixed")); assertNotNull(find(r, "Wallet not started"));
         if (out != null) v0(r, 720, 1700, out + "/wallet.png");
         desc(r, "Add money Rahul").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "₹ amount")).setText("500"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertEquals(500, server.walletCalls.get(0).getInt("amount")); assertEquals("add", server.walletCalls.get(0).getString("kind")); assertEquals("Rahul", server.walletCalls.get(0).getString("name"));
         desc(r, "Edit rates").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "Rate 5paisa")).setText("15"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertEquals("{\"choice\":20,\"angel\":10,\"5paisa\":15,\"stocko\":0}", server.walletCalls.get(1).getJSONObject("rates").toString());
         desc(r, "History Rahul").performClick(); idle(15); assertNotNull(find(dialog().getWindow().getDecorView(), "Ravi  ·  Choice"));
-        r = more(ctx, "duty"); assertNotNull(find(r, "9:30 AM – 3:30 PM")); assertNotNull(find(r, "⚠ Phone mein allow karna baaki: battery")); assertNotNull(find(r, "Day off")); if (out != null) v0(r, 720, 1500, out + "/duty.png");
+        r = more(ctx, "duty"); assertNotNull(find(r, "9:30 AM – 3:30 PM")); assertNotNull(find(r, "⚠ Not allowed on the phone yet: battery")); assertNotNull(find(r, "Day off")); if (out != null) v0(r, 720, 1500, out + "/duty.png");
         ((Switch) desc(r, "Duty Rahul")).setChecked(false); idle(15); assertFalse(server.adminDuty.get(0).getBoolean("on")); assertEquals("Rahul", server.adminDuty.get(0).getString("name"));
         assertEquals("", MoreActivity.ready("v=6.2,n=1,e=1,b=1,f=1"));
         r = more(ctx, "mywallet"); assertNotNull(find(r, "₹480")); if (out != null) v0(r, 720, 1000, out + "/mywallet.png");
@@ -285,14 +285,15 @@ public class ShotTest {
         Shadows.shadowOf(c.getContentResolver()).registerInputStreamSupplier(u, () -> new java.io.ByteArrayInputStream(o.toByteArray()));
         for (int k = 0; k < 2; k++) {
             find(r, "💰 Payment").performClick(); idle(15);
-            assertEquals("Choice   ₹20", dialog().getListView().getAdapter().getItem(0)); assertEquals("5paisa   (amount likho)", dialog().getListView().getAdapter().getItem(1));
+            assertEquals("Choice   ₹20", dialog().getListView().getAdapter().getItem(0)); assertEquals("5paisa   (enter amount)", dialog().getListView().getAdapter().getItem(1));
             dialog().getListView().performItemClick(null, k, k); idle(3); c.onActivityResult(8, android.app.Activity.RESULT_OK, new Intent().setData(u)); idle(20);
             View d = dialog().getWindow().getDecorView();
-            if (k == 0) { assertNotNull(find(d, "Wallet se ₹20 katega")); server.payStatus = 409; }
+            if (k == 0) { assertNotNull(find(d, "₹20 will be taken from your wallet")); server.payStatus = 409; }
             else { ((EditText) desc(d, "Payment amount")).setText("15"); server.payStatus = 200; }
             dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(20);
-            if (k == 0) { assertNotNull(find(dialog().getWindow().getDecorView(), "Wallet mein sirf ₹10 hai")); assertNotNull("still open for a payment", find(r, "💰 Payment")); }
+            if (k == 0) { assertNotNull(find(dialog().getWindow().getDecorView(), "Not enough money in your wallet")); assertNotNull("still open for a payment", find(r, "💰 Payment")); }
         }
+        assertEquals("Not enough money in your wallet. Balance ₹10, Choice needs ₹20. The admin has been informed", Api.english("Wallet mein sirf ₹10 hai, Choice ke liye ₹20 chahiye. Admin ko bata diya hai"));
         assertEquals(2, server.paymentCalls.size()); assertEquals(15, server.paymentCalls.get(1).getInt("amount")); assertFalse(server.paymentCalls.get(0).has("amount"));
     }
 
@@ -314,7 +315,7 @@ public class ShotTest {
         org.robolectric.android.controller.ServiceController<AlarmService> sc = Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15);
         assertNotNull("rings", AlarmService.words()); assertEquals("duty", AlarmService.words()[2]);
         String out = System.getenv("SHOT_DIR");
-        AlarmActivity al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); View r = al.getWindow().getDecorView(); assertNotNull(find(r, "Duty time! App kholo")); assertNull("an agent cannot stop it", find(r, "Stop")); if (out != null) v0(r, 720, 1280, out + "/alarm.png");
+        AlarmActivity al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); View r = al.getWindow().getDecorView(); assertNotNull(find(r, "Duty time! Open the app")); assertNull("an agent cannot stop it", find(r, "Stop")); if (out != null) v0(r, 720, 1280, out + "/alarm.png");
         assertNotNull("the alarm page is not the app", AlarmService.words()); al.onBackPressed(); assertFalse(al.isFinishing());
         org.robolectric.android.controller.ActivityController<ListActivity> lc = Robolectric.buildActivity(ListActivity.class).setup(); idle(10);
         assertTrue(Duty.front); assertNull("he is in the app: silent", AlarmService.words()); assertTrue(server.dutyCalls.toString(), server.dutyCalls.stream().anyMatch(x -> x.contains("phone")));
@@ -324,6 +325,30 @@ public class ShotTest {
         Api.clearSession(ctx); p.edit().putLong("duty_left", now - 6 * min).apply(); assertTrue(Duty.agent(ctx));
         Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "duty")).create().startCommand(0, 1); idle(15); assertNotNull(AlarmService.words());
         server.dutyOn = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(21)); idle(15); assertNull("day off", AlarmService.words());
+    }
+
+    /** v6.3: no permission, no app: every page leads to the permission page, and it goes on by itself after the last one. */
+    @Test public void permissionsFirst() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); member(server, ctx); SetupActivity.skip = false;
+        try {
+            assertFalse(SetupActivity.ready(ctx));
+            for (Class<? extends android.app.Activity> k : java.util.Arrays.asList(ListActivity.class, LoginActivity.class, ChatActivity.class)) {
+                android.app.Activity a = Robolectric.buildActivity(k, new Intent(ctx, k).putExtra("id", "111").putExtra("name", "Ravi")).setup().get();
+                assertTrue(k.getName(), a.isFinishing()); Intent n, last = null; while ((n = Shadows.shadowOf(a).getNextStartedActivity()) != null) last = n; assertEquals(SetupActivity.class.getName(), last.getComponent().getClassName());
+            }
+            assertFalse("not in the app", Duty.front);
+            org.robolectric.android.controller.ActivityController<SetupActivity> sc = Robolectric.buildActivity(SetupActivity.class).setup(); View r = sc.get().getWindow().getDecorView();
+            assertNotNull(find(r, "Allow permissions")); assertNotNull(desc(r, "Allow Unrestricted battery")); assertNull(find(r, "Later")); assertNull(find(r, "Skip"));
+            String out = System.getenv("SHOT_DIR"); if (out != null) v0(r, 720, 1280, out + "/setup.png");
+            desc(r, "Allow Unrestricted battery").performClick(); assertEquals(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Shadows.shadowOf(sc.get()).getNextStartedActivity().getAction());
+            Shadows.shadowOf((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).setIgnoringBatteryOptimizations(ctx.getPackageName(), true);
+            if (!Duty.full(ctx)) ctx.getSharedPreferences("aisha_setup", Context.MODE_PRIVATE).edit().putBoolean("none_full", true).apply();
+            if (!Duty.exact(ctx)) ctx.getSharedPreferences("aisha_setup", Context.MODE_PRIVATE).edit().putBoolean("none_exact", true).apply();
+            sc.pause().resume(); assertTrue(sc.get().isFinishing()); assertEquals(ListActivity.class.getName(), Shadows.shadowOf(sc.get()).getNextStartedActivity().getComponent().getClassName());
+            assertTrue(SetupActivity.ready(ctx));
+            Shadows.shadowOf((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).setNotificationsEnabled(false); assertFalse("taken away later", SetupActivity.ready(ctx));
+        } finally { SetupActivity.skip = true; }
     }
 
     private static void v0(View v, int w, int h, String f) throws Exception {

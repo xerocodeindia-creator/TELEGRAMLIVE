@@ -32,11 +32,11 @@ public final class AlarmActivity extends Activity {
         android.animation.ObjectAnimator an = android.animation.ObjectAnimator.ofFloat(ic, "rotation", -12, 12);
         an.setDuration(160); an.setRepeatMode(android.animation.ValueAnimator.REVERSE); an.setRepeatCount(android.animation.ValueAnimator.INFINITE); an.start();
         r.addView(line(w[0], 28, 0xFFFFFFFF, true, 26)); r.addView(line(w[1], 16, 0xFFE9DCE0, false, 10));
-        TextView go = line(duty ? "App kholo" : "Stop", 19, duty ? 0xFF7A1626 : 0xFF6B3B06, true, 38);
+        TextView go = line(duty ? "Open app" : "Stop", 19, duty ? 0xFF7A1626 : 0xFF6B3B06, true, 38);
         go.setBackground(Ui.round(0xFFFFFFFF, dp(20))); go.setPadding(0, dp(17), 0, dp(16));
         go.setOnClickListener(v -> { if (!duty) { AlarmService.quiet(this); finish(); return; } startActivity(new Intent(this, ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); });
         r.addView(go);
-        if (!duty) { TextView o = line("App kholo", 15, 0xFFFFFFFF, true, 14); o.setOnClickListener(v -> { startActivity(new Intent(this, ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); }); r.addView(o); }
+        if (!duty) { TextView o = line("Open app", 15, 0xFFFFFFFF, true, 14); o.setOnClickListener(v -> { startActivity(new Intent(this, ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish(); }); r.addView(o); }
         setContentView(r);
     }
     private int dp(float v) { return Ui.dp(this, v); }

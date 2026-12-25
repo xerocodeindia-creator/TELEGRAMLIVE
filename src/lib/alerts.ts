@@ -52,11 +52,11 @@ async function run() {
   const k = await loadAlerts(), now = Date.now(), day = istDay(now), had = new Set(k.log.map(x => x.id)), add: Fired[] = [];
   const put = (id: string, title: string, text: string) => { if (!had.has(id)) add.push({ id, t: now, title, text }); };
   const [p, goal, links] = await Promise.all([pace(), loadGoal(), k.set.links ? readRows(QUEUE, { max: 100, pageSize: 100 }).catch(() => []) : []]);
-  if (k.set.goal && p.today.accounts >= goal) put("goal:" + day, "Goal complete 🎯", `${p.today.accounts} accounts ho gaye, goal ${goal} tha.`);
-  for (const l of links) { const n = Number(l.done) || 0, target = Number(l.target) || 0; if (target && n >= target) put(`link:${l.code}:${target}`, `${l.name || "Link"} complete`, `${n} of ${target} accounts ho gaye.`); }
+  if (k.set.goal && p.today.accounts >= goal) put("goal:" + day, "Goal complete 🎯", `${p.today.accounts} accounts opened. The goal was ${goal}.`);
+  for (const l of links) { const n = Number(l.done) || 0, target = Number(l.target) || 0; if (target && n >= target) put(`link:${l.code}:${target}`, `${l.name || "Link"} complete`, `${n} of ${target} accounts opened.`); }
   for (const x of k.set.timed) if (due(x, now)) {
     const c = p.today, y = p.yesterday, apps = Object.entries(c.byApp).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${n}`).join(", ");
-    put(`timed:${x.id}:${day}:${x.time}`, x.text || `Accounts: ${c.accounts}`, x.count ? `${c.accounts} accounts (${apps}). Leads ${c.leads}.${y ? ` Yesterday same time ${y.accounts}.` : ""} Expected till 12 AM: ${p.expected}.` : "Aapka reminder.");
+    put(`timed:${x.id}:${day}:${x.time}`, x.text || `Accounts: ${c.accounts}`, x.count ? `${c.accounts} accounts (${apps}). Leads ${c.leads}.${y ? ` Yesterday same time ${y.accounts}.` : ""} Expected till 12 AM: ${p.expected}.` : "Your reminder.");
   }
   // v6.2: an agent on duty who is away for more than 5 minutes (his own phone rings too; this also covers a phone that is switched off).
   if (k.set.agents) {
@@ -66,7 +66,7 @@ async function run() {
       for (const name of d.days[day] || []) {
         const s = seen.get(name.toLowerCase()), last = Math.max(start, s?.last || 0);
         if (s && isOnline(s, now)) continue;
-        if (now - last > 5.5 * 60000) put(`off:${name}:${last}`, `${name} offline hai`, "Aaj duty par hai aur 5 minute se zyada se app mein nahi hai.");
+        if (now - last > 5.5 * 60000) put(`off:${name}:${last}`, `${name} is offline`, "On duty today, but not in the app for over 5 minutes.");
       }
     }
   }

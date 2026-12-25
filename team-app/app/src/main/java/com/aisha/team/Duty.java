@@ -151,23 +151,4 @@ public final class Duty {
     static boolean battery(Context c) { return ((android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName()); }
     static boolean full(Context c) { return Build.VERSION.SDK_INT < 34 || ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).canUseFullScreenIntent(); }
     static String phone(Context c) { try { return "v=" + BuildConfig.VERSION_NAME + ",n=" + (notify(c) ? 1 : 0) + ",e=" + (exact(c) ? 1 : 0) + ",b=" + (battery(c) ? 1 : 0) + ",f=" + (full(c) ? 1 : 0); } catch (Exception e) { return "v=" + BuildConfig.VERSION_NAME; } }
-
-    /** One question at a time until the phone allows everything the alarm needs (asked again when the app is opened later). */
-    static boolean setup(android.app.Activity a) {
-        if (!BuildConfig.IS_AAROHI || a.isFinishing()) return false;
-        try {
-            if (!notify(a)) {
-                if (Build.VERSION.SDK_INT >= 33 && !prefs(a).getBoolean("asked_notify", false)) { prefs(a).edit().putBoolean("asked_notify", true).apply(); a.requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 5); return true; }
-                return ask(a, "Notification chalu karo", "Alarm ke liye is app ki notification chalu honi chahiye.", new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName()));
-            }
-            if (!exact(a)) return ask(a, "Alarm allow karo", "Agle page par \"Alarms & reminders\" chalu karo.", new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + a.getPackageName())));
-            if (!battery(a)) return ask(a, "Battery ki rok hatao", "Agle page par Allow dabao, warna phone alarm ko rok sakta hai.\n\nVivo, Oppo, Realme, Redmi ya Xiaomi phone ho to Settings mein is app ka \"Autostart\" bhi chalu karo.", new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + a.getPackageName())));
-            if (!full(a)) return ask(a, "Alarm screen allow karo", "Lock screen par alarm dikhane ke liye agle page par allow karo.", new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + a.getPackageName())));
-        } catch (Exception ignored) { }
-        return false;
-    }
-    private static boolean ask(android.app.Activity a, String title, String text, Intent go) {
-        new AlertDialog.Builder(a).setTitle(title).setMessage(text).setNegativeButton("Baad mein", null).setPositiveButton("Aage", (d, w) -> { try { a.startActivity(go); } catch (Exception e) { android.widget.Toast.makeText(a, "Settings nahi khuli", android.widget.Toast.LENGTH_LONG).show(); } }).show();
-        return true;
-    }
 }

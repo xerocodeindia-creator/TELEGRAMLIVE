@@ -156,13 +156,13 @@ final class Glass {
     static void excel(android.app.Activity a, String title, String extra) { pickExcel(a, title, (q, label) -> download(a, q + extra, label)); }
 
     static void download(android.app.Activity a, String query, String label) {
-        android.widget.Toast.makeText(a, "Excel ban rahi hai: " + label, android.widget.Toast.LENGTH_SHORT).show();
+        android.widget.Toast.makeText(a, "Making Excel: " + label, android.widget.Toast.LENGTH_SHORT).show();
         Api.get(a, "/api/admin/report-link?" + query, new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 try { a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(j.optString("url")))); }
-                catch (Exception e) { android.widget.Toast.makeText(a, "Browser nahi khula", android.widget.Toast.LENGTH_LONG).show(); }
+                catch (Exception e) { android.widget.Toast.makeText(a, "Could not open the browser", android.widget.Toast.LENGTH_LONG).show(); }
             }
-            public void fail(Exception e) { android.widget.Toast.makeText(a, "Excel nahi bani: " + (e instanceof Api.Unauthorized ? "dobara login karo" : e.getMessage()), android.widget.Toast.LENGTH_LONG).show(); }
+            public void fail(Exception e) { android.widget.Toast.makeText(a, "Excel not made: " + (e instanceof Api.Unauthorized ? "log in again" : e.getMessage()), android.widget.Toast.LENGTH_LONG).show(); }
         });
     }
 

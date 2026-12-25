@@ -153,6 +153,16 @@ public final class Api {
         return out.toByteArray();
     }
 
+    /** v6.3: the app is in English; two texts of the server stay as they are for older apps and are changed here. */
+    static String english(String m) {
+        if (!BuildConfig.IS_AAROHI) return m;
+        if (m.startsWith("Trade Done")) return "Trade done. This chat is closed";
+        if (m.startsWith("Ye user kisi aur")) return "This user is given to another agent";
+        java.util.regex.Matcher w = java.util.regex.Pattern.compile("^Wallet mein sirf (\\S+) hai, (.+) ke liye (\\S+) chahiye.*$").matcher(m);
+        if (w.matches()) return "Not enough money in your wallet. Balance " + w.group(1) + ", " + w.group(2) + " needs " + w.group(3) + ". The admin has been informed";
+        return m;
+    }
+
     private static JSONObject call(Context c, String path, String method, JSONObject body) throws Exception {
         HttpURLConnection h = open(c, path, method);
         if (body != null) {
@@ -172,7 +182,7 @@ public final class Api {
         if (code == 403 && "Admin only".equals(json.optString("error"))) { clearSession(c); throw new Unauthorized(); }
         if (code == 423) throw new Locked(json.optString("error", "Locked"));
         if (code >= 400) {
-            String msg = json.optString("error", "Server error " + code);
+            String msg = english(json.optString("error", "Server error " + code));
             String detail = json.optString("detail", "");
             throw new Exception(detail.isEmpty() ? msg : msg + ": " + detail);
         }

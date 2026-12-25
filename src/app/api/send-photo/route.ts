@@ -22,15 +22,15 @@ export async function POST(req: Request) {
   if (!/^\d{1,24}$/.test(chatId)) return jsonError("Invalid Telegram chat ID");
   const gate = await memberGate(chatId); // Ashish Team: other member's user / Done user → refused
   if (gate) return jsonError(gate, 403);
-  if (caption.length > 1000) return jsonError("Caption 1000 characters se kam rakho");
-  if (!imageBase64 || !/^[A-Za-z0-9+/=]+$/.test(imageBase64)) return jsonError("Image attach karo");
-  if (imageBase64.length > 4_000_000) return jsonError("Image bahut badi hai");
+  if (caption.length > 1000) return jsonError("Keep the caption under 1000 characters");
+  if (!imageBase64 || !/^[A-Za-z0-9+/=]+$/.test(imageBase64)) return jsonError("Attach an image");
+  if (imageBase64.length > 4_000_000) return jsonError("The image is too big");
 
   let result: any;
   try {
     result = await sendTelegramPhoto(chatId, imageBase64, mimeType, caption);
   } catch (error) {
-    return NextResponse.json({ error: "Photo nahi gayi", detail: error instanceof Error ? error.message : "" }, { status: 502, headers: privateJsonHeaders });
+    return NextResponse.json({ error: "Photo not sent", detail: error instanceof Error ? error.message : "" }, { status: 502, headers: privateJsonHeaders });
   }
   const messageId = String(result?.message_id || "");
   const fileId = String(result?.file_id || "");

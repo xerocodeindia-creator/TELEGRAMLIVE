@@ -35,8 +35,8 @@ export async function POST(req: Request) {
     if (b.rates) await savePayRates(b.rates, by);
     else {
       const m = (await listMembers()).find(x => x.name.toLowerCase() === String(b.name || "").trim().toLowerCase()), n = Math.round(Number(b.amount));
-      if (!m) return jsonError("Ye agent nahi mila");
-      if (!Number.isFinite(n) || !n || Math.abs(n) > 100000 || (b.kind !== "fix" && n < 0)) return jsonError("Sahi amount likho");
+      if (!m) return jsonError("Agent not found");
+      if (!Number.isFinite(n) || !n || Math.abs(n) > 100000 || (b.kind !== "fix" && n < 0)) return jsonError("Enter a valid amount");
       await addMoney(m.name, n, b.kind === "fix" ? "fix" : "add", String(b.note || "").trim(), by);
       console.log(`[wallet] ${m.name} ${n > 0 ? "+" : ""}${n} by ${by}`);
     }

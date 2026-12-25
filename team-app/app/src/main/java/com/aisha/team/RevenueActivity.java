@@ -71,7 +71,7 @@ public class RevenueActivity extends Activity {
             e.setOnClickListener(v -> new AlertDialog.Builder(this).setItems(new String[]{ "Edit rates (report %, trade %, ₹)", "Change revenue password" }, (d, i) -> { if (i == 0) editRates(); else changePin(); }).show());
             h.addView(e);
             View x = Glass.circle(this, "excel", Glass.CARD, Glass.GOLD, 44);
-            x.setContentDescription("Revenue Excel: kaun se din?");
+            x.setContentDescription("Revenue Excel: which days?");
             ((LinearLayout.LayoutParams) x.getLayoutParams()).leftMargin = dp(8);
             x.setOnClickListener(v -> Glass.excel(this, "Revenue Excel", "&kind=revenue"));
             h.addView(x);

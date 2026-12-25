@@ -252,7 +252,7 @@ public class ListActivity extends Activity {
         mine.setText(w + (w.isEmpty() || u.isEmpty() ? "" : "  ·  ") + u);
         mine.setVisibility(w.isEmpty() && u.isEmpty() ? View.GONE : View.VISIBLE);
         mine.setOnClickListener(v -> { if (me.has("wallet")) { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "mywallet")); Fx.in(this); } });
-        if (!setupAsked) { setupAsked = true; Alerts.start(this); Duty.setup(this); }
+        if (!setupAsked) { setupAsked = true; Alerts.start(this); }
     }
     private static boolean setupAsked;
 

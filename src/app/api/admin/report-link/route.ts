@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const s = await getSession();
-  if (!s || s.role !== "master") return jsonError("Sirf admin", 403);
+  if (!s || s.role !== "master") return jsonError("Admin only", 403);
   const u = new URL(req.url);
   const kind = u.searchParams.get("kind") === "revenue" ? "revenue" : "";
   if (kind && !goodRevenueToken(req.headers.get("x-revenue-token") || "")) return jsonError("Enter the revenue password", 423);

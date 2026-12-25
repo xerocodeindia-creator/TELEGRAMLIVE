@@ -52,6 +52,7 @@ class FakeServer {
     final long now = System.currentTimeMillis();
 
     FakeServer() throws Exception {
+        SetupActivity.skip = true;
         http.setDispatcher(new Dispatcher() { @Override public MockResponse dispatch(RecordedRequest r) { return handle(r); } });
         http.start(java.net.InetAddress.getByName("127.0.0.1"), 0);
         tradeStatus.put("7581773680", "");   // Sofiya
@@ -254,7 +255,7 @@ class FakeServer {
                 case "/api/trade-payment": {
                     JSONObject b = new JSONObject(body);
                     paymentCalls.add(b);
-                    if (payStatus != 200) return send(payStatus, new JSONObject().put("error", "Wallet mein sirf ₹10 hai, Choice ke liye ₹20 chahiye. Admin ko bata diya hai"));
+                    if (payStatus != 200) return send(payStatus, new JSONObject().put("error", "Not enough money in your wallet. Balance ₹10, Choice needs ₹20. The admin has been informed"));
                     tradeStatus.put(b.getString("chatId"), "payment_sent");
                     tradeBy.put(b.getString("chatId"), b.optString("by"));
                     tradeCampaign.put(b.getString("chatId"), b.optString("template"));

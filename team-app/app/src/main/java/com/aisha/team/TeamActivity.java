@@ -61,10 +61,10 @@ public class TeamActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        TextView title = Ui.text(this, mode.equals("transfer") ? member + " ke chats transfer" : mode.equals("give") ? "Users baanto" : "Team IDs", 20, Glass.INK, true);
+        TextView title = Ui.text(this, mode.equals("transfer") ? "Transfer " + member + "'s chats" : mode.equals("give") ? "Give users" : "Team IDs", 20, Glass.INK, true);
         title.setSingleLine(true); title.setEllipsize(TextUtils.TruncateAt.END);
         tc.addView(title);
-        sub = Ui.text(this, "Load ho raha hai…", 13, Glass.INK2, false);
+        sub = Ui.text(this, "Loading…", 13, Glass.INK2, false);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(top);
@@ -94,7 +94,7 @@ public class TeamActivity extends Activity {
                 busy = false;
                 if (isFinishing()) return;
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; }
-                sub.setText("Nahi hua: " + e.getMessage()); toast("Nahi hua: " + e.getMessage()); paintMain();
+                sub.setText("Failed: " + e.getMessage()); toast("Failed: " + e.getMessage()); paintMain();
             }
         };
     }
@@ -123,7 +123,7 @@ public class TeamActivity extends Activity {
         if (main == null) return;
         int n = mode.equals("give") ? planned() : ticked.size();
         boolean on = n > 0 && !busy && (!mode.equals("give") || n <= free);
-        main.setText(busy ? "Ho raha hai…" : mode.equals("give") ? (n == 0 ? "Kisko kitne dene hain, upar likho" : n > free ? "Sirf " + free + " users bache hain" : n + " users do") : n == 0 ? "Pehle chat chuno" : n + " chats transfer karo");
+        main.setText(busy ? "Working…" : mode.equals("give") ? (n == 0 ? "Enter how many for each agent" : n > free ? "Only " + free + " users left" : "Give " + n + " users") : n == 0 ? "Select chats first" : "Transfer " + n + " chats");
         main.setBackground(Ui.round(on ? Glass.ACCENT : Glass.RAISED, dp(16)));
         main.setTextColor(on ? 0xFFFFFFFF : Glass.INK2);
         main.setEnabled(on);
@@ -162,7 +162,7 @@ public class TeamActivity extends Activity {
     static final class Chat { String id, name, last, time; boolean unread, replied, paid, today; }
     private final List<Chat> all = new ArrayList<>(), shown = new ArrayList<>();
     private final Set<String> ticked = new LinkedHashSet<>();
-    private static final String[][] FILTERS = { {"all", "Sab"}, {"unread", "Unread"}, {"replied", "Reply aaya"}, {"noreply", "Reply nahi"}, {"paid", "Payment gaya"}, {"nopaid", "Payment nahi"}, {"today", "Aaj active"} };
+    private static final String[][] FILTERS = { {"all", "All"}, {"unread", "Unread"}, {"replied", "Replied"}, {"noreply", "No reply"}, {"paid", "Payment sent"}, {"nopaid", "No payment"}, {"today", "Active today"} };
     private String filter = "all";
     private LinearLayout chips;
     private TextView selectAll;
@@ -213,7 +213,7 @@ public class TeamActivity extends Activity {
             Set<String> ids = new LinkedHashSet<>(); for (Chat c : all) ids.add(c.id);
             ticked.retainAll(ids);
             boolean part = j.optBoolean("partial");
-            sub.setText(all.size() + " open chats" + (part ? "  ·  reply ki jaankari aa rahi hai…" : ""));
+            sub.setText(all.size() + " open chats" + (part ? "  ·  loading replies…" : ""));
             if (part) Api.MAIN.postDelayed(() -> { if (!isFinishing() && !busy) loadChats(); }, 5000);
             paintChats();
         }));
@@ -239,7 +239,7 @@ public class TeamActivity extends Activity {
         }
         shown.clear();
         for (Chat c : all) if (is(c, filter)) shown.add(c);
-        selectAll.setText(shown.isEmpty() ? (all.isEmpty() ? "" : "Is filter mein koi chat nahi") : allTicked() ? "☑  In " + shown.size() + " ko hatao" : "☐  Ye saare " + shown.size() + " chuno");
+        selectAll.setText(shown.isEmpty() ? (all.isEmpty() ? "" : "No chats in this filter") : allTicked() ? "☑  Unselect these " + shown.size() : "☐  Select all " + shown.size());
         chats.notifyDataSetChanged();
         paintMain();
     }
@@ -282,7 +282,7 @@ public class TeamActivity extends Activity {
             h.box.setBackground(on ? Ui.round(Glass.ACCENT, dp(8)) : Ui.tile(TeamActivity.this, 0, Glass.INK2, 8));
             h.name.setText(c.name); h.time.setText(c.time);
             h.last.setText(c.last); h.last.setVisibility(c.last.isEmpty() ? View.GONE : View.VISIBLE);
-            h.tag.setText((c.unread ? "Unread · " : "") + (c.replied ? "Reply aaya" : "Reply nahi") + (c.paid ? " · Payment gaya" : ""));
+            h.tag.setText((c.unread ? "Unread · " : "") + (c.replied ? "Replied" : "No reply") + (c.paid ? " · Payment sent" : ""));
             View.OnClickListener go = v -> { if (!ticked.remove(c.id)) ticked.add(c.id); paintChats(); };
             cv.setOnClickListener(go); h.row.setOnClickListener(go); h.name.setOnClickListener(go);
             return cv;
@@ -293,13 +293,13 @@ public class TeamActivity extends Activity {
         if (ticked.isEmpty() || busy) return;
         List<JSONObject> to = new ArrayList<>();
         for (int i = 0; i < members.length(); i++) { JSONObject m = members.optJSONObject(i); if (!m.optString("name").equalsIgnoreCase(member)) to.add(m); }
-        if (to.isEmpty()) { toast("Koi dusra member nahi hai"); return; }
+        if (to.isEmpty()) { toast("There is no other member"); return; }
         String[] names = new String[to.size()];
-        for (int i = 0; i < names.length; i++) names[i] = to.get(i).optString("name") + "   (abhi " + open(to.get(i)) + " open)";
-        new AlertDialog.Builder(this).setTitle(ticked.size() + " chats kisko dene hain?").setItems(names, (d, i) -> {
+        for (int i = 0; i < names.length; i++) names[i] = to.get(i).optString("name") + "   (now " + open(to.get(i)) + " open)";
+        new AlertDialog.Builder(this).setTitle("Give " + ticked.size() + " chats to?").setItems(names, (d, i) -> {
             String t = to.get(i).optString("name");
-            new AlertDialog.Builder(this).setMessage(member + " ke " + ticked.size() + " chats " + t + " ko de dein? Ye " + member + " ki list se hat jayenge.")
-                .setNegativeButton("Nahi", null).setPositiveButton("Haan, transfer karo", (d2, w) -> {
+            new AlertDialog.Builder(this).setMessage("Give " + ticked.size() + " chats of " + member + " to " + t + "? They leave " + member + "'s list.")
+                .setNegativeButton("No", null).setPositiveButton("Yes, transfer", (d2, w) -> {
                     JSONArray ids = new JSONArray(); for (String id : ticked) ids.put(id);
                     send(json("ids", ids, "to", t));
                 }).show();
@@ -311,9 +311,9 @@ public class TeamActivity extends Activity {
         Api.post(this, "/api/admin/assign", body, answer(j -> {
             busy = false; ticked.clear(); Api.needFresh = true;
             JSONObject c = j.optJSONObject("counts");
-            StringBuilder s = new StringBuilder(j.optInt("changed") + " users de diye ✓");
+            StringBuilder s = new StringBuilder(j.optInt("changed") + " users given ✓");
             if (c != null) for (java.util.Iterator<String> it = c.keys(); it.hasNext(); ) { String k = it.next(); s.append("\n").append(k).append(": ").append(c.optInt(k)); }
-            if (j.optInt("failed") > 0) s.append("\n").append(j.optInt("failed")).append(" nahi hue, dobara karo");
+            if (j.optInt("failed") > 0) s.append("\n").append(j.optInt("failed")).append(" failed, try again");
             new AlertDialog.Builder(this).setMessage(s.toString()).setPositiveButton("OK", null).show();
             plan.clear(); reload(); paintMain();
         }));
@@ -329,20 +329,20 @@ public class TeamActivity extends Activity {
         mainButton(v -> {
             StringBuilder s = new StringBuilder(); JSONArray give = new JSONArray();
             for (Map.Entry<String, Integer> e : plan.entrySet()) if (e.getValue() > 0) { s.append(e.getKey()).append(": ").append(e.getValue()).append("\n"); give.put(json("name", e.getKey(), "n", e.getValue())); }
-            new AlertDialog.Builder(this).setTitle(planned() + " users dene hain?").setMessage(s.toString().trim()).setNegativeButton("Nahi", null)
-                .setPositiveButton("Haan, de do", (d, w) -> send(json("give", give))).show();
+            new AlertDialog.Builder(this).setTitle("Give " + planned() + " users?").setMessage(s.toString().trim()).setNegativeButton("No", null)
+                .setPositiveButton("Yes, give", (d, w) -> send(json("give", give))).show();
         });
         showGive();
     }
 
     private void showGive() {
         list.removeAllViews();
-        sub.setText(free + " users abhi kisi ke paas nahi hain");
+        sub.setText(free + " users are with nobody yet");
         LinearLayout c = card();
         c.setBackground(Ui.vgrad(this, 0xFF2563EB, 0xFF123A9C, 0, 20));
         c.addView(Ui.text(this, String.valueOf(free), 40, 0xFFFFFFFF, true));
-        c.addView(Ui.text(this, "naye users baantne ke liye bache hain", 13, 0xFFD6E4FF, false));
-        TextView even = Ui.text(this, "Sab mein barabar baanto", 14, 0xFF1D4ED8, true);
+        c.addView(Ui.text(this, "new users left to give", 13, 0xFFD6E4FF, false));
+        TextView even = Ui.text(this, "Share equally", 14, 0xFF1D4ED8, true);
         even.setGravity(Gravity.CENTER); even.setPadding(dp(14), dp(11), dp(14), dp(10));
         even.setBackground(Ui.round(0xFFFFFFFF, dp(14)));
         even.setOnClickListener(v -> { int k = members.length(); for (int i = 0; i < k; i++) plan.put(members.optJSONObject(i).optString("name"), free / k + (i < free % k ? 1 : 0)); showGive(); });
@@ -351,7 +351,7 @@ public class TeamActivity extends Activity {
         for (int i = 0; i < members.length(); i++) {
             JSONObject m = members.optJSONObject(i);
             String name = m.optString("name");
-            LinearLayout r = who(name, "Abhi " + open(m) + " open users");
+            LinearLayout r = who(name, "Now " + open(m) + " open users");
             EditText et = new EditText(this);
             et.setInputType(InputType.TYPE_CLASS_NUMBER);
             et.setTypeface(Glass.font(this, true)); et.setTextSize(17); et.setTextColor(Glass.INK); et.setHint("0"); et.setHintTextColor(Glass.INK2);
@@ -368,7 +368,7 @@ public class TeamActivity extends Activity {
             card().addView(r);
         }
         if (active > 0 && members.length() > 0) {
-            TextView again = Ui.text(this, "Sab " + active + " open users dobara baanto  ›", 13, Glass.SOFT, true);
+            TextView again = Ui.text(this, "Share all " + active + " open users again  ›", 13, Glass.SOFT, true);
             again.setPadding(dp(6), dp(10), dp(6), dp(10));
             again.setOnClickListener(v -> again());
             list.addView(again);
@@ -380,11 +380,11 @@ public class TeamActivity extends Activity {
     private void again() {
         String[] names = new String[members.length()]; boolean[] on = new boolean[names.length];
         for (int i = 0; i < names.length; i++) names[i] = members.optJSONObject(i).optString("name");
-        new AlertDialog.Builder(this).setTitle("Kin members mein?").setMultiChoiceItems(names, on, (d, i, x) -> on[i] = x).setNegativeButton("Cancel", null).setPositiveButton("Aage", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle("Between which members?").setMultiChoiceItems(names, on, (d, i, x) -> on[i] = x).setNegativeButton("Cancel", null).setPositiveButton("Next", (d, w) -> {
             JSONArray pick = new JSONArray(); for (int i = 0; i < names.length; i++) if (on[i]) pick.put(names[i]);
-            if (pick.length() == 0) { toast("Koi member nahi chuna"); return; }
-            new AlertDialog.Builder(this).setTitle("Pakka?").setMessage("Sabke " + active + " open users milakar " + pick.length() + " members mein barabar baante jayenge. Done aur Not interested nahi badlenge.")
-                .setNegativeButton("Nahi", null).setPositiveButton("Haan, baanto", (d2, w2) -> send(json("members", pick, "scope", "active"))).show();
+            if (pick.length() == 0) { toast("No member selected"); return; }
+            new AlertDialog.Builder(this).setTitle("Are you sure?").setMessage("All " + active + " open users will be shared equally between " + pick.length() + " members. Done and Not interested do not change.")
+                .setNegativeButton("No", null).setPositiveButton("Yes, share", (d2, w2) -> send(json("members", pick, "scope", "active"))).show();
         }).show();
     }
 
@@ -394,8 +394,8 @@ public class TeamActivity extends Activity {
         list.removeAllViews();
         int n = arr == null ? 0 : arr.length(), on = 0;
         for (int i = 0; i < n; i++) if (arr.optJSONObject(i).optBoolean("active")) on++;
-        sub.setText(on + " chalu" + (n > on ? "  ·  " + (n - on) + " band" : ""));
-        TextView add = Ui.text(this, "+  Naya member banao", 15, 0xFFFFFFFF, true);
+        sub.setText(on + " active" + (n > on ? "  ·  " + (n - on) + " off" : ""));
+        TextView add = Ui.text(this, "+  Add new member", 15, 0xFFFFFFFF, true);
         add.setGravity(Gravity.CENTER); add.setPadding(dp(14), dp(14), dp(14), dp(13));
         add.setBackground(Ui.round(Glass.ACCENT, dp(16)));
         add.setOnClickListener(v -> newId());
@@ -406,15 +406,15 @@ public class TeamActivity extends Activity {
             boolean live = a.optBoolean("active");
             LinearLayout c = card();
             LinearLayout r = who(a.optString("name"), "ID: " + a.optString("id"));
-            TextView st = Ui.text(this, live ? "Chalu" : "Band", 12, live ? 0xFF5BE3A8 : 0xFFFF9DBB, true);
+            TextView st = Ui.text(this, live ? "Active" : "Off", 12, live ? 0xFF5BE3A8 : 0xFFFF9DBB, true);
             st.setPadding(dp(11), dp(5), dp(11), dp(4)); st.setBackground(Ui.round(live ? 0x245BE3A8 : 0x24FF9DBB, dp(12)));
             r.addView(st);
             c.addView(r);
             LinearLayout b = new LinearLayout(this);
-            b.addView(small("Password badlo", v -> password(a)), new LinearLayout.LayoutParams(0, -2, 1));
+            b.addView(small("Change password", v -> password(a)), new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1); sl.leftMargin = dp(8);
-            b.addView(small(live ? "ID band karo" : "ID chalu karo", v -> new AlertDialog.Builder(this).setMessage(live ? a.optString("name") + " ki ID band karein? Wo app se logout ho jayega." : a.optString("name") + " ki ID chalu karein?")
-                .setNegativeButton("Nahi", null).setPositiveButton("Haan", (d, w) -> account(json("action", live ? "disable" : "enable", "id", a.optString("id")), live ? "ID band ✓" : "ID chalu ✓")).show()), sl);
+            b.addView(small(live ? "Turn ID off" : "Turn ID on", v -> new AlertDialog.Builder(this).setMessage(live ? "Turn off the ID of " + a.optString("name") + "? They will be logged out." : "Turn on the ID of " + a.optString("name") + "?")
+                .setNegativeButton("No", null).setPositiveButton("Yes", (d, w) -> account(json("action", live ? "disable" : "enable", "id", a.optString("id")), live ? "ID off ✓" : "ID on ✓")).show()), sl);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(12);
             c.addView(b, bl);
         }
@@ -436,17 +436,17 @@ public class TeamActivity extends Activity {
 
     private void newId() {
         LinearLayout b = box();
-        EditText name = field(b, "Naam (jaise Rahul)"), id = field(b, "Login ID (jaise rahul01)"), pw = field(b, "Password (kam se kam 6)");
-        TextView tip = Ui.text(this, "Purane member ke liye wahi naam likho, uske users usi ke paas rahenge.", 12, Glass.INK2, false); tip.setPadding(0, dp(8), 0, 0);
+        EditText name = field(b, "Name (e.g. Rahul)"), id = field(b, "Login ID (e.g. rahul01)"), pw = field(b, "Password (at least 6)");
+        TextView tip = Ui.text(this, "For an old member use the same name, so the users stay with them.", 12, Glass.INK2, false); tip.setPadding(0, dp(8), 0, 0);
         b.addView(tip);
-        new AlertDialog.Builder(this).setTitle("Naya member").setView(b).setNegativeButton("Cancel", null)
-            .setPositiveButton("Banao", (d, w) -> account(json("action", "create", "name", name.getText().toString().trim(), "id", id.getText().toString().trim(), "password", pw.getText().toString()), "ID ban gayi ✓ Member ko ID aur password de do.")).show();
+        new AlertDialog.Builder(this).setTitle("New member").setView(b).setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (d, w) -> account(json("action", "create", "name", name.getText().toString().trim(), "id", id.getText().toString().trim(), "password", pw.getText().toString()), "ID created ✓ Give the ID and password to the member.")).show();
     }
     private void password(JSONObject a) {
         LinearLayout b = box();
-        EditText pw = field(b, "Naya password (kam se kam 6)");
-        new AlertDialog.Builder(this).setTitle(a.optString("name") + " ka naya password").setView(b).setNegativeButton("Cancel", null)
-            .setPositiveButton("Save", (d, w) -> account(json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), "Password badal gaya ✓")).show();
+        EditText pw = field(b, "New password (at least 6)");
+        new AlertDialog.Builder(this).setTitle("New password for " + a.optString("name")).setView(b).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", (d, w) -> account(json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), "Password changed ✓")).show();
     }
     private void account(JSONObject body, String ok) {
         Api.post(this, "/api/admin/accounts", body, answer(j -> { toast(ok); showIds(j.optJSONArray("accounts")); }));

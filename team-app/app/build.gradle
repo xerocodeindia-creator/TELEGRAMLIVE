@@ -46,7 +46,8 @@ android {
             // v6.0 (versionCode 25, 25 Dec 2026): new admin home (clock, water card, forecast, trade messages per app, alerts, photos, transfer history), chats open from the phone at once, Refresh button.
             // v6.1 (versionCode 26, 25 Dec 2026): new icon and name, All agents (online / last seen).
             // v6.2 (versionCode 27, 25 Dec 2026): agent wallet, duty and alarm, offline at once, urgent admin alarm.
-            versionCode 27; versionName "6.2"
+            // v6.3 (versionCode 28, 25 Dec 2026): everything in English, permissions first (no skipping).
+            versionCode 28; versionName "6.3"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

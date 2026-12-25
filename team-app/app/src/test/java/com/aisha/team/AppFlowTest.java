@@ -586,8 +586,8 @@ public class AppFlowTest {
             Intent ti = shadowOf(ac.get()).getNextStartedActivity();
             assertEquals("ids", ti.getStringExtra("mode"));
             View tr = Robolectric.buildActivity(TeamActivity.class, ti).setup().get().getWindow().getDecorView();
-            waitFor("ID screen", () -> findText(tr, "+  Naya member banao") != null);
-            findText(tr, "+  Naya member banao").performClick();
+            waitFor("ID screen", () -> findText(tr, "+  Add new member") != null);
+            findText(tr, "+  Add new member").performClick();
         } else {
         waitFor("ID list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();

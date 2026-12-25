@@ -244,7 +244,7 @@ public class ChatActivity extends Activity {
                     JSONObject o = arr.optJSONObject(i); names[i] = o.optString("name");
                     if (wl == null) continue;
                     try { o.put("wallet", wl.optInt("balance")); } catch (Exception ignored) { }
-                    names[i] += o.optInt("rs") > 0 ? "   ₹" + o.optInt("rs") : "   (amount likho)";
+                    names[i] += o.optInt("rs") > 0 ? "   ₹" + o.optInt("rs") : "   (enter amount)";
                 }
                 if (BuildConfig.V24) {
                     // Choice / Angel / HDFC / Others + "✍ Custom message" (then: for which app?)
@@ -299,7 +299,7 @@ public class ChatActivity extends Activity {
         final boolean hasWallet = t.has("wallet"); final int fixed = t.optInt("rs"), left = t.optInt("wallet");
         final EditText amount = hasWallet && fixed == 0 ? new EditText(this) : null;
         if (hasWallet) {
-            TextView wt = Ui.text(this, fixed > 0 ? "Wallet se ₹" + fixed + " katega  ·  abhi ₹" + left + " hai" : "Kitna bhej rahe ho? Itna wallet se katega  ·  abhi ₹" + left + " hai", 14, 0xFFF2B84B, true);
+            TextView wt = Ui.text(this, fixed > 0 ? "₹" + fixed + " will be taken from your wallet  ·  balance ₹" + left : "How much are you sending? It is taken from your wallet  ·  balance ₹" + left, 14, 0xFFF2B84B, true);
             wt.setPadding(0, Ui.dp(this, 14), 0, 0); box.addView(wt);
             if (amount != null) { amount.setHint("₹ amount"); amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); amount.setContentDescription("Payment amount"); box.addView(amount, new LinearLayout.LayoutParams(-1, -2)); }
         }
@@ -313,7 +313,7 @@ public class ChatActivity extends Activity {
                 if (ownText != null && ownText.getText().toString().trim().isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); confirmPayment(preview, b64); return; }
                 if (amount != null) {
                     int n; try { n = Integer.parseInt(amount.getText().toString().trim()); } catch (Exception e) { n = 0; }
-                    if (n < 1) { Toast.makeText(this, "Amount likho", Toast.LENGTH_LONG).show(); confirmPayment(preview, b64); return; }
+                    if (n < 1) { Toast.makeText(this, "Enter the amount", Toast.LENGTH_LONG).show(); confirmPayment(preview, b64); return; }
                     try { t.put("amount", n); } catch (Exception ignored) { }
                 }
                 sendPayment(t, b64, ownText == null ? "" : ownText.getText().toString().trim());
@@ -338,14 +338,14 @@ public class ChatActivity extends Activity {
                     renderActions();
                     markPhotoSent();
                     lastSig = -1; load();
-                    if (j.has("balance")) Toast.makeText(ChatActivity.this, "₹" + j.optInt("paid") + " kata, wallet mein ₹" + j.optInt("balance") + " bacha", Toast.LENGTH_LONG).show();
+                    if (j.has("balance")) Toast.makeText(ChatActivity.this, "₹" + j.optInt("paid") + " taken, ₹" + j.optInt("balance") + " left in wallet", Toast.LENGTH_LONG).show();
                     else Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? Ui.t("Payment sent, user moved to Payment ✓", "Payment bhej diya, user Payment tab mein ✓") : Ui.t("Screenshot sent, but the message failed — send it from the chat", "Screenshot gaya, par message nahi gaya — chat se bhej do"), Toast.LENGTH_LONG).show();
                 }
                 public void fail(Exception e) {
                     actions.setAlpha(1f);
                     if (!items.isEmpty()) { items.remove(items.size() - 1); adapter.notifyDataSetChanged(); }
                     if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
-                    if (String.valueOf(e.getMessage()).startsWith("Wallet mein")) { new AlertDialog.Builder(ChatActivity.this).setTitle("Payment ruk gaya").setMessage(e.getMessage() + ".").setPositiveButton("OK", null).show(); return; }
+                    if (String.valueOf(e.getMessage()).startsWith("Not enough money")) { new AlertDialog.Builder(ChatActivity.this).setTitle("Payment stopped").setMessage(e.getMessage() + ".").setPositiveButton("OK", null).show(); return; }
                     Toast.makeText(ChatActivity.this, Ui.t("Payment not sent: ", "Payment nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
@@ -415,7 +415,7 @@ public class ChatActivity extends Activity {
                 if (turn != null) Fx.stop(turn);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
                 String m = e.getMessage() == null ? "" : e.getMessage();
-                if (m.startsWith("Trade Done") || m.startsWith("Ye user kisi aur")) { Api.dropChat(ChatActivity.this, chatId); Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.V2 ? (m.startsWith("Trade Done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
+                if (m.startsWith("Trade Done") || m.startsWith("Trade done.") || m.startsWith("Ye user kisi aur") || m.startsWith("This user is given")) { Api.dropChat(ChatActivity.this, chatId); Toast.makeText(ChatActivity.this, "🔒 " + (BuildConfig.V2 ? (m.toLowerCase(java.util.Locale.ROOT).startsWith("trade done") ? "Trade done — this chat is closed" : "This user is given to another team member") : m), Toast.LENGTH_LONG).show(); finish(); }
             }
         });
     }

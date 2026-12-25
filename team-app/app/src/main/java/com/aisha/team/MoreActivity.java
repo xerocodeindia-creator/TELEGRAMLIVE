@@ -103,7 +103,7 @@ public class MoreActivity extends Activity {
             public void fail(Exception e) {
                 if (isFinishing()) return; if (turn != null) Fx.stop(turn);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(MoreActivity.this, LoginActivity.class)); finish(); return; }
-                sub("Could not load. Press refresh."); toast("Nahi hua: " + e.getMessage());
+                sub("Could not load. Press refresh."); toast("Failed: " + e.getMessage());
             }
         };
     }
@@ -199,19 +199,17 @@ public class MoreActivity extends Activity {
     private void showAlerts(JSONObject j) {
         if (j.optJSONObject("set") != null) set = j.optJSONObject("set");
         list.removeAllViews();
-        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            row(button("Phone par notification chalu karo", 0xFFB7791F, v -> requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 5)));
         LinearLayout c = card();
-        c.addView(toggle("Goal complete", "Din ka goal poora hote hi", "goal", true));
-        c.addView(toggle("Link target complete", "Upstox ke kisi link ka target poora hote hi", "links", true));
-        c.addView(toggle("Agent offline", "Duty wala agent 5 minute se zyada app mein na ho", "agents", true));
+        c.addView(toggle("Goal complete", "When the daily goal is reached", "goal", true));
+        c.addView(toggle("Link target complete", "When an Upstox link reaches its target", "links", true));
+        c.addView(toggle("Agent offline", "When an agent on duty is away for over 5 minutes", "agents", true));
         LinearLayout wr = new LinearLayout(this); wr.setGravity(Gravity.CENTER_VERTICAL); wr.setPadding(0, dp(7), 0, dp(7));
         LinearLayout wx = new LinearLayout(this); wx.setOrientation(LinearLayout.VERTICAL);
-        wx.addView(Ui.text(this, "Turant alarm", 15, Glass.INK, true)); wx.addView(Ui.text(this, "Wallet khatam hote hi phone par alarm, app band ho tab bhi", 12, Glass.INK2, false));
+        wx.addView(Ui.text(this, "Instant alarm", 15, Glass.INK, true)); wx.addView(Ui.text(this, "Rings when a wallet is empty, even if the app is closed", 12, Glass.INK2, false));
         wr.addView(wx, new LinearLayout.LayoutParams(0, -2, 1));
-        Switch ws = new Switch(this); ws.setChecked(Alerts.watching(this)); ws.setContentDescription("Turant alarm"); ws.setOnCheckedChangeListener((v, on) -> Alerts.watch(this, on)); wr.addView(ws);
+        Switch ws = new Switch(this); ws.setChecked(Alerts.watching(this)); ws.setContentDescription("Instant alarm"); ws.setOnCheckedChangeListener((v, on) -> Alerts.watch(this, on)); wr.addView(ws);
         c.addView(wr);
-        c.addView(toggle("Telegram par bhi bhejo", "Yahi alerts aapke Telegram par bhi", "telegram", false));
+        c.addView(toggle("Send to Telegram too", "The same alerts on your Telegram", "telegram", false));
         head("Time alerts");
         JSONArray t = set.optJSONArray("timed");
         for (int i = 0; t != null && i < t.length(); i++) {
@@ -220,7 +218,7 @@ public class MoreActivity extends Activity {
             LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL);
             x.addView(Ui.text(this, clock(o.optString("time")), 20, Glass.INK, true));
             String what = o.optString("text");
-            x.addView(Ui.text(this, (what.isEmpty() ? "Accounts batao" : what) + (o.optBoolean("daily", true) ? "  ·  roz" : "  ·  sirf ek baar"), 13, Glass.INK2, false));
+            x.addView(Ui.text(this, (what.isEmpty() ? "Tell me the accounts" : what) + (o.optBoolean("daily", true) ? "  ·  daily" : "  ·  only once"), 13, Glass.INK2, false));
             r.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
             TextView del = Ui.text(this, "Delete", 13, 0xFFFF9DBB, true); del.setPadding(dp(10), dp(10), dp(12), dp(10));
             del.setContentDescription("Delete alert " + o.optString("time"));
@@ -232,7 +230,7 @@ public class MoreActivity extends Activity {
         }
         row(button("+  New alert", Glass.ACCENT, v -> newAlert()));
         JSONArray log = j.optJSONArray("log");
-        if (log != null && log.length() > 0) head("Abhi tak ke alerts");
+        if (log != null && log.length() > 0) head("Past alerts");
         for (int i = 0; log != null && i < Math.min(20, log.length()); i++) {
             JSONObject o = log.optJSONObject(i);
             LinearLayout r = card();
@@ -241,7 +239,6 @@ public class MoreActivity extends Activity {
             r.addView(Ui.text(this, Ui.at("d MMM, h:mm a", o.optLong("t")), 12, Glass.INK2, false));
         }
     }
-    @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) { if (mode.equals("alerts")) showAlerts(Alerts.last(this)); }
     private static String clock(String t) { try { int h = Integer.parseInt(t.substring(0, 2)); return (h % 12 == 0 ? 12 : h % 12) + ":" + t.substring(3) + (h < 12 ? " AM" : " PM"); } catch (Exception e) { return t; } }
     private View toggle(String title, String what, String key, boolean def) {
         LinearLayout r = new LinearLayout(this);
@@ -261,12 +258,12 @@ public class MoreActivity extends Activity {
         Calendar k = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
         new TimePickerDialog(this, (p, h, m) -> {
             LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(22), dp(8), dp(22), 0);
-            EditText e = new EditText(this); e.setHint("Kya likha aaye? (khali chhod sakte ho)"); e.setHintTextColor(Glass.INK2); e.setTextColor(Glass.INK); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-            CheckBox c = new CheckBox(this); c.setText("Accounts ka count bhi batao"); c.setChecked(true);
-            CheckBox d = new CheckBox(this); d.setText("Roz isi time par"); d.setChecked(true);
+            EditText e = new EditText(this); e.setHint("Text (optional)"); e.setHintTextColor(Glass.INK2); e.setTextColor(Glass.INK); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            CheckBox c = new CheckBox(this); c.setText("Include the account count"); c.setChecked(true);
+            CheckBox d = new CheckBox(this); d.setText("Every day at this time"); d.setChecked(true);
             b.addView(e, new LinearLayout.LayoutParams(-1, -2)); b.addView(c); b.addView(d);
             String t = String.format(java.util.Locale.US, "%02d:%02d", h, m);
-            new AlertDialog.Builder(this).setTitle(clock(t) + " ka alert").setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (x, w) -> {
+            new AlertDialog.Builder(this).setTitle("Alert at " + clock(t)).setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (x, w) -> {
                 JSONArray n = set.optJSONArray("timed") == null ? new JSONArray() : set.optJSONArray("timed");
                 try { n.put(new JSONObject().put("time", t).put("text", e.getText().toString().trim()).put("count", c.isChecked()).put("daily", d.isChecked()).put("on", true).put("day", day(h, m))); } catch (Exception ignored) { }
                 put("timed", n);
@@ -327,7 +324,7 @@ public class MoreActivity extends Activity {
             c.setContentDescription("Times of " + name);
             c.setOnClickListener(v -> { if (!opened.remove(name)) opened.add(name); all.setVisibility(opened.contains(name) ? View.VISIBLE : View.GONE); });
         }
-        TextView tip = Ui.text(this, "Naam dabao, aaj kab-kab online tha wo dikhega.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), 0, 0);
+        TextView tip = Ui.text(this, "Tap a name to see when they were online today.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), 0, 0);
         list.addView(tip);
     }
 
@@ -351,17 +348,17 @@ public class MoreActivity extends Activity {
         list.removeAllViews();
         JSONArray a = j.optJSONArray("agents"), apps = j.optJSONArray("apps");
         int left = 0, spent = 0; for (int i = 0; a != null && i < a.length(); i++) { left += a.optJSONObject(i).optInt("balance"); spent += a.optJSONObject(i).optInt("spentToday"); }
-        sub("Bacha " + rs(left) + "  ·  aaj kharch " + rs(spent));
+        sub("Balance " + rs(left) + "  ·  spent today " + rs(spent));
         LinearLayout rc = card();
         LinearLayout rh = new LinearLayout(this); rh.setGravity(Gravity.CENTER_VERTICAL);
-        rh.addView(Ui.text(this, "Ek payment par kitna katega", 15, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1));
+        rh.addView(Ui.text(this, "Amount per payment", 15, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1));
         TextView ed = Ui.text(this, "Edit", 14, Glass.SOFT, true); ed.setPadding(dp(14), dp(7), dp(14), dp(6)); ed.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); ed.setContentDescription("Edit rates"); ed.setOnClickListener(v -> editRates(apps)); rh.addView(ed);
         rc.addView(rh);
         LinearLayout chips = null;
         for (int i = 0; apps != null && i < apps.length(); i++) {
             JSONObject o = apps.optJSONObject(i);
             if (i % 3 == 0) { chips = new LinearLayout(this); LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(11); rc.addView(chips, cl); }
-            chips.addView(fact(o.optString("name"), o.optInt("rs") > 0 ? rs(o.optInt("rs")) : "fix nahi", o.optInt("rs") > 0 ? Glass.INK : Glass.INK2), new LinearLayout.LayoutParams(0, -2, 1));
+            chips.addView(fact(o.optString("name"), o.optInt("rs") > 0 ? rs(o.optInt("rs")) : "not fixed", o.optInt("rs") > 0 ? Glass.INK : Glass.INK2), new LinearLayout.LayoutParams(0, -2, 1));
         }
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); boolean on = o.optBoolean("active"); int bal = o.optInt("balance");
@@ -370,15 +367,15 @@ public class MoreActivity extends Activity {
             r.addView(Fx.avatar(this, name, name, 42));
             LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(11), 0, dp(6), 0);
             TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(nm);
-            t.addView(Ui.text(this, !on ? "Wallet abhi shuru nahi hua" : o.optBoolean("off") ? "ID off" : "Wallet mein bacha", 12, Glass.INK2, false));
+            t.addView(Ui.text(this, !on ? "Wallet not started" : o.optBoolean("off") ? "ID off" : "Wallet balance", 12, Glass.INK2, false));
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             if (on) r.addView(Ui.text(this, rs(bal), 25, bal < 20 ? 0xFFFF9DBB : 0xFF5BE3A8, true));
             c.addView(r);
             if (on) {
                 LinearLayout f = new LinearLayout(this); LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2); fl.topMargin = dp(12);
-                f.addView(fact("Aaj diya", rs(o.optInt("givenToday")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
-                f.addView(fact("Aaj kharch", rs(o.optInt("spentToday")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
-                f.addView(fact("Ab tak kharch", rs(o.optInt("spent")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
+                f.addView(fact("Given today", rs(o.optInt("givenToday")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
+                f.addView(fact("Spent today", rs(o.optInt("spentToday")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
+                f.addView(fact("Total spent", rs(o.optInt("spent")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
                 c.addView(f, fl);
             }
             LinearLayout b = new LinearLayout(this); LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(13);
@@ -391,21 +388,21 @@ public class MoreActivity extends Activity {
             }
             c.addView(b, bl);
         }
-        TextView tip = Ui.text(this, "Ye sirf hisaab hai, asli paise aap pehle ki tarah bhejte ho. Jis agent ka wallet shuru nahi hua, uske payment bina kate jate rahenge.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "This is only a record. You send the real money as before. Payments of an agent without a wallet are not deducted.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
     private void money(String name, boolean fix) {
         LinearLayout b = box(); EditText e = number(b, "₹ amount", "");
-        CheckBox minus = new CheckBox(this); minus.setText("Wallet se ghatao (minus)"); if (fix) b.addView(minus);
-        new AlertDialog.Builder(this).setTitle(fix ? name + ": balance theek karo" : name + " ko kitne diye?").setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
-            int n = value(e); if (n < 1) { toast("Amount likho"); return; }
+        CheckBox minus = new CheckBox(this); minus.setText("Take away from the wallet (minus)"); if (fix) b.addView(minus);
+        new AlertDialog.Builder(this).setTitle(fix ? name + ": correct balance" : "Add money for " + name).setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+            int n = value(e); if (n < 1) { toast("Enter the amount"); return; }
             Api.post(this, "/api/admin/wallet", body("name", name, "amount", fix && minus.isChecked() ? -n : n, "kind", fix ? "fix" : "add"), answer(x -> { toast("Wallet update ✓"); showWallets(x); }));
         }).show();
     }
     private void editRates(JSONArray apps) {
         LinearLayout b = box(); java.util.List<EditText> f = new java.util.ArrayList<>();
-        for (int i = 0; i < apps.length(); i++) { JSONObject o = apps.optJSONObject(i); TextView l = Ui.text(this, o.optString("name"), 13, Glass.INK2, true); l.setPadding(0, dp(8), 0, 0); b.addView(l); EditText e = number(b, "Khali = agent khud likhega", o.optInt("rs") > 0 ? String.valueOf(o.optInt("rs")) : ""); e.setContentDescription("Rate " + o.optString("name")); f.add(e); }
+        for (int i = 0; i < apps.length(); i++) { JSONObject o = apps.optJSONObject(i); TextView l = Ui.text(this, o.optString("name"), 13, Glass.INK2, true); l.setPadding(0, dp(8), 0, 0); b.addView(l); EditText e = number(b, "Empty = agent enters it", o.optInt("rs") > 0 ? String.valueOf(o.optInt("rs")) : ""); e.setContentDescription("Rate " + o.optString("name")); f.add(e); }
         ScrollView sv = new ScrollView(this); sv.addView(b);
-        new AlertDialog.Builder(this).setTitle("Ek payment ka amount (₹)").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
+        new AlertDialog.Builder(this).setTitle("Amount per payment (₹)").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
             JSONObject r = new JSONObject(); try { for (int i = 0; i < f.size(); i++) r.put(apps.optJSONObject(i).optString("key"), value(f.get(i))); } catch (Exception ignored) { }
             Api.post(this, "/api/admin/wallet", body("rates", r), answer(x -> { toast("Rates save ✓"); showWallets(x); }));
         }).show();
@@ -415,27 +412,27 @@ public class MoreActivity extends Activity {
             JSONObject o = m.optJSONObject(i); int n = o.optInt("amount"); boolean pay = o.optString("kind").equals("pay");
             LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(9), 0, dp(9));
             LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
-            TextView a = Ui.text(this, pay ? (o.optString("user").isEmpty() ? "#" + o.optString("chatId") : o.optString("user")) + "  ·  " + Ui.appName(o.optString("app")) : o.optString("kind").equals("fix") ? "Balance theek kiya" : "Admin ne diya", 14, Glass.INK, true); a.setSingleLine(true); a.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(a);
+            TextView a = Ui.text(this, pay ? (o.optString("user").isEmpty() ? "#" + o.optString("chatId") : o.optString("user")) + "  ·  " + Ui.appName(o.optString("app")) : o.optString("kind").equals("fix") ? "Balance corrected" : "Added by admin", 14, Glass.INK, true); a.setSingleLine(true); a.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(a);
             t.addView(Ui.text(this, Ui.at("d MMM, h:mm a", o.optLong("t")), 12, Glass.INK2, false));
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             r.addView(Ui.text(this, (n > 0 ? "+" : "") + rs(n), 17, n > 0 ? 0xFF5BE3A8 : 0xFFFF9DBB, true));
             to.addView(r);
             if (i < m.length() - 1) { View l = new View(this); l.setBackgroundColor(Glass.LINE); to.addView(l, new LinearLayout.LayoutParams(-1, dp(1))); }
         }
-        if (m == null || m.length() == 0) to.addView(Ui.text(this, "Abhi kuch nahi.", 14, Glass.INK2, false));
+        if (m == null || m.length() == 0) to.addView(Ui.text(this, "Nothing yet.", 14, Glass.INK2, false));
     }
     private void history(String name, JSONObject j) {
         LinearLayout b = box(); moves(b, j.optJSONArray("moves"));
         ScrollView sv = new ScrollView(this); sv.addView(b);
-        new AlertDialog.Builder(this).setTitle(name + "  ·  " + rs(j.optInt("balance")) + " bacha").setView(sv).setPositiveButton("OK", null).show();
+        new AlertDialog.Builder(this).setTitle(name + "  ·  " + rs(j.optInt("balance")) + " left").setView(sv).setPositiveButton("OK", null).show();
     }
     private void showMine(JSONObject j) {
         list.removeAllViews();
         LinearLayout c = card(); int bal = j.optInt("balance");
         c.setBackground(Ui.vgrad(this, 0xFF14939B, 0xFF0B565B, 0, 22));
-        c.addView(Ui.text(this, "Wallet mein bacha", 14, 0xFFD9F5F6, false)); c.addView(Ui.text(this, rs(bal), 44, 0xFFFFFFFF, true));
+        c.addView(Ui.text(this, "Wallet balance", 14, 0xFFD9F5F6, false)); c.addView(Ui.text(this, rs(bal), 44, 0xFFFFFFFF, true));
         LinearLayout f = new LinearLayout(this);
-        f.addView(fact("Aaj mila", rs(j.optInt("givenToday")), 0xFFFFFFFF), new LinearLayout.LayoutParams(0, -2, 1)); f.addView(fact("Aaj kharch", rs(j.optInt("spentToday")), 0xFFFFFFFF), new LinearLayout.LayoutParams(0, -2, 1));
+        f.addView(fact("Received today", rs(j.optInt("givenToday")), 0xFFFFFFFF), new LinearLayout.LayoutParams(0, -2, 1)); f.addView(fact("Spent today", rs(j.optInt("spentToday")), 0xFFFFFFFF), new LinearLayout.LayoutParams(0, -2, 1));
         c.addView(f);
         head("History"); moves(card(), j.optJSONArray("moves"));
     }
@@ -445,10 +442,10 @@ public class MoreActivity extends Activity {
     private String dutyDay = "";
     /** Is the agent's phone able to ring? From what his app reported. */
     static String ready(String phone) {
-        if (phone.isEmpty()) return "Is agent ko naya app (6.2) install karke kholna hai";
+        if (phone.isEmpty()) return "This agent must install and open the new app";
         String s = "";
         if (phone.contains("n=0")) s += ", notification"; if (phone.contains("e=0")) s += ", alarm"; if (phone.contains("b=0")) s += ", battery"; if (phone.contains("f=0")) s += ", alarm screen";
-        return s.isEmpty() ? "" : "Phone mein allow karna baaki: " + s.substring(2);
+        return s.isEmpty() ? "" : "Not allowed on the phone yet: " + s.substring(2);
     }
     private void showDuty(JSONObject j) {
         list.removeAllViews();
@@ -456,19 +453,19 @@ public class MoreActivity extends Activity {
         String next = Ui.day(System.currentTimeMillis() + 86400000L); boolean isToday = day.equals(today), past = day.compareTo(today) < 0;
         JSONArray a = j.optJSONArray("agents"); int n = 0; for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i).optBoolean("duty")) n++;
         String f = clock(j.optString("from")), t = clock(j.optString("to"));
-        sub(n + (n == 1 ? " agent" : " agents") + " duty par  ·  " + (isToday ? "Today" : day.equals(next) ? "Tomorrow" : Glass.span(day, day)));
+        sub(n + (n == 1 ? " agent" : " agents") + " on duty  ·  " + (isToday ? "Today" : day.equals(next) ? "Tomorrow" : Glass.span(day, day)));
         row(button("Today", isToday ? Glass.ACCENT : 0, v -> { dutyDay = today; reload(); }), button("Tomorrow", day.equals(next) ? Glass.ACCENT : 0, v -> { dutyDay = next; reload(); }),
             button(isToday || day.equals(next) ? "Date ▾" : Glass.span(day, day), isToday || day.equals(next) ? 0 : Glass.ACCENT, v -> { DatePickerDialog p = new DatePickerDialog(this, (q, y, m, d) -> { dutyDay = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m + 1, d); reload(); }, Integer.parseInt(day.substring(0, 4)), Integer.parseInt(day.substring(5, 7)) - 1, Integer.parseInt(day.substring(8, 10))); p.show(); }));
         LinearLayout tc = card(); tc.setOrientation(LinearLayout.HORIZONTAL); tc.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL); tx.addView(Ui.text(this, f + " – " + t, 18, Glass.INK, true)); tx.addView(Ui.text(this, "Duty ka time, sab din ke liye", 12, Glass.INK2, false)); tc.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView ed = Ui.text(this, "Edit", 14, Glass.SOFT, true); ed.setPadding(dp(14), dp(7), dp(14), dp(6)); ed.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); ed.setContentDescription("Edit time"); ed.setOnClickListener(v -> time("Shuru kab?", j.optString("from"), x -> time("Khatam kab?", j.optString("to"), y -> Api.post(this, "/api/admin/duty", body("day", day, "from", x, "to", y), answer(this::showDuty))))); tc.addView(ed);
+        LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL); tx.addView(Ui.text(this, f + " – " + t, 18, Glass.INK, true)); tx.addView(Ui.text(this, "Duty time for all days", 12, Glass.INK2, false)); tc.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView ed = Ui.text(this, "Edit", 14, Glass.SOFT, true); ed.setPadding(dp(14), dp(7), dp(14), dp(6)); ed.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); ed.setContentDescription("Edit time"); ed.setOnClickListener(v -> time("Start time", j.optString("from"), x -> time("End time", j.optString("to"), y -> Api.post(this, "/api/admin/duty", body("day", day, "from", x, "to", y), answer(this::showDuty))))); tc.addView(ed);
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); boolean duty = o.optBoolean("duty");
             LinearLayout c = card(); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL);
             r.addView(Fx.avatar(this, name, name, 42));
             LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(dp(11), 0, dp(6), 0);
             TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); x.addView(nm);
-            x.addView(Ui.text(this, duty ? "Duty  ·  " + f + " – " + t : isToday ? "Day off" : "Kaam nahi", 13, duty ? 0xFF5BE3A8 : Glass.INK2, false));
+            x.addView(Ui.text(this, duty ? "Duty  ·  " + f + " – " + t : isToday ? "Day off" : "No duty", 13, duty ? 0xFF5BE3A8 : Glass.INK2, false));
             r.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
             Switch s = new Switch(this); s.setChecked(duty); s.setEnabled(!past); s.setContentDescription("Duty " + name);
             s.setOnCheckedChangeListener((v, on) -> Api.post(this, "/api/admin/duty", body("day", day, "name", name, "on", on), answer(this::showDuty)));
@@ -476,7 +473,7 @@ public class MoreActivity extends Activity {
             String no = duty ? ready(o.optString("phone")) : "";
             if (!no.isEmpty()) { TextView w = Ui.text(this, "⚠ " + no, 12, 0xFFFFD58A, false); w.setPadding(0, dp(9), 0, 0); c.addView(w); }
         }
-        TextView tip = Ui.text(this, "Switch on = us din duty. " + f + " par agent ka alarm bajega aur app khulne tak bajega. 5 minute se zyada app band rahi to phir bajega.\n\nOffline jaana ho to switch off kar do (day off), alarm band ho jayega.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "Switch on = on duty that day. At " + f + " the agent's phone rings until the app is opened. It rings again if the app is closed for over 5 minutes.\n\nTo let an agent go offline, turn the switch off (day off). The alarm stops.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
     private interface Time { void at(String hm); }
     private void time(String title, String now, Time done) {
@@ -491,7 +488,7 @@ public class MoreActivity extends Activity {
         JSONArray t = j.optJSONArray("transfers");
         int n = t == null ? 0 : t.length();
         sub(n == 0 ? "" : n + " transfers");
-        if (n == 0) { TextView e = Ui.text(this, "Abhi koi transfer nahi hua. Aaj se har transfer yahan dikhega: kiske chats, kisko, kitne aur kab.", 14, Glass.INK2, false); e.setPadding(dp(2), dp(8), dp(2), 0); list.addView(e); }
+        if (n == 0) { TextView e = Ui.text(this, "No transfers yet. Every transfer will show here: from whom, to whom, how many and when.", 14, Glass.INK2, false); e.setPadding(dp(2), dp(8), dp(2), 0); list.addView(e); }
         String last = "";
         for (int i = 0; i < n; i++) {
             JSONObject o = t.optJSONObject(i);
@@ -532,7 +529,7 @@ public class MoreActivity extends Activity {
         list.addView(a, al);
         TextView n = Ui.text(this, shown, 22, Glass.INK, true); n.setGravity(Gravity.CENTER); n.setPadding(0, dp(14), 0, dp(22));
         list.addView(n, new LinearLayout.LayoutParams(-1, -2));
-        row(button("Gallery", Glass.ACCENT, v -> { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), "Choose a photo"), GALLERY); } catch (Exception e) { toast("Gallery nahi khuli"); } }),
+        row(button("Gallery", Glass.ACCENT, v -> { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), "Choose a photo"), GALLERY); } catch (Exception e) { toast("Could not open the gallery"); } }),
             button("Camera", Glass.ACCENT, v -> camera()));
         if (a.getChildCount() > 1) row(button("Remove photo", 0, v -> new AlertDialog.Builder(this).setMessage("Remove your photo?").setNegativeButton("No", null).setPositiveButton("Yes", (d, w) -> save("")).show()));
         row(button("Log out", 0, v -> new AlertDialog.Builder(this).setMessage("Log out?").setNegativeButton("No", null).setPositiveButton("Yes", (d, w) -> {
@@ -545,7 +542,7 @@ public class MoreActivity extends Activity {
             if (android.os.Build.VERSION.SDK_INT >= 29) { ContentValues v = new ContentValues(); v.put(MediaStore.Images.Media.DISPLAY_NAME, "team_photo_" + System.currentTimeMillis() + ".jpg"); v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); shot = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v); }
             if (shot != null) i.putExtra(MediaStore.EXTRA_OUTPUT, shot).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(i, CAMERA);
-        } catch (Exception e) { dropShot(); toast("Camera nahi khula"); }
+        } catch (Exception e) { dropShot(); toast("Could not open the camera"); }
     }
     private void dropShot() { if (shot != null) { try { getContentResolver().delete(shot, null, null); } catch (Exception ignored) { } shot = null; } }
 
@@ -562,7 +559,7 @@ public class MoreActivity extends Activity {
             try {
                 Bitmap b = small == null ? load(u) : small;
                 Api.MAIN.post(() -> { if (req == CAMERA) dropShot(); if (!isFinishing()) crop(b); });
-            } catch (Exception e) { Api.MAIN.post(() -> { if (req == CAMERA) dropShot(); toast("Photo nahi khuli"); }); }
+            } catch (Exception e) { Api.MAIN.post(() -> { if (req == CAMERA) dropShot(); toast("Could not open the photo"); }); }
         });
     }
     private Bitmap load(Uri u) throws Exception {
@@ -585,7 +582,7 @@ public class MoreActivity extends Activity {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(18), dp(14), dp(18), 0);
         Crop c = new Crop(this, b);
         box.addView(c, new LinearLayout.LayoutParams(-1, dp(280)));
-        TextView t = Ui.text(this, "Ungli se khisko, do ungli se zoom karo", 12, Glass.INK2, false); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(8), 0, 0); box.addView(t);
+        TextView t = Ui.text(this, "Drag to move, pinch to zoom", 12, Glass.INK2, false); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(8), 0, 0); box.addView(t);
         new AlertDialog.Builder(this).setTitle("Set photo").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             c.result(320).compress(Bitmap.CompressFormat.JPEG, 85, o);

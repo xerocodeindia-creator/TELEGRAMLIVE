@@ -44,7 +44,7 @@ public final class AlarmService extends Service {
         String mode = i == null ? (Duty.agent(this) ? "duty" : "watch") : String.valueOf(i.getStringExtra("mode"));
         channels();
         if (mode.equals("duty")) {
-            title = "Duty time! App kholo"; text = "App khol kar online aao, tab alarm band hoga.";
+            title = "Duty time! Open the app"; text = "The alarm stops when you are online in the app.";
             if (!hold(note(false), true)) { stopSelf(); return START_NOT_STICKY; }
             if (duty) return START_REDELIVER_INTENT;
             duty = true;
@@ -139,12 +139,12 @@ public final class AlarmService extends Service {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         NotificationChannel a = new NotificationChannel("alarm", "Alarm", NotificationManager.IMPORTANCE_HIGH); a.setSound(null, null); a.setBypassDnd(true); a.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC); m.createNotificationChannel(a);
-        m.createNotificationChannel(new NotificationChannel("watch", "Alerts chalu", NotificationManager.IMPORTANCE_MIN));
+        m.createNotificationChannel(new NotificationChannel("watch", "Alerts on", NotificationManager.IMPORTANCE_MIN));
     }
     private Notification note(boolean loud) {
         int ic = getResources().getIdentifier(loud ? "ic_alarm" : "ic_bell", "drawable", getPackageName()), fl = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, loud ? "alarm" : "watch") : new Notification.Builder(this).setPriority(loud ? Notification.PRIORITY_MAX : Notification.PRIORITY_MIN);
-        b.setSmallIcon(ic != 0 ? ic : android.R.drawable.ic_popup_reminder).setColor(Glass.ACCENT).setOngoing(true).setContentTitle(loud ? title : "Alerts chalu hain").setContentText(loud ? text : "Zaroori alert aate hi alarm bajega")
+        b.setSmallIcon(ic != 0 ? ic : android.R.drawable.ic_popup_reminder).setColor(Glass.ACCENT).setOngoing(true).setContentTitle(loud ? title : "Alerts are on").setContentText(loud ? text : "Rings at once for urgent alerts")
             .setContentIntent(PendingIntent.getActivity(this, 1, new Intent(this, ListActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fl));
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (loud) b.setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setStyle(new Notification.BigTextStyle().bigText(text))

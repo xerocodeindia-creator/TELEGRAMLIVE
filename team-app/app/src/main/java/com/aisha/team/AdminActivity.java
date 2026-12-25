@@ -131,12 +131,9 @@ public class AdminActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); front = true; if (BuildConfig.IS_AAROHI) Ui.use(this); Api.MAIN.removeCallbacks(tick); tick.run();
         if (face == null) return;
-        Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this); askNotify();
+        Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this);
     }
     @Override protected void onPause() { super.onPause(); front = false; Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(second); }
-    /** Once per opening of the app: what the phone still has to allow for alerts and alarms. */
-    private boolean askedSetup;
-    private void askNotify() { if (askedSetup) return; askedSetup = true; Duty.setup(this); }
 
     private boolean front; // answers that come while a chat is open are only kept, not drawn (the chat has its own colours)
     private int dp(float v) { return Ui.dp(this, v); }
@@ -181,7 +178,7 @@ public class AdminActivity extends Activity {
                 loading = false;
                 body.setAlpha(1f); Fx.stop(turn); live.setText("Offline"); live.setTextColor(NOT);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(AdminActivity.this, LoginActivity.class)); finish(); return; }
-                status.setText(Ui.t("Could not load: ", "Load nahi hua: ") + e.getMessage());
+                status.setText(Ui.t("Could not load: ", "Could not load: ") + e.getMessage());
             }
         });
     }
@@ -254,7 +251,7 @@ public class AdminActivity extends Activity {
         TextView excel = pill("Excel report", Ui.A_BLUE);
         excel.setGravity(Gravity.CENTER);
         excel.setOnClickListener(v -> openReport());
-        TextView split = pill(Ui.t("Give users", "Users baanto"), Ui.A_TILE);
+        TextView split = pill(Ui.t("Give users", "Give users"), Ui.A_TILE);
         split.setGravity(Gravity.CENTER);
         split.setOnClickListener(v -> splitDialog());
         LinearLayout.LayoutParams a1 = new LinearLayout.LayoutParams(0, -2, 1); a1.rightMargin = dp(8);
@@ -371,7 +368,7 @@ public class AdminActivity extends Activity {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(12);
         col.addView(seg, sl);
 
-        status = Ui.text(this, "Load ho raha hai…", 12, Ui.MUTED, false);
+        status = Ui.text(this, "Loading…", 12, Ui.MUTED, false);
         status.setPadding(dp(4), dp(8), 0, dp(8));
         col.addView(status);
         body = new LinearLayout(this);
@@ -422,7 +419,7 @@ public class AdminActivity extends Activity {
     }
 
     private void pickCustom() {
-        Glass.pickRange(this, from, to, (f, t) -> { from = f; to = t; range = "custom"; paintGlassChips(); body.setAlpha(0.5f); status.setText(Glass.span(f, t) + " load ho raha hai…"); load(); });
+        Glass.pickRange(this, from, to, (f, t) -> { from = f; to = t; range = "custom"; paintGlassChips(); body.setAlpha(0.5f); status.setText(Glass.span(f, t) + " loading…"); load(); });
     }
 
     /** Dates a button means right now; a kept answer of an older day is not shown. */
@@ -479,7 +476,7 @@ public class AdminActivity extends Activity {
                 loading = false;
                 body.setAlpha(1f);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(AdminActivity.this, LoginActivity.class)); finish(); return; }
-                status.setText("Load nahi hua: " + e.getMessage());
+                status.setText("Could not load: " + e.getMessage());
             }
         });
     }
@@ -499,9 +496,9 @@ public class AdminActivity extends Activity {
         messages(j);
         quick(j);
 
-        head("Team members", "Users baanto", v -> team("give", ""));
+        head("Team members", "Give users", v -> team("give", ""));
         JSONArray ms = j.optJSONArray("members");
-        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, "Abhi koi member nahi hai. Team IDs se naya member banao.", 13, Ui.MUTED, false));
+        if (ms == null || ms.length() == 0) body.addView(Ui.text(this, "No members yet. Add one from Team IDs.", 13, Ui.MUTED, false));
         for (JSONObject m : byDone(ms)) memberCard(m);
         leaderboard(j);
     }
@@ -569,7 +566,7 @@ public class AdminActivity extends Activity {
         List<JSONObject> l = byDone(j.optJSONArray("members"));
         String[] n = new String[l.size()];
         for (int i = 0; i < n.length; i++) n[i] = l.get(i).optString("name") + "   (" + l.get(i).optInt("openAll", l.get(i).optInt("assigned")) + " open)";
-        menu("Kiske chats transfer karne hain?", n, i -> team("transfer", l.get(i).optString("name")));
+        menu("Transfer chats from which agent?", n, i -> team("transfer", l.get(i).optString("name")));
     }
     private View big(String icon, String label, int top, int bottom, View.OnClickListener go) {
         LinearLayout b = new LinearLayout(this);
@@ -637,7 +634,7 @@ public class AdminActivity extends Activity {
         if (range.equals("today")) { if (loadedAt > 0) Fx.count(big, shownAccounts, n); shownAccounts = n; }
         b.addView(big);
         TextView g = Ui.text(this, " / " + num(goal), 19, 0xFFD6E4FF, false);
-        g.setPadding(dp(4), dp(8), dp(12), dp(7)); g.setContentDescription("Goal badlo"); g.setOnClickListener(v -> goalDialog(perDay));
+        g.setPadding(dp(4), dp(8), dp(12), dp(7)); g.setContentDescription("Change goal"); g.setOnClickListener(v -> goalDialog(perDay));
         b.addView(g);
         b.setPadding(0, dp(2), 0, dp(10));
         c.addView(b);
@@ -681,9 +678,9 @@ public class AdminActivity extends Activity {
         int leads = j.optInt("leads"), phone = j.optInt("leadsWithPhone"), opened = j.optInt("leadsOpened");
         LinearLayout s = glassCard();
         s.setOrientation(LinearLayout.HORIZONTAL); s.setBaselineAligned(false);
-        s.addView(fact("New leads", leads, "bot par aaye", Glass.INK, "leads"), third(0));
-        s.addView(fact("Number diya", phone, leads > 0 ? Math.round(phone * 100f / leads) + "%" : "", Glass.INK, "leads:phone"), third(8));
-        s.addView(fact("Account khola", opened, "naye log", DONE, "leads:opened"), third(8));
+        s.addView(fact("New leads", leads, "joined the bot", Glass.INK, "leads"), third(0));
+        s.addView(fact("Number given", phone, leads > 0 ? Math.round(phone * 100f / leads) + "%" : "", Glass.INK, "leads:phone"), third(8));
+        s.addView(fact("Opened a/c", opened, "new people", DONE, "leads:opened"), third(8));
     }
     private View small(String label, String v, int color) {
         LinearLayout c = new LinearLayout(this);
@@ -719,11 +716,11 @@ public class AdminActivity extends Activity {
         et.setInputType(InputType.TYPE_CLASS_NUMBER);
         et.setText(String.valueOf(now));
         box.addView(et, new LinearLayout.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this).setTitle("Ek din ka accounts goal").setView(box).setNegativeButton("Cancel", null)
+        new AlertDialog.Builder(this).setTitle("Accounts goal per day").setView(box).setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (d, w) -> {
                 int g; try { g = Integer.parseInt(et.getText().toString().trim()); } catch (Exception e) { g = 0; }
-                if (g < 1) { Toast.makeText(this, "0 se bada number likho", Toast.LENGTH_LONG).show(); return; }
-                Api.post(this, "/api/admin/goal", json("goal", g), done("Goal save ho gaya ✓"));
+                if (g < 1) { Toast.makeText(this, "Enter a number above 0", Toast.LENGTH_LONG).show(); return; }
+                Api.post(this, "/api/admin/goal", json("goal", g), done("Goal saved ✓"));
             }).show();
     }
 
@@ -792,7 +789,7 @@ public class AdminActivity extends Activity {
             r.addView(cell(a, "member:" + n + ":done:angel", n + ": Angel trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.9f));
             r.addView(cell(ch, "member:" + n + ":done:choice", n + ": Choice trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.9f));
             if (other) r.addView(mid(String.valueOf(ot), 15, Glass.INK, false), new LinearLayout.LayoutParams(0, -2, 0.9f));
-            r.addView(cell(all, "member:" + n + ":done", n + ": sab trade", true, at), new LinearLayout.LayoutParams(0, -2, 0.9f));
+            r.addView(cell(all, "member:" + n + ":done", n + ": all trades", true, at), new LinearLayout.LayoutParams(0, -2, 0.9f));
             c.addView(r);
         }
     }
@@ -891,16 +888,16 @@ public class AdminActivity extends Activity {
             int given = m.optInt("given"), rep = m.optInt("replied");
             LinearLayout g = new LinearLayout(this);
             g.setPadding(dp(10), dp(9), dp(4), 0);
-            TextView a = Ui.text(this, "Users diye  " + num(given), 13, Glass.INK, false), b = Ui.text(this, "Reply aaya  " + num(rep), 13, Glass.INK, false);
-            a.setOnClickListener(v -> showList("member:" + name + ":given", name + ": users diye", given));
-            b.setOnClickListener(v -> showList("member:" + name + ":replied", name + ": reply aaya", rep));
+            TextView a = Ui.text(this, "Users given  " + num(given), 13, Glass.INK, false), b = Ui.text(this, "Replied  " + num(rep), 13, Glass.INK, false);
+            a.setOnClickListener(v -> showList("member:" + name + ":given", name + ": users given", given));
+            b.setOnClickListener(v -> showList("member:" + name + ":replied", name + ": replied", rep));
             g.addView(a, new LinearLayout.LayoutParams(0, -2, 1)); g.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
             c.addView(g);
         }
         LinearLayout b = new LinearLayout(this);
         b.addView(action("chat", "Chats", "Chats of " + name, v -> { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name)); Fx.in(this); }), third(0));
         b.addView(action("swap", "Transfer", "Transfer from " + name, v -> team("transfer", name)), third(8));
-        b.addView(action("excel", "Excel", "Excel for " + name, v -> Glass.excel(this, name + " ka trade Excel: kaun se din?", "&member=" + Api.enc(name))), third(8));
+        b.addView(action("excel", "Excel", "Excel for " + name, v -> Glass.excel(this, name + " trades Excel: which days?", "&member=" + Api.enc(name))), third(8));
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2); fl.topMargin = dp(11);
         c.addView(b, fl);
     }
@@ -1077,12 +1074,12 @@ public class AdminActivity extends Activity {
         int open = m.optInt("openAll", m.optInt("assigned")); // every open user of his: that is what Give / Take back changes
         if (Ui.G) {
             new AlertDialog.Builder(this).setTitle(name + " · " + open + " open users")
-                .setItems(new String[]{ "Chats dekho", "Chats transfer karo", "Roz ka target badlo (abhi " + m.optInt("target") + ")", "Saare open users wapas lo" }, (d, w) -> {
+                .setItems(new String[]{ "View chats", "Transfer chats", "Change daily target (now " + m.optInt("target") + ")", "Take back all open users" }, (d, w) -> {
                     if (w == 0) startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name));
                     else if (w == 1) team("transfer", name);
                     else if (w == 2) targetDialog(name, m.optInt("target"));
-                    else new AlertDialog.Builder(this).setMessage(name + " ke " + open + " open users wapas lene hain? Phir ye sabhi members ko dikhenge.").setNegativeButton("Nahi", null)
-                        .setPositiveButton("Haan, wapas lo", (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
+                    else new AlertDialog.Builder(this).setMessage("Take back " + open + " open users from " + name + "? Then all members can see them.").setNegativeButton("No", null)
+                        .setPositiveButton("Yes, take back", (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
                 }).show();
             return;
         }
@@ -1108,7 +1105,7 @@ public class AdminActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setPadding(dp(20), dp(8), dp(20), 0);
         box.addView(et, new LinearLayout.LayoutParams(-1, -2));
-        new AlertDialog.Builder(this).setTitle(name + (Ui.G ? ": roz kitne trade?" : Ui.t(" — trades done per day?", " — roz kitne trade done?"))).setView(box)
+        new AlertDialog.Builder(this).setTitle(name + (Ui.G ? ": trades per day?" : Ui.t(" — trades done per day?", " — roz kitne trade done?"))).setView(box)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", (d, w) -> {
                 int t; try { t = Integer.parseInt(et.getText().toString().trim()); } catch (Exception e) { t = 0; }
