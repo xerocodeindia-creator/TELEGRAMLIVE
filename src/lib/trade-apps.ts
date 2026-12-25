@@ -4,9 +4,11 @@
 // it becomes "done" only when no app is still pending / payment sent. Team Dhruv (Aisha) too since v2.4 (6 Dec 2026,
 // aisha_client_progress.trade_apps).
 export const TRADE_APPS_ON = true;
-export const TRADE_APPS = ["choice", "angel", "hdfc", "others"] as const;
+import { IS_AISHA } from "@/lib/brand";
+// v6.2 (25 Dec 2026, Aarohi): 5paisa and Stocko too.
+export const TRADE_APPS: readonly string[] = IS_AISHA ? ["choice", "angel", "hdfc", "others"] : ["choice", "angel", "5paisa", "stocko", "hdfc", "others"];
 export const PAY_APPS = ["choice", "angel", "hdfc"];
-export const APP_NAME: Record<string, string> = { choice: "Choice", angel: "Angel", hdfc: "HDFC", others: "Others" };
+export const APP_NAME: Record<string, string> = { choice: "Choice", angel: "Angel", "5paisa": "5paisa", stocko: "Stocko", hdfc: "HDFC", others: "Others" };
 const STATES = new Set(["pending", "payment_sent", "done"]);
 export type TradeMap = Record<string, string>;
 

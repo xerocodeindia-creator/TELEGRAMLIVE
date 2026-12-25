@@ -21,6 +21,7 @@ const BUY_STEPS = BASE[0].message;
 export const TRADE_TEMPLATES: TradeTemplate[] = [
   { key: "choice", name: "Choice", message: BUY_STEPS },
   { key: "angel", name: "Angel", message: BUY_STEPS },
+  ...(IS_AISHA ? [] : [{ key: "5paisa", name: "5paisa", message: BUY_STEPS }, { key: "stocko", name: "Stocko", message: BUY_STEPS }]),
   { key: "hdfc", name: "HDFC", message: BUY_STEPS },
   { key: "others", name: "Others", message: BUY_STEPS },
 ];

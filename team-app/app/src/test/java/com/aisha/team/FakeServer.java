@@ -64,6 +64,9 @@ class FakeServer {
     final java.util.List<JSONObject> photoCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<String> chatCalls = new java.util.concurrent.CopyOnWriteArrayList<>(), compareCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     JSONObject alertSet = new JSONObject();
+    volatile boolean dutyOn; boolean wallet; int payStatus = 200;
+    final java.util.List<String> dutyCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    final java.util.List<JSONObject> adminDuty = new java.util.concurrent.CopyOnWriteArrayList<>(), walletCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static byte[] photo() {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(0xFFCC7722);
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, o); return o.toByteArray();
@@ -167,6 +170,24 @@ class FakeServer {
                     if (method.equals("POST")) { alertSet = new JSONObject(body).getJSONObject("set"); return send(200, new JSONObject().put("ok", true).put("set", alertSet)); }
                     return send(200, new JSONObject().put("set", alertSet).put("log", new JSONArray().put(new JSONObject().put("id", "goal:x").put("t", now).put("title", "Goal complete 🎯").put("text", "1002 accounts ho gaye, goal 1000 tha."))));
                 }
+                case "/api/duty": {
+                    if (!"1".equals(ex.getHeader("X-Background"))) dutyCalls.add("NOT-BACKGROUND");
+                    if (method.equals("POST")) { dutyCalls.add(body); return send(200, new JSONObject().put("ok", true)); }
+                    return send(200, new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(System.currentTimeMillis()), dutyOn).put(Ui.day(System.currentTimeMillis() + 86400000L), false)));
+                }
+                case "/api/admin/duty": {
+                    if (method.equals("POST")) adminDuty.add(new JSONObject(body));
+                    String dd = Ui.day(now);
+                    return send(200, new JSONObject().put("day", dd).put("today", dd).put("from", "09:30").put("to", "15:30").put("agents", new JSONArray()
+                        .put(new JSONObject().put("name", "Rahul").put("duty", true).put("online", true).put("phone", "v=6.2,n=1,e=1,b=1,f=1")).put(new JSONObject().put("name", "Abhay Thakur").put("duty", true).put("phone", "v=6.2,n=1,e=1,b=0,f=1")).put(new JSONObject().put("name", "Prince").put("duty", false).put("phone", ""))));
+                }
+                case "/api/wallet": return send(200, new JSONObject().put("name", "Rahul").put("active", true).put("balance", 480).put("givenToday", 500).put("spentToday", 20).put("moves", new JSONArray()
+                    .put(new JSONObject().put("t", now - 60000).put("kind", "pay").put("amount", -20).put("app", "choice").put("user", "Ravi")).put(new JSONObject().put("t", now - 3600000).put("kind", "add").put("amount", 500))));
+                case "/api/admin/wallet": {
+                    if (method.equals("POST")) walletCalls.add(new JSONObject(body));
+                    return send(200, new JSONObject().put("apps", new JSONArray().put(new JSONObject().put("key", "choice").put("name", "Choice").put("rs", 20)).put(new JSONObject().put("key", "angel").put("name", "Angel").put("rs", 10)).put(new JSONObject().put("key", "5paisa").put("name", "5paisa").put("rs", 0)).put(new JSONObject().put("key", "stocko").put("name", "Stocko").put("rs", 0)))
+                        .put("agents", new JSONArray().put(new JSONObject().put("name", "Rahul").put("active", true).put("balance", 480).put("givenToday", 500).put("spentToday", 20).put("spent", 20)).put(new JSONObject().put("name", "Abhay Thakur").put("active", true).put("balance", 10).put("givenToday", 0).put("spentToday", 90).put("spent", 490)).put(new JSONObject().put("name", "Prince").put("active", false))));
+                }
                 case "/api/admin/agents": {
                     long m = 60000;
                     return send(200, new JSONObject().put("now", now).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("agents", new JSONArray()
@@ -228,10 +249,12 @@ class FakeServer {
                     return send(200, new JSONObject().put("ok", true).put("templates", ts));
                 }
                 case "/api/trade-templates":
+                    if (wallet) return send(200, new JSONObject().put("wallet", new JSONObject().put("active", true).put("balance", 480)).put("templates", new JSONArray().put(new JSONObject().put("key", "choice").put("name", "Choice").put("message", CHOICE_MSG).put("rs", 20)).put(new JSONObject().put("key", "5paisa").put("name", "5paisa").put("message", CHOICE_MSG).put("rs", 0))));
                     return send(200, new JSONObject().put("templates", new JSONArray().put(new JSONObject().put("key", "choice").put("name", "Choice").put("message", CHOICE_MSG))));
                 case "/api/trade-payment": {
                     JSONObject b = new JSONObject(body);
                     paymentCalls.add(b);
+                    if (payStatus != 200) return send(payStatus, new JSONObject().put("error", "Wallet mein sirf ₹10 hai, Choice ke liye ₹20 chahiye. Admin ko bata diya hai"));
                     tradeStatus.put(b.getString("chatId"), "payment_sent");
                     tradeBy.put(b.getString("chatId"), b.optString("by"));
                     tradeCampaign.put(b.getString("chatId"), b.optString("template"));

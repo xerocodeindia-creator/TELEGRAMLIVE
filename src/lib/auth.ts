@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import crypto from "node:crypto";
 import { memberAllowed } from "@/lib/accounts";
 import { touchSeen } from "@/lib/seen";
@@ -35,7 +35,8 @@ export async function getSession(): Promise<Session | null> {
     const p = JSON.parse(Buffer.from(token.slice(0, token.indexOf(".")), "base64url").toString());
     const role = p.role === "master" ? "master" : p.role === "member" && String(p.name || "").trim() ? "member" : "web";
     const name = String(p.name || "").trim().slice(0, 40);
-    if (role === "member") touchSeen(name); // v6.1: online / last seen for the admin
+    // A check in the background (alarm) is not a person in the app.
+    if (role === "member" && !(await headers()).get("x-background")) touchSeen(name); // v6.1: online / last seen for the admin
     return { role, name };
   } catch { return { role: "web", name: "" }; }
 }

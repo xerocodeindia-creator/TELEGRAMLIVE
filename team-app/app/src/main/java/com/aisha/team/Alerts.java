@@ -28,8 +28,17 @@ public final class Alerts {
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("aisha_team", Context.MODE_PRIVATE); }
     private static boolean on(Context c) { return BuildConfig.IS_AAROHI && Api.hasSession(c) && Api.isMaster(c); }
 
+    /** v6.2: the admin's phone stays connected, so urgent alerts ring at once. Can be switched off on the Alerts screen. */
+    static boolean watching(Context c) { return on(c) && prefs(c).getBoolean("watch", true); }
+    static void watch(Context c, boolean want) { prefs(c).edit().putBoolean("watch", want).apply(); if (want) start(c); else AlarmService.stopWatch(); }
+
     static void start(Context c) {
+        if (BuildConfig.IS_AAROHI && Duty.agent(c)) { job(c); return; } // an agent's phone looks every 15 minutes if he works today
         if (!on(c)) return;
+        if (watching(c) && AlarmService.live == null) try { AlarmService.watch(c); } catch (Exception ignored) { }
+        job(c);
+    }
+    private static void job(Context c) {
         try {
             JobScheduler s = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             for (JobInfo i : s.getAllPendingJobs()) if (i.getId() == 61) return;
@@ -101,7 +110,7 @@ public final class Alerts {
     }
 
     public static final class Job extends JobService {
-        @Override public boolean onStartJob(JobParameters p) { check(this, () -> jobFinished(p, false)); return true; }
+        @Override public boolean onStartJob(JobParameters p) { if (Duty.agent(this)) { Duty.refresh(this, () -> jobFinished(p, false)); return true; } check(this, () -> jobFinished(p, false)); return true; }
         @Override public boolean onStopJob(JobParameters p) { return false; }
     }
     public static final class Rx extends BroadcastReceiver {

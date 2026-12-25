@@ -179,6 +179,26 @@ public final class Api {
         return json;
     }
 
+    /** v6.2: a check in the background (alarm, alerts). It never counts as being in the app and never logs anybody out. An agent's phone
+     *  uses the login of its alarm, so the alarm also works while he is logged out. */
+    static JSONObject quietCall(Context c, String path, JSONObject body, int ms) throws Exception {
+        SharedPreferences p = prefs(c);
+        String own = p.getString("duty_cookie", ""), cookie = path.startsWith("/api/duty") && !own.isEmpty() ? own : p.getString("cookie", "");
+        if (cookie.isEmpty()) throw new Unauthorized();
+        HttpURLConnection h = (HttpURLConnection) new URL(BASE + path).openConnection();
+        h.setConnectTimeout(Math.min(ms, 15000)); h.setReadTimeout(ms);
+        h.setRequestProperty("Accept", "application/json"); h.setRequestProperty("X-Background", "1"); h.setRequestProperty("Cookie", COOKIE_NAME + "=" + cookie);
+        if (body != null) {
+            h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream o = h.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        }
+        int code = h.getResponseCode();
+        String t = new String(readAll(code >= 400 ? h.getErrorStream() : h.getInputStream()), StandardCharsets.UTF_8);
+        if (code == 401) throw new Unauthorized();
+        if (code >= 400) throw new Exception("Server " + code);
+        return new JSONObject(t);
+    }
+
     public static void login(Context c, String password, Done<Boolean> done) { login(c, password, memberName(c), done); }
 
     public static void login(Context c, String password, String name, Done<Boolean> done) {
@@ -209,6 +229,7 @@ public final class Api {
                 // Ashish Team (2 Dec 2026): members log in with their ID — the server answers with the name to show.
                 if (BuildConfig.V24 && role.equals("member") && !shown.isEmpty()) ed.putString("member", shown);
                 ed.apply();
+                Duty.login(c);
                 MAIN.post(() -> done.ok(true));
             } catch (Exception e) { MAIN.post(() -> done.fail(e)); }
         });

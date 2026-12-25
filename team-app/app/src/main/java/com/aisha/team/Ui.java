@@ -133,7 +133,7 @@ final class Ui {
         try {
             org.json.JSONObject o = new org.json.JSONObject(tradesJson);
             StringBuilder sb = new StringBuilder();
-            for (String k : new String[]{ "choice", "angel", "hdfc", "others" }) {
+            for (String k : new String[]{ "choice", "angel", "5paisa", "stocko", "hdfc", "others" }) {
                 String st = o.optString(k);
                 if (st.isEmpty()) continue;
                 if (BuildConfig.IS_AAROHI) {

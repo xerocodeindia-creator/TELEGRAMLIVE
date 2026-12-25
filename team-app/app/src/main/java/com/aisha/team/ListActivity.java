@@ -233,12 +233,29 @@ public class ListActivity extends Activity {
         String me = Api.memberName(this).trim();
         TextView n = Ui.text(this, asMember != null ? asMember + "'s chats" : Api.isMaster(this) ? "All chats" : me, 19, Ui.TEXT, true);
         n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END); n.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 8), 0);
-        r.addView(n, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout nc = new LinearLayout(this); nc.setOrientation(LinearLayout.VERTICAL); nc.addView(n);
+        mine = Ui.text(this, "", 14, 0xFFF2B84B, true); mine.setSingleLine(true); mine.setPadding(Ui.dp(this, 11), Ui.dp(this, 1), 0, 0); mine.setVisibility(View.GONE); nc.addView(mine);
+        r.addView(nc, new LinearLayout.LayoutParams(0, -2, 1));
         refresh = new Fx.Refresh(this, 0xFF2563EB, () -> { Api.needFresh = true; loading = false; ready.clear(); lastText = ""; load(); loadPhotos(); });
         r.addView(refresh);
         paintFace(); loadPhotos();
         return r;
     }
+    /** v6.2: under his name: money left in the wallet, and the work time when he is on duty today. */
+    private TextView mine;
+    private void paintMine(JSONObject me) {
+        if (mine == null || me == null || asMember != null || Api.isMaster(this)) return;
+        JSONObject d = me.optJSONObject("duty");
+        Duty.fresh(this, d);
+        Duty.Day t = Duty.day(d, System.currentTimeMillis());
+        String w = me.has("wallet") ? "Wallet ₹" + me.optInt("wallet") : "", u = t.on && System.currentTimeMillis() < t.end ? "Duty till " + Ui.time(t.end) : "";
+        mine.setText(w + (w.isEmpty() || u.isEmpty() ? "" : "  ·  ") + u);
+        mine.setVisibility(w.isEmpty() && u.isEmpty() ? View.GONE : View.VISIBLE);
+        mine.setOnClickListener(v -> { if (me.has("wallet")) { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "mywallet")); Fx.in(this); } });
+        if (!setupAsked) { setupAsked = true; Alerts.start(this); Duty.setup(this); }
+    }
+    private static boolean setupAsked;
+
     private void paintFace() {
         if (face == null) return;
         String me = Api.memberName(this).trim();
@@ -282,7 +299,7 @@ public class ListActivity extends Activity {
         // Read, compare and prepare away from the screen thread; when nothing changed nothing is drawn (v6.0).
         Api.work(this, path, j -> {
             JSONObject me = j.optJSONObject("me");
-            Loaded l = new Loaded(); l.target = me == null ? -1 : me.optInt("target", 0);
+            Loaded l = new Loaded(); l.target = me == null ? -1 : me.optInt("target", 0); l.me = me;
             j.remove("serverTime"); j.remove("readAt");
             l.text = j.toString();
             if (l.text.equals(before)) return l;
@@ -295,6 +312,7 @@ public class ListActivity extends Activity {
                 loading = false;
                 if (refresh != null) refresh.done(true);
                 if (l.target >= 0) target = l.target;
+                paintMine(l.me);
                 if (l.users == null) { filterStatus(); return; }
                 lastText = l.text;
                 showUsers(l.users, false);
@@ -308,7 +326,7 @@ public class ListActivity extends Activity {
             }
         });
     }
-    private static class Loaded { String text; List<User> users; int target; }
+    private static class Loaded { String text; List<User> users; int target; JSONObject me; }
     private void filterStatus() { if (status.getText().toString().startsWith("Could not load") || status.getText().toString().startsWith("Load nahi")) filter(); }
 
     private void showUsers(List<User> l, boolean saved) {

@@ -1,0 +1,16 @@
+import { NextResponse } from "next/server";
+import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { IS_AISHA } from "@/lib/brand";
+import { moves, payRates, walletOf } from "@/lib/wallet";
+
+export const dynamic = "force-dynamic";
+/** An agent's own wallet; the admin can look at one agent with ?name=. */
+export async function GET(req: Request) {
+  if (IS_AISHA) return jsonError("Not available", 404);
+  const s = await getSession();
+  if (!s) return jsonError("Unauthorized", 401);
+  const name = s.role === "member" ? s.name : s.role === "master" ? String(new URL(req.url).searchParams.get("name") || "") : "";
+  if (!name) return jsonError("Not available", 403);
+  try { const [w, m, rates] = await Promise.all([walletOf(name), moves(name), payRates()]); return NextResponse.json({ name, ...w, rates, moves: m }, { headers: privateJsonHeaders }); }
+  catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
+}

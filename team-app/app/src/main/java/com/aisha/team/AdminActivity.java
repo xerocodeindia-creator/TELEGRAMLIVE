@@ -134,13 +134,9 @@ public class AdminActivity extends Activity {
         Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this); askNotify();
     }
     @Override protected void onPause() { super.onPause(); front = false; Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(second); }
-    /** Once: may the app show alerts on the phone? Later it can be switched on from the Alerts screen. */
-    private void askNotify() {
-        android.content.SharedPreferences p = getSharedPreferences("aisha_team", MODE_PRIVATE);
-        if (android.os.Build.VERSION.SDK_INT < 33 || p.getBoolean("asked_notify", false) || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
-        p.edit().putBoolean("asked_notify", true).apply();
-        requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, 5);
-    }
+    /** Once per opening of the app: what the phone still has to allow for alerts and alarms. */
+    private boolean askedSetup;
+    private void askNotify() { if (askedSetup) return; askedSetup = true; Duty.setup(this); }
 
     private boolean front; // answers that come while a chat is open are only kept, not drawn (the chat has its own colours)
     private int dp(float v) { return Ui.dp(this, v); }
@@ -561,6 +557,11 @@ public class AdminActivity extends Activity {
         ag.setContentDescription("All agents"); ag.setOnClickListener(v -> more("agents"));
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(8);
         body.addView(ag, al);
+        LinearLayout r2 = new LinearLayout(this);
+        r2.addView(big("wallet", "Agent wallet", 0xFF14939B, 0xFF0C666C, v -> more("wallet")), third(0));
+        r2.addView(big("alarm", "Duty & alarm", 0xFFD0466A, 0xFF962C49, v -> more("duty")), third(8));
+        LinearLayout.LayoutParams r2l = new LinearLayout.LayoutParams(-1, -2); r2l.topMargin = dp(8);
+        body.addView(r2, r2l);
     }
     private interface Pick { void at(int i); }
     private void menu(String title, String[] items, Pick p) { new AlertDialog.Builder(this).setTitle(title).setItems(items, (d, i) -> p.at(i)).setNegativeButton("Cancel", null).show(); }
@@ -1162,8 +1163,8 @@ public class AdminActivity extends Activity {
     private String customText = "";
     private boolean resend = false;
     // Ashish Team (2 Dec 2026): which app trade this message is for → tag on the user's row ("" = no tag).
-    static final String[] TRADE_APP_KEYS = { "", "choice", "angel", "hdfc", "others" };
-    static final String[] TRADE_APP_LABELS = { "No tag", "Choice", "Angel", "HDFC", "Others" };
+    static final String[] TRADE_APP_KEYS = BuildConfig.IS_AAROHI ? new String[]{ "", "choice", "angel", "5paisa", "stocko", "hdfc", "others" } : new String[]{ "", "choice", "angel", "hdfc", "others" };
+    static final String[] TRADE_APP_LABELS = BuildConfig.IS_AAROHI ? new String[]{ "No tag", "Choice", "Angel", "5paisa", "Stocko", "HDFC", "Others" } : new String[]{ "No tag", "Choice", "Angel", "HDFC", "Others" };
     private int tradeApp = 0;
 
     private void bonusDialog(String prefill) {

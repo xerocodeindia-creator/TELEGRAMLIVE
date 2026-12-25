@@ -220,8 +220,8 @@ public class ChatActivity extends Activity {
     /** Done: Ashish Team asks which app the trade was done in (2 Dec 2026); Team Dhruv as before. */
     private void startDone() {
         if (!BuildConfig.V24) { confirmStatus("done"); return; }
-        String[] keys = { "choice", "angel", "hdfc", "others" };
-        String[] labels = { "Choice", "Angel", "HDFC", "Others" };
+        String[] keys = BuildConfig.IS_AAROHI ? new String[]{ "choice", "angel", "5paisa", "stocko", "hdfc", "others" } : new String[]{ "choice", "angel", "hdfc", "others" };
+        String[] labels = BuildConfig.IS_AAROHI ? new String[]{ "Choice", "Angel", "5paisa", "Stocko", "HDFC", "Others" } : new String[]{ "Choice", "Angel", "HDFC", "Others" };
         new AlertDialog.Builder(this).setTitle("✅ Trade done in which app?")
             .setItems(labels, (d, w) -> new AlertDialog.Builder(this)
                 .setMessage("Is " + name + "'s " + labels[w] + " trade done?")
@@ -239,12 +239,18 @@ public class ChatActivity extends Activity {
                 paymentCustom = false;
                 if (arr.length() == 1 && !BuildConfig.V24) { pickPaymentScreenshot(arr.optJSONObject(0)); return; }
                 String[] names = new String[arr.length()];
-                for (int i = 0; i < arr.length(); i++) names[i] = arr.optJSONObject(i).optString("name");
+                JSONObject wl = j.optJSONObject("wallet"); // v6.2: only when he has a wallet
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i); names[i] = o.optString("name");
+                    if (wl == null) continue;
+                    try { o.put("wallet", wl.optInt("balance")); } catch (Exception ignored) { }
+                    names[i] += o.optInt("rs") > 0 ? "   ₹" + o.optInt("rs") : "   (amount likho)";
+                }
                 if (BuildConfig.V24) {
                     // Choice / Angel / HDFC / Others + "✍ Custom message" (then: for which app?)
                     String[] items = java.util.Arrays.copyOf(names, names.length + 1);
                     items[names.length] = "✍ Custom message";
-                    new AlertDialog.Builder(ChatActivity.this).setTitle("💰 Payment for which app?").setItems(items, (d, w) -> {
+                    new AlertDialog.Builder(ChatActivity.this).setTitle(wl == null ? "💰 Payment for which app?" : "💰 Payment  ·  Wallet ₹" + wl.optInt("balance")).setItems(items, (d, w) -> {
                         if (w < names.length) { pickPaymentScreenshot(arr.optJSONObject(w)); return; }
                         new AlertDialog.Builder(ChatActivity.this).setTitle("✍ Custom message — for which app?")
                             .setItems(names, (d2, w2) -> { paymentCustom = true; pickPaymentScreenshot(arr.optJSONObject(w2)); }).show();
@@ -290,6 +296,13 @@ public class ChatActivity extends Activity {
             box.addView(own, new LinearLayout.LayoutParams(-1, -2));
         } else box.addView(Ui.text(this, t.optString("message"), 14, Ui.TEXT, false));
         final EditText ownText = own;
+        final boolean hasWallet = t.has("wallet"); final int fixed = t.optInt("rs"), left = t.optInt("wallet");
+        final EditText amount = hasWallet && fixed == 0 ? new EditText(this) : null;
+        if (hasWallet) {
+            TextView wt = Ui.text(this, fixed > 0 ? "Wallet se ₹" + fixed + " katega  ·  abhi ₹" + left + " hai" : "Kitna bhej rahe ho? Itna wallet se katega  ·  abhi ₹" + left + " hai", 14, 0xFFF2B84B, true);
+            wt.setPadding(0, Ui.dp(this, 14), 0, 0); box.addView(wt);
+            if (amount != null) { amount.setHint("₹ amount"); amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); amount.setContentDescription("Payment amount"); box.addView(amount, new LinearLayout.LayoutParams(-1, -2)); }
+        }
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(box);
         new AlertDialog.Builder(this)
@@ -298,6 +311,11 @@ public class ChatActivity extends Activity {
             .setNegativeButton("Cancel", null)
             .setPositiveButton(Ui.t("Send", "Bhejo"), (d, w) -> {
                 if (ownText != null && ownText.getText().toString().trim().isEmpty()) { Toast.makeText(this, "Write the message first", Toast.LENGTH_LONG).show(); confirmPayment(preview, b64); return; }
+                if (amount != null) {
+                    int n; try { n = Integer.parseInt(amount.getText().toString().trim()); } catch (Exception e) { n = 0; }
+                    if (n < 1) { Toast.makeText(this, "Amount likho", Toast.LENGTH_LONG).show(); confirmPayment(preview, b64); return; }
+                    try { t.put("amount", n); } catch (Exception ignored) { }
+                }
                 sendPayment(t, b64, ownText == null ? "" : ownText.getText().toString().trim());
             })
             .show();
@@ -309,6 +327,7 @@ public class ChatActivity extends Activity {
         try {
             JSONObject pb = new JSONObject().put("chatId", chatId).put("template", t.optString("key")).put("imageBase64", b64).put("mimeType", "image/jpeg").put("by", Api.memberName(this));
             if (!customText.isEmpty()) pb.put("text", customText);
+            if (t.optInt("amount") > 0) pb.put("amount", t.optInt("amount"));
             Api.post(this, "/api/trade-payment", pb, new Api.Done<JSONObject>() {
                 public void ok(JSONObject j) {
                     actions.setAlpha(1f);
@@ -319,12 +338,14 @@ public class ChatActivity extends Activity {
                     renderActions();
                     markPhotoSent();
                     lastSig = -1; load();
-                    Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? Ui.t("Payment sent, user moved to Payment ✓", "Payment bhej diya, user Payment tab mein ✓") : Ui.t("Screenshot sent, but the message failed — send it from the chat", "Screenshot gaya, par message nahi gaya — chat se bhej do"), Toast.LENGTH_LONG).show();
+                    if (j.has("balance")) Toast.makeText(ChatActivity.this, "₹" + j.optInt("paid") + " kata, wallet mein ₹" + j.optInt("balance") + " bacha", Toast.LENGTH_LONG).show();
+                    else Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? Ui.t("Payment sent, user moved to Payment ✓", "Payment bhej diya, user Payment tab mein ✓") : Ui.t("Screenshot sent, but the message failed — send it from the chat", "Screenshot gaya, par message nahi gaya — chat se bhej do"), Toast.LENGTH_LONG).show();
                 }
                 public void fail(Exception e) {
                     actions.setAlpha(1f);
                     if (!items.isEmpty()) { items.remove(items.size() - 1); adapter.notifyDataSetChanged(); }
                     if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
+                    if (String.valueOf(e.getMessage()).startsWith("Wallet mein")) { new AlertDialog.Builder(ChatActivity.this).setTitle("Payment ruk gaya").setMessage(e.getMessage() + ".").setPositiveButton("OK", null).show(); return; }
                     Toast.makeText(ChatActivity.this, Ui.t("Payment not sent: ", "Payment nahi gaya: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });

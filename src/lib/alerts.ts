@@ -1,6 +1,8 @@
 import { istDay } from "@/lib/admin-data";
 import { IS_AISHA } from "@/lib/brand";
 import { findByColumn, readRows, sendTelegram, upsertByClientId } from "@/lib/n8n";
+import { getDuty, shift, works } from "@/lib/duty";
+import { isOnline, seenOf } from "@/lib/seen";
 import { pace } from "@/lib/pace";
 import { REVENUE_TABLE, loadGoal } from "@/lib/revenue";
 
@@ -9,9 +11,9 @@ import { REVENUE_TABLE, loadGoal } from "@/lib/revenue";
 // they go to his Telegram too only when he switches that on in the app.
 const QUEUE = "CUql2dsXNLB1nXeb", ADMIN_CHAT = "905651310", IST = 5.5 * 3600 * 1000, DAY = 86400000;
 export type Timed = { id: string; time: string; text: string; count: boolean; daily: boolean; on: boolean; day: string };
-export type Fired = { id: string; t: number; title: string; text: string };
-export type AlertSet = { telegram: boolean; goal: boolean; links: boolean; timed: Timed[] };
-const FRESH: AlertSet = { telegram: false, goal: true, links: true, timed: [] };
+export type Fired = { id: string; t: number; title: string; text: string; loud?: boolean };
+export type AlertSet = { telegram: boolean; goal: boolean; links: boolean; agents: boolean; timed: Timed[] };
+const FRESH: AlertSet = { telegram: false, goal: true, links: true, agents: true, timed: [] };
 type Kept = { set: AlertSet; log: Fired[]; at: number };
 const g = globalThis as unknown as { __alerts?: Kept; __alertsRun?: Promise<void> };
 
@@ -27,7 +29,7 @@ export function cleanSet(v: any): AlertSet {
   const timed = (Array.isArray(v.timed) ? v.timed : []).slice(0, 20).filter((x: any) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x?.time))).map((x: any) => ({
     id: String(x.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 20) || Math.random().toString(36).slice(2, 10), time: String(x.time), text: String(x.text || "").trim().slice(0, 200),
     count: x.count !== false, daily: x.daily !== false, on: x.on !== false, day: /^20\d\d-\d\d-\d\d$/.test(String(x.day)) ? String(x.day) : istDay(Date.now()) }));
-  return { telegram: v.telegram === true, goal: v.goal !== false, links: v.links !== false, timed };
+  return { telegram: v.telegram === true, goal: v.goal !== false, links: v.links !== false, agents: v.agents !== false, timed };
 }
 export async function saveAlerts(set: AlertSet, by: string) {
   const k = await loadAlerts();
@@ -56,9 +58,35 @@ async function run() {
     const c = p.today, y = p.yesterday, apps = Object.entries(c.byApp).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${n}`).join(", ");
     put(`timed:${x.id}:${day}:${x.time}`, x.text || `Accounts: ${c.accounts}`, x.count ? `${c.accounts} accounts (${apps}). Leads ${c.leads}.${y ? ` Yesterday same time ${y.accounts}.` : ""} Expected till 12 AM: ${p.expected}.` : "Aapka reminder.");
   }
+  // v6.2: an agent on duty who is away for more than 5 minutes (his own phone rings too; this also covers a phone that is switched off).
+  if (k.set.agents) {
+    const d = await getDuty(), { start, end } = shift(d, now);
+    if (now >= start && now < end) {
+      const seen = await seenOf();
+      for (const name of d.days[day] || []) {
+        const s = seen.get(name.toLowerCase()), last = Math.max(start, s?.last || 0);
+        if (s && isOnline(s, now)) continue;
+        if (now - last > 5.5 * 60000) put(`off:${name}:${last}`, `${name} offline hai`, "Aaj duty par hai aur 5 minute se zyada se app mein nahi hai.");
+      }
+    }
+  }
   if (!add.length) return;
   k.log = [...add, ...k.log].slice(0, 60);
   await upsertByClientId(REVENUE_TABLE, "alerts_log", { value: JSON.stringify(k.log), updated_by: "server" });
   console.log("[alerts] " + add.map(x => x.id).join(" "));
   if (k.set.telegram) for (const x of add) await sendTelegram(ADMIN_CHAT, `🔔 ${x.title}\n${x.text}`).catch(() => undefined);
+}
+
+/** v6.2: an urgent one, at once: his phone rings like an alarm and it also comes on his Telegram. */
+export async function raise(id: string, title: string, text: string) {
+  const k = await loadAlerts();
+  if (k.log.some(x => x.id === id)) return;
+  k.log = [{ id, t: Date.now(), title, text, loud: true }, ...k.log].slice(0, 60);
+  console.log("[alerts] " + id);
+  await Promise.all([upsertByClientId(REVENUE_TABLE, "alerts_log", { value: JSON.stringify(k.log), updated_by: "server" }), sendTelegram(ADMIN_CHAT, `🚨 ${title}\n${text}`)].map(p => p.catch(() => undefined)));
+}
+/** The phone waits here: answers as soon as something newer than `since` is there, else after `ms`. */
+export async function waitAlerts(since: number, ms: number) {
+  const until = Date.now() + ms;
+  for (;;) { const k = await loadAlerts(); if ((k.log[0]?.t || 0) > since || Date.now() >= until) return k; await new Promise(r => setTimeout(r, 1000)); }
 }

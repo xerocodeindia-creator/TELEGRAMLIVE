@@ -1,11 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ashish Team v6.0 (25 Dec 2026): admin alerts as phone notifications, photo and tools screens. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- Ashish Team v6.0 (25 Dec 2026): admin alerts as phone notifications, photo and tools screens. v6.2: duty alarm, urgent admin alarm, wallet. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <application>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <application android:name=".App" tools:replace="android:name">
         <activity android:name=".MoreActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".AlarmActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:showOnLockScreen="true" />
         <service android:name=".Alerts$Job" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <service android:name=".AlarmService" android:foregroundServiceType="mediaPlayback|dataSync" android:exported="false" android:stopWithTask="false" />
         <receiver android:name=".Alerts$Rx" android:exported="false" />
+        <receiver android:name=".Duty$Rx" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

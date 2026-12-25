@@ -4,6 +4,9 @@ import { n8nConfig, findByColumn, upsertByClientId, sendTelegram, sendTelegramPh
 import { getTemplates } from "@/lib/trade-templates";
 import { waitUntil } from "@vercel/functions";
 import { logTradeEvent } from "@/lib/trade-history";
+import { IS_AISHA } from "@/lib/brand";
+import { hold, payRates, release, settle, walletOf, type Move } from "@/lib/wallet";
+import { raise } from "@/lib/alerts";
 import { TRADE_APPS_ON, parseTrades, tradesJson, type TradeMap } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -38,10 +41,26 @@ export async function POST(req: Request) {
   if (isMember && String(row.trade_status || "") === "done") return jsonError("Trade Done — ye chat band hai", 403);
   const extra = isMember && !String(row.assigned_to || "").trim() ? { assigned_to: session.name } : {};
 
+  // v6.2: the amount leaves the agent's wallet. Not enough there: nothing is sent and the admin's phone rings.
+  let move: Move | null = null;
+  if (isMember && !IS_AISHA) {
+    let h;
+    try { h = await hold(session.name, template.key, template.name, chatId, String(row.first_name || ""), body.amount); }
+    catch { return jsonError("Wallet check nahi hua, dobara try karo", 502); }
+    if (!h.ok) {
+      const short = h.short;
+      if (short) waitUntil(raise(`wallet-stop:${session.name}:${short.lastAdd}:${Math.floor(Date.now() / 600000)}`, `${session.name} ka wallet khatam`, `₹${short.balance} bacha hai, ${template.name} ka ₹${short.rs} payment ruk gaya. Wallet mein paise daalo.`).catch(() => undefined));
+      return jsonError(h.error, 409);
+    }
+    move = h.move;
+  }
+
   let photo: any;
   try { photo = await sendTelegramPhoto(chatId, imageBase64, mimeType, ""); }
-  catch (error) { return NextResponse.json({ error: "Screenshot nahi gaya", detail: error instanceof Error ? error.message : "" }, { status: 502, headers: privateJsonHeaders }); }
+  catch (error) { await release(move); return NextResponse.json({ error: "Screenshot nahi gaya", detail: error instanceof Error ? error.message : "" }, { status: 502, headers: privateJsonHeaders }); }
   const bg: Promise<unknown>[] = [logAdminPhoto(chatId, "", String(photo?.file_id || ""), String(photo?.message_id || "")).catch(() => undefined)];
+
+  if (move) bg.push(settle(move));
 
   let textSent = false, textError = "";
   try {
@@ -61,8 +80,14 @@ export async function POST(req: Request) {
     saved = true;
   } catch {}
   if (saved) bg.push(logTradeEvent(chatId, String(row.first_name || ""), "payment_sent", template.key, by, at));
+  let balance: number | undefined;
+  if (move) {
+    const w = await walletOf(session.name), low = Math.max(20, ...Object.values(await payRates()));
+    balance = w.balance;
+    if (w.balance < low) bg.push(raise(`wallet-low:${session.name}:${w.lastAdd}`, `${session.name} ka wallet khatam hone wala hai`, `Sirf ₹${w.balance} bacha hai. Wallet mein paise daalo.`).catch(() => undefined));
+  }
   bg.push(pauseAfterHumanReply(chatId).catch(() => undefined));
   waitUntil(Promise.all(bg));
   console.log(`[trade-payment] ${chatId} campaign=${template.key} by "${by}" photo=ok text=${textSent ? "ok" : "FAILED " + textError} saved=${saved}`);
-  return NextResponse.json({ ok: true, status: "payment_sent", at, by, campaign: template.key, textSent, textError, saved, ...(trades ? { trades } : {}) }, { headers: privateJsonHeaders });
+  return NextResponse.json({ ok: true, status: "payment_sent", at, by, campaign: template.key, textSent, textError, saved, ...(move ? { paid: -move.amount, balance } : {}), ...(trades ? { trades } : {}) }, { headers: privateJsonHeaders });
 }

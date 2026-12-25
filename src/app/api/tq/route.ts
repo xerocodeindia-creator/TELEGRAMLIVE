@@ -10,6 +10,8 @@ import { noteReply } from "@/lib/reply-times";
 import { hasMoves, movedTo } from "@/lib/assign-patch";
 import { shareChats } from "@/lib/chat-share";
 import { checkAlerts } from "@/lib/alerts";
+import { dutyFor } from "@/lib/duty";
+import { walletOf } from "@/lib/wallet";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -99,7 +101,10 @@ async function viewFor(body: any, session: Session | null, bonusOnly = false, as
   const users = (body.users as any[])
     .filter(u => !u.assignedTo || sameName(u.assignedTo, me))
     .map(u => u.tradeStatus === "done" ? { ...u, last: null, unread: 0, locked: true } : u);
-  return { ...body, users, role, me: { name: me, target } };
+  // v6.2: his wallet and today's duty, shown next to his name.
+  let more = {};
+  if (!IS_AISHA) try { const [w, d] = await Promise.all([walletOf(me), dutyFor(me)]); more = { ...(w.active ? { wallet: w.balance } : {}), duty: d }; } catch {}
+  return { ...body, users, role, me: { name: me, target, ...more } };
 }
 
 export async function GET(req: Request) {
