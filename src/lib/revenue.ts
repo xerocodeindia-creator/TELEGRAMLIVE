@@ -27,6 +27,7 @@ export const DEFAULT_RATES: AppRate[] = [
 /** Which app a user's Task 3 slot was: Upstox / Stocko / HDFC SKY from completed_tasks, else by task order. */
 function app3(c: Row) {
   const done = String(c.completed_tasks || "");
+  if (done.includes("task_3_5paisa")) return "5paisa"; // 25 Dec 2026: 3rd task; Upstox is then the 4th
   if (done.includes("task_3_upstox")) return "Upstox";
   if (done.includes("task_3_stocko")) return "Stocko";
   if (done.includes("task_3_hdfc")) return "HDFC SKY";
@@ -41,7 +42,7 @@ export function countByDay(clients: Row[], r: Range): Record<string, Record<stri
   const out: Record<string, Record<string, number>> = {};
   for (const c of clients) {
     if (!/^\d+$/.test(String(c.client_id || ""))) continue;
-    const slots: [string, string][] = [["task_1_completed_at", "Angel One"], ["task_2_completed_at", app2(c)], ["task_3_completed_at", app3(c)]];
+    const slots: [string, string][] = [["task_1_completed_at", "Angel One"], ["task_2_completed_at", app2(c)], ["task_3_completed_at", app3(c)], ["task_4_completed_at", "Upstox"]];
     for (const [col, app] of slots) {
       const t = toMillis(c[col]);
       if (!t) continue;

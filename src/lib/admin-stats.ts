@@ -33,9 +33,9 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   const apps = [...TEAM_APPS.map(([, a]) => a).filter(a => IS_AISHA || a !== "HDFC SKY" || acc.some(x => x.app === a)), ...[...new Set(acc.map(a => a.app))].filter(a => !TEAM_APPS.some(([, x]) => x === a))];
   // v5.0: the 3rd task running now = what most people of the last 2 days have as their 3rd task. Its tile shows even at 0.
   const live = new Map<string, number>();
-  if (!IS_AISHA) for (const c of d.clients) { const m = /^task_3_(upstox|zerodha|stocko|hdfc)$/.exec(String(c.current_task || "")); if (m && toMillis(c.createdAt) > Date.now() - 2 * 86400000) live.set(m[1], (live.get(m[1]) || 0) + 1); }
+  if (!IS_AISHA) for (const c of d.clients) { const m = /^task_3_(5paisa|upstox|zerodha|stocko|hdfc)$/.exec(String(c.current_task || "")); if (m && toMillis(c.createdAt) > Date.now() - 2 * 86400000) live.set(m[1], (live.get(m[1]) || 0) + 1); }
   const top = [...live.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const liveApp = top ? ({ upstox: "Upstox", zerodha: "Zerodha", stocko: "Stocko", hdfc: "HDFC SKY" } as Record<string, string>)[top] : "";
+  const liveApp = top ? ({ "5paisa": "5paisa", upstox: "Upstox", zerodha: "Zerodha", stocko: "Stocko", hdfc: "HDFC SKY" } as Record<string, string>)[top] : "";
   if (liveApp && !apps.includes(liveApp)) apps.push(liveApp);
   const byApp: Record<string, number> = {};
   for (const app of apps) byApp[app] = put("app:" + app, acc.filter(a => a.app === app).map(accRow));

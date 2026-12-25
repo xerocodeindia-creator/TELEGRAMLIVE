@@ -195,7 +195,7 @@ export async function GET(req: Request) {
         phone: r.phone_number ? String(r.phone_number) : "",
         apps: (IS_AISHA
           ? [completed.includes("task_2_choice_finx") ? "Choice" : "", completed.includes("task_1_angel_one") ? "HDFC" : "", completed.includes("task_3") ? "3rd (Axis)" : ""]
-          : [completed.includes("task_1_angel_one") ? "Angel One" : "", completed.includes("task_2_5paisa") ? "5paisa Alpha" : completed.includes("task_2_choice_finx") ? "Choice FinX" : "", completed.includes("task_3_hdfc") ? "HDFC SKY" : completed.includes("task_3") ? "Bajaj" : ""]).filter(Boolean),
+          : [completed.includes("task_1_angel_one") ? "Angel One" : "", completed.includes("task_2_5paisa") ? "5paisa Alpha" : completed.includes("task_2_choice_finx") ? "Choice FinX" : "", completed.includes("task_3_5paisa") ? "5paisa" : "", completed.includes("task_3_hdfc") ? "HDFC SKY" : completed.includes("task_3") ? "Bajaj" : ""]).filter(Boolean),
         bonus: shownBonus,
         // "" = in the Trade Qualified list; "done" / "not_interested" = moved out by the team.
         tradeStatus: String(r.trade_status || ""),

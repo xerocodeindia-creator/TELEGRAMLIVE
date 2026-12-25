@@ -27,10 +27,13 @@ export function rangeFor(key: string, from?: string, to?: string): Range {
 }
 
 /** Aarohi (24 Dec 2026): the Task 3 slot holds different apps; completed_tasks says which one ("" = decide by the older rules). */
-const TASK3_NAME: [string, string][] = [["task_3_upstox", "Upstox"], ["task_3_zerodha", "Zerodha"], ["task_3_stocko", "Stocko"], ["task_3_hdfc", "HDFC SKY"]];
+// 25 Dec 2026: 5paisa is the 3rd task; it comes first because the same user can also have Upstox as the 4th task.
+const TASK3_NAME: [string, string][] = [["task_3_5paisa", "5paisa"], ["task_3_upstox", "Upstox"], ["task_3_zerodha", "Zerodha"], ["task_3_stocko", "Stocko"], ["task_3_hdfc", "HDFC SKY"]];
 const task3App = (c: Row) => { if (IS_AISHA) return ""; const d = String(c.completed_tasks || ""); return TASK3_NAME.find(([k]) => d.includes(`"${k}"`))?.[1] || ""; };
 
 const APPS = TEAM_APPS;
+/** Aarohi (25 Dec 2026): the optional 4th task is Upstox, with its own date column. */
+const TASK4_COL = "task_4_completed_at", TASK4_APP = "Upstox";
 
 // Speed (28 Nov 2026): one shared data set covers every range button (this month + last 7 days), read in parallel
 // (one small query per day + per task/bonus column instead of ~14 pages one after another), kept 2 min, and refreshed
@@ -58,9 +61,10 @@ async function readClients(from: string): Promise<Row[]> {
     ] });
   }
   for (const [c] of APPS) filters.push({ type: "and", filters: [{ columnName: c, condition: "gte", value: startIso }] });
+  if (!IS_AISHA) filters.push({ type: "and", filters: [{ columnName: TASK4_COL, condition: "gte", value: startIso }] });
   filters.push({ type: "and", filters: [{ columnName: "bonus_status", condition: "isNotEmpty", value: null }] });
   filters.push({ type: "and", filters: [{ columnName: "assigned_to", condition: "isNotEmpty", value: null }] });
-  const parts = await pool(filters.map(f => () => readRows(cfg.tables.clients, { filter: f, max: 20000 })), 10);
+  const parts = await pool(filters.map(f => () => readRows(cfg.tables.clients, { filter: f, max: 20000 }).catch(e => { if (JSON.stringify(f).includes(TASK4_COL)) return [] as Row[]; throw e; })), 10);
   const byId = new Map<string, Row>();
   for (const rows of parts) for (const r of rows) byId.set(String(r.client_id ?? r.id), r);
   return [...byId.values()];
@@ -140,7 +144,7 @@ export function accounts(clients: Row[], r: Range): AccountRow[] {
     const id = String(c.client_id || "");
     if (!/^\d+$/.test(id)) continue;
     const oldT3 = OLD_TASK3_APP && col3Old(c);
-    const done = APPS.map(([col, app]) => ({ t: toMillis(c[col]), app: col === "task_3_completed_at" && task3App(c) ? task3App(c) : oldT3 && col === "task_3_completed_at" ? OLD_TASK3_APP : col2FivePaisa(c) && col === "task_2_completed_at" ? "5paisa Alpha" : app })).filter(x => x.t).sort((a, b) => a.t - b.t);
+    const done = APPS.map(([col, app]) => ({ t: toMillis(c[col]), app: col === "task_3_completed_at" && task3App(c) ? task3App(c) : oldT3 && col === "task_3_completed_at" ? OLD_TASK3_APP : col2FivePaisa(c) && col === "task_2_completed_at" ? "5paisa" : app })).concat(IS_AISHA ? [] : [{ t: toMillis(c[TASK4_COL]), app: TASK4_APP }]).filter(x => x.t).sort((a, b) => a.t - b.t);
     done.forEach((x, i) => {
       if (inRange(x.t, r)) out.push({ t: x.t, name: String(c.first_name || ""), id, phone: String(c.phone_number || "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, ""), app: x.app, taskNo: i + 1, assigned: String(c.assigned_to || "") });
     });
