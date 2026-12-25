@@ -246,7 +246,7 @@ public class ShotTest {
         Updater.reset(); server.updateFile = "not an app".getBytes();
         server.update = new JSONObject().put("code", BuildConfig.VERSION_CODE + 1).put("name", "9.9").put("size", 900000).put("sha", "00").put("notes", new JSONArray().put("Faster chats").put("New colours"));
         org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup(); idle(20);
-        View d = dialog().getWindow().getDecorView(); assertNotNull(find(d, "New update available")); assertNotNull(find(d, "Version 9.9 · 900 KB")); assertNotNull(find(d, "•  Faster chats"));
+        View d = dialog().getWindow().getDecorView(); assertNotNull(find(d, "New update required")); assertNotNull(find(d, "Version 9.9 · 900 KB")); assertNotNull(find(d, "The app opens again after the update.\n\n•  Faster chats"));
         if (out != null) v0(d, 640, 760, out + "/update.png");
         Shadows.shadowOf(ctx.getPackageManager()).setCanRequestPackageInstalls(false);
         find(d, "Update").performClick(); idle(2); assertNotNull(find(d, "Allow updates")); find(d, "Open settings").performClick(); idle(2);
@@ -256,7 +256,13 @@ public class ShotTest {
         assertTrue(ctx.getPackageManager().getPackageInstaller().getMySessions().isEmpty()); assertFalse(new java.io.File(ctx.getCacheDir(), "update.apk").exists());
         java.io.File f = new java.io.File(ctx.getCacheDir(), "x.apk"); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(1); }
         try { Updater.check(ctx, f, "00", server.update); fail("not our app"); } catch (Exception e) { assertTrue(e.getMessage().contains("not a newer")); }
-        find(d, "Later").performClick(); idle(2); ac.pause().resume(); idle(5); assertFalse("Later: quiet", org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertNull("no way around it", find(d, "Later")); dialog().onBackPressed(); assertTrue(dialog().isShowing()); ac.pause().resume(); idle(5); assertTrue("comes back", dialog().isShowing());
+        // Started again without internet: still closed. Not over an open chat. Taken back on the server: open again.
+        ac.pause(); Updater.reset(); String base = Api.BASE; try { Api.BASE = "http://127.0.0.1:1"; org.robolectric.shadows.ShadowAlertDialog.reset();
+            Robolectric.buildActivity(ChatActivity.class, new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "")).setup(); idle(5); assertFalse("a chat goes on", dialog() != null && dialog().isShowing());
+            Robolectric.buildActivity(MoreActivity.class, new Intent(ctx, MoreActivity.class).putExtra("mode", "profile")).setup(); idle(5); assertTrue(dialog().isShowing()); assertNotNull("without internet too", find(dialog().getWindow().getDecorView(), "New update required"));
+        } finally { Api.BASE = base; }
+        dialog().dismiss(); Updater.reset(); org.robolectric.shadows.ShadowAlertDialog.reset(); server.update = new JSONObject().put("code", 0); Robolectric.buildActivity(AdminActivity.class).setup(); idle(20); assertFalse("open again", dialog() != null && dialog().isShowing()); assertNull(Updater.found);
         Updater.reset();
     }
 
@@ -469,6 +475,8 @@ public class ShotTest {
             Shadows.shadowOf((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).setIgnoringBatteryOptimizations(ctx.getPackageName(), true);
             if (!Duty.full(ctx)) ctx.getSharedPreferences("aisha_setup", Context.MODE_PRIVATE).edit().putBoolean("none_full", true).apply();
             if (!Duty.exact(ctx)) ctx.getSharedPreferences("aisha_setup", Context.MODE_PRIVATE).edit().putBoolean("none_exact", true).apply();
+            Shadows.shadowOf(ctx.getPackageManager()).setCanRequestPackageInstalls(false);
+            sc.pause().resume(); assertFalse(sc.get().isFinishing()); desc(sc.get().getWindow().getDecorView(), "Allow Install updates").performClick(); Shadows.shadowOf(ctx.getPackageManager()).setCanRequestPackageInstalls(true); while (Shadows.shadowOf(sc.get()).getNextStartedActivity() != null) { }
             sc.pause().resume(); assertTrue(sc.get().isFinishing()); assertEquals(ListActivity.class.getName(), Shadows.shadowOf(sc.get()).getNextStartedActivity().getComponent().getClassName());
             assertTrue(SetupActivity.ready(ctx));
             Shadows.shadowOf((android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE)).setNotificationsEnabled(false); assertFalse("taken away later", SetupActivity.ready(ctx));

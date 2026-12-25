@@ -42,6 +42,7 @@ public final class SetupActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 31) l.add(new Step("exact", "Alarms & reminders", "So the alarm rings at the right minute", Duty.exact(c) || none(c, "exact")));
         l.add(new Step("battery", "Unrestricted battery", "So the phone does not stop the alarm", Duty.battery(c) || none(c, "battery")));
         if (Build.VERSION.SDK_INT >= 34) l.add(new Step("full", "Full screen alarm", "To show the alarm on the lock screen", Duty.full(c) || none(c, "full")));
+        if (Build.VERSION.SDK_INT >= 26) l.add(new Step("install", "Install updates", "So a new version of ASHISH TEAM can be installed", c.getPackageManager().canRequestPackageInstalls() || none(c, "install"))); // v6.9
         if (strict()) l.add(new Step("auto", "Autostart", "Turn on Autostart for ASHISH TEAM on the next page", prefs(c).getBoolean("auto", false) || none(c, "auto")));
         return l;
     }
@@ -109,6 +110,7 @@ public final class SetupActivity extends Activity {
             }
             case "exact": open(s.key, new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, me)); return;
             case "battery": open(s.key, new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me), new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); return;
+            case "install": open(s.key, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, me)); return;
             case "full": open(s.key, new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, me)); return;
             default: {
                 String m = String.valueOf(Build.MANUFACTURER).toLowerCase(java.util.Locale.ROOT); List<Intent> l = new ArrayList<>();

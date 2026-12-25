@@ -29,39 +29,45 @@ import java.io.FileInputStream;
 import java.io.OutputStream;
 
 /** ASHISH TEAM v6.5 (25 Dec 2026): "New update available" inside the app. Update downloads the new version from the dashboard, checks it is
- *  exactly the released file and hands it to Android, which only accepts it with the same signing key. Later asks again after 3 hours. */
+ *  exactly the released file and hands it to Android, which only accepts it with the same signing key.
+ *  v6.9 (26 Dec 2026): no Later. As long as a newer version is out the app cannot be used without it, also without internet. An open chat is
+ *  not interrupted: the page comes on the way back. Taking the version back on the server opens the app again. */
 final class Updater {
-    private static final long EVERY = 10 * 60000L, LATER = 3 * 3600000L;
+    private static final long EVERY = 5 * 60000L;
     static JSONObject found; // the newer version, null = none known
     private static long asked; private static boolean busy, allow; // allow = he is on the "install apps" settings page
-    private static AlertDialog box; private static Activity on; private static TextView title, text, go, later; private static ProgressBar bar;
+    private static AlertDialog box; private static Activity on; private static TextView title, text, go; private static ProgressBar bar;
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences("aisha_update", Context.MODE_PRIVATE); }
-    static void reset() { found = null; asked = 0; busy = false; allow = false; box = null; on = null; } // tests
+    static void reset() { found = null; asked = 0; busy = false; allow = false; box = null; on = null; Api.MAIN.removeCallbacks(again); } // tests
 
-    /** Home screens only: never over an open chat or Revenue. */
+    /** Open for a long time: asks again by itself. */
+    private static final Runnable again = new Runnable() { public void run() { if (on != null) look(on); } };
+    /** The version that has to come first stays known on the phone. */
+    private static void know(Context c, JSONObject j) { found = j; if (j == null) prefs(c).edit().remove("need").apply(); else prefs(c).edit().putString("need", j.toString()).apply(); }
+    private static JSONObject newer(JSONObject j) { return j != null && j.optInt("code") > BuildConfig.VERSION_CODE ? j : null; }
+
+    /** Every page behind the login except an open chat and Revenue. */
     static void look(Activity a) {
-        if (!BuildConfig.IS_AAROHI || !(a instanceof AdminActivity || a instanceof ListActivity) || !Api.hasSession(a)) return;
-        on = a;
+        if (!BuildConfig.IS_AAROHI || !(a instanceof AdminActivity || a instanceof ListActivity || a instanceof MoreActivity || a instanceof TeamActivity || a instanceof AdminListActivity) || !Api.hasSession(a)) return;
+        on = a; Api.MAIN.removeCallbacks(again); Api.MAIN.postDelayed(again, EVERY + 1000);
+        if (found == null) try { found = newer(new JSONObject(prefs(a).getString("need", "{}"))); } catch (Exception ignored) { }
         if (allow) { allow = false; if (found != null) { show(a); if (may(a)) load(a); } return; }
         offer(a);
         long now = System.currentTimeMillis();
-        if (now - asked < EVERY && now >= asked) return;
+        if (now - asked < (found == null ? EVERY : 15000) && now >= asked) return;
         asked = now;
         final Context c = a.getApplicationContext();
         Api.IO.execute(() -> {
             try {
                 JSONObject j = Api.quietCall(c, "/api/app-update", null, 15000);
-                Api.MAIN.post(() -> { if (!busy) found = j.optInt("code") > BuildConfig.VERSION_CODE ? j : null; if (on != null) offer(on); });
+                Api.MAIN.post(() -> { if (!busy) { JSONObject n = newer(j); boolean other = found != null && (n == null || n.optInt("code") != found.optInt("code")); know(c, n); if (other) close(); } if (on != null) offer(on); });
             } catch (Exception e) { Api.MAIN.post(() -> asked = 0); }
         });
     }
     static void gone(Activity a) { if (on == a && !busy) { on = null; if (box != null) { try { box.dismiss(); } catch (Exception ignored) { } box = null; } } }
 
     private static void offer(Activity a) {
-        if (found == null || busy || box != null) return;
-        long since = System.currentTimeMillis() - prefs(a).getLong("later", 0);
-        if (prefs(a).getInt("later_code", 0) == found.optInt("code") && since >= 0 && since < LATER) return;
-        show(a);
+        if (found != null && !busy && box == null) show(a);
     }
 
     private static void show(Activity a) {
@@ -73,17 +79,15 @@ final class Updater {
         int logo = a.getResources().getIdentifier("logo_app", "drawable", a.getPackageName());
         if (logo != 0) { android.widget.ImageView i = new android.widget.ImageView(a); i.setImageResource(logo); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(a, 48), dp(a, 48)); l.rightMargin = dp(a, 14); h.addView(i, l); }
         LinearLayout t = new LinearLayout(a); t.setOrientation(LinearLayout.VERTICAL);
-        title = Ui.text(a, "New update available", 19, Ui.TEXT, true); t.addView(title);
+        title = Ui.text(a, "New update required", 19, Ui.TEXT, true); t.addView(title);
         t.addView(Ui.text(a, "Version " + found.optString("name") + " · " + size(found.optLong("size")), 13, Ui.MUTED, false)); h.addView(t); v.addView(h);
         StringBuilder s = new StringBuilder(); JSONArray n = found.optJSONArray("notes");
         for (int i = 0; n != null && i < n.length(); i++) s.append(i == 0 ? "" : "\n").append("•  ").append(n.optString(i));
-        text = Ui.text(a, s.length() == 0 ? "Press Update to get it." : s.toString(), 15, Ui.TEXT, false); text.setLineSpacing(dp(a, 4), 1); text.setPadding(0, dp(a, 16), 0, 0); v.addView(text);
+        text = Ui.text(a, "The app opens again after the update." + (s.length() == 0 ? "" : "\n\n" + s), 15, Ui.TEXT, false); text.setLineSpacing(dp(a, 4), 1); text.setPadding(0, dp(a, 16), 0, 0); v.addView(text);
         bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(100); bar.setProgressTintList(android.content.res.ColorStateList.valueOf(blue)); bar.setVisibility(View.GONE);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(a, 10)); bl.topMargin = dp(a, 16); v.addView(bar, bl);
         go = Ui.text(a, "Update", 16, 0xFFFFFFFF, true); go.setGravity(Gravity.CENTER); go.setPadding(0, dp(a, 14), 0, dp(a, 13)); go.setBackground(Ui.round(blue, dp(a, 16)));
         go.setOnClickListener(x -> press(a)); LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(a, 20); v.addView(go, gl);
-        later = Ui.text(a, "Later", 15, Ui.MUTED, true); later.setGravity(Gravity.CENTER); later.setPadding(0, dp(a, 13), 0, dp(a, 4));
-        later.setOnClickListener(x -> { prefs(a).edit().putLong("later", System.currentTimeMillis()).putInt("later_code", found == null ? 0 : found.optInt("code")).apply(); close(); }); v.addView(later);
         box = new AlertDialog.Builder(a).setView(v).setCancelable(false).create();
         if (box.getWindow() != null) box.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
         box.show();
@@ -129,12 +133,12 @@ final class Updater {
     }
     private static void state(String s, int p) {
         if (box == null) return;
-        text.setText(s); bar.setVisibility(View.VISIBLE); bar.setProgress(p); go.setVisibility(View.GONE); later.setVisibility(View.GONE);
+        text.setText(s); bar.setVisibility(View.VISIBLE); bar.setProgress(p); go.setVisibility(View.GONE);
     }
     static void failed(String why) {
         busy = false;
         if (box == null) { if (on != null && found != null) show(on); if (box == null) return; }
-        title.setText("Update not finished"); text.setText(why); bar.setVisibility(View.GONE); go.setVisibility(View.VISIBLE); go.setText("Try again"); later.setVisibility(View.VISIBLE);
+        title.setText("Update not finished"); text.setText(why); bar.setVisibility(View.GONE); go.setVisibility(View.VISIBLE); go.setText("Try again");
         go.setOnClickListener(v -> { if (on != null) press(on); });
     }
 
