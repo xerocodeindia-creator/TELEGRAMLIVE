@@ -17,7 +17,7 @@ public final class AlarmActivity extends Activity {
     private static AlarmActivity shown;
     static void close() { AlarmActivity a = shown; if (a != null) Api.MAIN.post(a::finish); }
     private final java.util.Random random = new java.util.Random();
-    private boolean duty; private String[] sum; private String typed = "";
+    private boolean duty, hold; private String[] sum; private String typed = "";
     private LinearLayout root; private TextView question, answer, say, step;
     private android.animation.ObjectAnimator shake;
 
@@ -34,7 +34,7 @@ public final class AlarmActivity extends Activity {
     private void paint() {
         String[] w = AlarmService.words(); int left = Duty.sums(this);
         if (w == null && left == 0) { finish(); return; }
-        duty = left > 0 || w[2].equals("duty");
+        duty = left > 0 || w[2].equals("duty"); hold = !duty && w[2].equals("hold");
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER); root.setPadding(dp(24), dp(left > 0 ? 10 : 20), dp(24), dp(left > 0 ? 10 : 20));
         root.setBackground(Ui.vgrad(this, duty ? 0xFF7A1626 : 0xFF6B3B06, Glass.NAVY, 0, 0));
@@ -53,8 +53,13 @@ public final class AlarmActivity extends Activity {
             root.addView(button("Log in", 0xFF7A1626, 36, v -> open()));
         } else {
             root.addView(line(w[0], 28, 0xFFFFFFFF, true, 26)); root.addView(line(w[1], 16, 0xFFE9DCE0, false, 10));
+            if (hold) { // v7.2: no Stop button
+                root.addView(line("The alarm stops when you open the app.", 14, 0xFFE9DCE0, false, 16));
+                root.addView(button("Open app", 0xFF6B3B06, 30, v -> { open(); if (Build.VERSION.SDK_INT >= 26) try { ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).requestDismissKeyguard(this, null); } catch (Exception ignored) { } }));
+            } else {
             root.addView(button("Stop", 0xFF6B3B06, 38, v -> { AlarmService.quiet(this); finish(); }));
             TextView o = line("Open app", 15, 0xFFFFFFFF, true, 14); o.setOnClickListener(v -> { open(); finish(); }); root.addView(o);
+            }
         }
         android.widget.ScrollView sv = new android.widget.ScrollView(this); sv.setFillViewport(true); sv.setVerticalScrollBarEnabled(false); sv.setBackground(root.getBackground()); root.setBackground(null); sv.addView(root); // small phones, big font
         setContentView(sv);
@@ -119,7 +124,7 @@ public final class AlarmActivity extends Activity {
     private TextView button(String s, int color, int top, View.OnClickListener go) { TextView t = line(s, 19, color, true, top); t.setBackground(Ui.round(0xFFFFFFFF, dp(20))); t.setPadding(0, dp(17), 0, dp(16)); t.setOnClickListener(go); return t; }
 
     /** The volume keys do nothing here, and Back does not end the alarm of an agent. */
-    @Override public boolean dispatchKeyEvent(KeyEvent e) { int k = e.getKeyCode(); return duty && (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_MUTE) || super.dispatchKeyEvent(e); }
-    @Override public void onBackPressed() { if (!duty) super.onBackPressed(); }
+    @Override public boolean dispatchKeyEvent(KeyEvent e) { int k = e.getKeyCode(); return (duty || hold) && (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_MUTE) || super.dispatchKeyEvent(e); }
+    @Override public void onBackPressed() { if (!duty && !hold) super.onBackPressed(); }
     @Override protected void onDestroy() { if (shown == this) shown = null; if (shake != null) shake.cancel(); super.onDestroy(); }
 }

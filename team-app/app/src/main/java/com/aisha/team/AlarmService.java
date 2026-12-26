@@ -33,9 +33,25 @@ public final class AlarmService extends Service {
     static void watch(Context c) { go(c, "watch"); }
     private static void go(Context c, String mode) { Intent i = new Intent(c, AlarmService.class).putExtra("mode", mode); if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); }
     /** He is in the app: silence. */
-    static void quiet(Context c) { AlarmService s = live; if (s != null) Api.MAIN.post(() -> { s.silence(); if (s.duty) s.end(); }); }
+    static void quiet(Context c) { sp(c).edit().remove("hold").apply(); AlarmService s = live; if (s != null) Api.MAIN.post(() -> { s.silence(); if (s.duty) s.end(); }); }
+    // v7.2 (26 Dec 2026): an alarm that nobody can stop: it rings until the admin is logged in and in the app (OpenAI credit is over).
+    private static android.content.SharedPreferences sp(Context c) { return c.getSharedPreferences("aisha_team", MODE_PRIVATE); }
+    static boolean holding(Context c) { return sp(c).contains("hold"); }
+    static void hold(Context c, JSONObject o) {
+        if (Duty.front || !Alerts.watching(c)) return;
+        sp(c).edit().putString("hold", o.toString()).apply();
+        AlarmService s = live;
+        if (s == null) try { watch(c); } catch (Exception ignored) { } // not allowed at this moment: the next look starts it
+        else Api.MAIN.post(s::loud);
+    }
+    private void loud() {
+        if (duty || !holding(this)) return;
+        if (Duty.front) { sp(this).edit().remove("hold").apply(); return; }
+        try { JSONObject o = new JSONObject(sp(this).getString("hold", "{}")); title = o.optString("title"); text = o.optString("text"); } catch (Exception ignored) { }
+        shout();
+    }
     static void stopWatch() { AlarmService s = live; if (s != null && !s.duty) Api.MAIN.post(s::end); }
-    static String[] words() { AlarmService s = live; if (s == null || !s.ringing) return null; if (s.duty) s.name(); return new String[]{ s.title, s.text, s.duty ? "duty" : "" }; }
+    static String[] words() { AlarmService s = live; if (s == null || !s.ringing) return null; if (s.duty) s.name(); return new String[]{ s.title, s.text, s.duty ? "duty" : holding(s) ? "hold" : "" }; }
     private void name() { boolean n = Duty.netAlarm(this); title = n ? "No internet!" : "Duty time!"; text = n ? "Turn on mobile data or Wi-Fi. The alarm stops when you are online." : "Solve the sum to stop the alarm."; }
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -58,6 +74,7 @@ public final class AlarmService extends Service {
         }
         if (!hold(note(false), false)) { stopSelf(); return START_NOT_STICKY; }
         if (watcher == null) { since = getSharedPreferences("aisha_team", MODE_PRIVATE).getLong("alerts_shown", 0); watcher = new Thread(this::listen, "alerts"); watcher.start(); }
+        if (holding(this) && !ringing) loud(); // also after a restart of the phone
         return START_STICKY;
     }
     private boolean hold(Notification n, boolean sound) {
@@ -84,29 +101,30 @@ public final class AlarmService extends Service {
     private void listen() {
         int bad = 0;
         while (live == this && !duty) {
+            if (holding(this) && !Api.hasSession(this)) { try { Thread.sleep(5000); } catch (InterruptedException x) { return; } continue; } // logged out: it rings until the login
             if (!Alerts.watching(this)) { Api.MAIN.post(this::end); return; }
             try {
                 JSONObject j = Api.quietCall(this, "/api/admin/alerts?wait=45&since=" + since, null, 65000);
                 bad = 0;
                 org.json.JSONArray log = j.optJSONArray("log"); JSONObject loud = null; long top = since;
-                for (int k = log == null ? -1 : log.length() - 1; k >= 0; k--) { JSONObject o = log.optJSONObject(k); long t = o.optLong("t"); top = Math.max(top, t); if (t > since && o.optBoolean("loud") && System.currentTimeMillis() - t < 10 * 60000L) loud = o; }
+                for (int k = log == null ? -1 : log.length() - 1; k >= 0; k--) { JSONObject o = log.optJSONObject(k); long t = o.optLong("t"); top = Math.max(top, t); if (t > since && o.optBoolean("loud") && (!o.optBoolean("hold") || Duty.front) && System.currentTimeMillis() - t < 10 * 60000L) loud = o; }
                 since = top; final JSONObject l = loud;
-                Api.MAIN.post(() -> { Alerts.got(this, j); if (l != null && !Duty.front) { title = l.optString("title"); text = l.optString("text"); shout(); } else if (l != null) { title = l.optString("title"); text = l.optString("text"); ring(); Api.MAIN.postDelayed(this::silence, 8000); } });
-            } catch (Api.Unauthorized e) { Api.MAIN.post(this::end); return; }
+                Api.MAIN.post(() -> { Alerts.got(this, j); if (l != null && !Duty.front) { title = l.optString("title"); text = l.optString("text"); shout(); } else if (l != null) { title = l.optString("title"); text = l.optString("text"); ring(); Api.MAIN.postDelayed(enough, 8000); } });
+            } catch (Api.Unauthorized e) { if (holding(this)) { try { Thread.sleep(5000); } catch (InterruptedException x) { return; } continue; } Api.MAIN.post(this::end); return; }
             catch (Exception e) { bad++; try { Thread.sleep(Math.min(60000, 3000L * bad)); } catch (InterruptedException x) { return; } }
         }
     }
-    private final Runnable enough = this::silence;
+    private final Runnable enough = () -> { if (duty || !holding(this)) silence(); };
     private void shout() {
         wake(4 * 60000L); ring();
         try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(LOUD, note(true)); } catch (Exception ignored) { }
-        Api.MAIN.removeCallbacks(enough); Api.MAIN.postDelayed(enough, 3 * 60000L);
+        Api.MAIN.removeCallbacks(enough); if (!holding(this)) Api.MAIN.postDelayed(enough, 3 * 60000L);
     }
 
     // ---------- sound ----------
 
     /** Every 3 seconds: louder again if somebody turned it down, back after a call. */
-    private final Runnable keepLoud = new Runnable() { public void run() { if (ringing) ring(); } };
+    private final Runnable keepLoud = new Runnable() { public void run() { if (!ringing) return; if (!duty && holding(AlarmService.this)) wake(4 * 60000L); ring(); } };
     private void ring() {
         ringing = true;
         Api.MAIN.removeCallbacks(keepLoud); Api.MAIN.postDelayed(keepLoud, 3000);

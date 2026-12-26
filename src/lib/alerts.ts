@@ -12,7 +12,7 @@ import { REVENUE_TABLE, loadGoal } from "@/lib/revenue";
 // they go to his Telegram too only when he switches that on in the app.
 const QUEUE = "CUql2dsXNLB1nXeb", ADMIN_CHAT = "905651310", IST = 5.5 * 3600 * 1000, DAY = 86400000;
 export type Timed = { id: string; time: string; text: string; count: boolean; daily: boolean; on: boolean; day: string };
-export type Fired = { id: string; t: number; title: string; text: string; loud?: boolean };
+export type Fired = { id: string; t: number; title: string; text: string; loud?: boolean; hold?: boolean };
 export type AlertSet = { telegram: boolean; goal: boolean; links: boolean; agents: boolean; timed: Timed[] };
 const FRESH: AlertSet = { telegram: false, goal: true, links: true, agents: true, timed: [] };
 type Kept = { set: AlertSet; log: Fired[]; at: number };
@@ -50,6 +50,7 @@ export function checkAlerts(): Promise<void> {
   return g.__alertsRun;
 }
 async function run() {
+  await credit().catch(() => undefined);
   const k = await loadAlerts(), now = Date.now(), day = istDay(now), had = new Set(k.log.map(x => x.id)), add: Fired[] = [];
   const put = (id: string, title: string, text: string) => { if (!had.has(id)) add.push({ id, t: now, title, text }); };
   const [p, goal, links] = await Promise.all([pace(), loadGoal(), k.set.links ? readRows(QUEUE, { max: 100, pageSize: 100 }).catch(() => []) : []]);
@@ -85,6 +86,17 @@ export async function raise(id: string, title: string, text: string, loud = true
   k.log = [{ id, t: Date.now(), title, text, ...(loud ? { loud: true } : {}) }, ...k.log].slice(0, 60);
   console.log("[alerts] " + id);
   await Promise.all([upsertByClientId(REVENUE_TABLE, "alerts_log", { value: JSON.stringify(k.log), updated_by: "server" }), sendTelegram(ADMIN_CHAT, `${loud ? "🚨" : "🔔"} ${title}\n${text}`)].map(p => p.catch(() => undefined)));
+}
+/** v7.2 (26 Dec 2026): the bot writes row "ai_credit" {at} when OpenAI itself says that the credit is over (at most every 30 minutes).
+ *  "hold": the admin's phone rings until he is in the app. The bot sends the Telegram message itself. */
+async function credit() {
+  const v = await read("ai_credit"), at = Number(v?.at) || 0;
+  if (!at || Date.now() - at > 6 * 3600000) return;
+  const k = await loadAlerts(), id = `credit:${at}`;
+  if (k.log.some(x => x.id === id)) return;
+  k.log = [{ id, t: Date.now(), title: "OpenAI credit is over", text: "The bot cannot answer or check screenshots. Add credit at platform.openai.com, Billing.", loud: true, hold: true }, ...k.log].slice(0, 60);
+  console.log("[alerts] " + id);
+  await upsertByClientId(REVENUE_TABLE, "alerts_log", { value: JSON.stringify(k.log), updated_by: "server" });
 }
 /** The phone waits here: answers as soon as something newer than `since` is there, else after `ms`. */
 export async function waitAlerts(since: number, ms: number) {

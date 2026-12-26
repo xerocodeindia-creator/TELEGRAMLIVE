@@ -55,7 +55,8 @@ android {
             // v6.9 (versionCode 34, 26 Dec 2026): an update has to be installed before the app can be used; installing updates is a required permission.
             // v7.0 (versionCode 35, 26 Dec 2026): the wallet balance is set directly, one button makes it 0.
             // v7.1 (versionCode 36, 26 Dec 2026): a new member needs only a name; one training ID with one tap.
-            versionCode 36; versionName "7.1"
+            // v7.2 (versionCode 37, 26 Dec 2026): OpenAI credit over = alarm on the admin phone that rings until he opens the app.
+            versionCode 37; versionName "7.2"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

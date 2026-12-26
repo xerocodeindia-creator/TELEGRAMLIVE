@@ -478,6 +478,31 @@ public class ShotTest {
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11)); idle(25); assertNotNull(find(r, "Live")); assertNotNull(find(r, "Updated"));
     }
 
+    /** v7.2: OpenAI credit over: rings for hours, no Stop, silent only when the admin is logged in and in the app. */
+    @Test public void creditAlarm() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); login(server, ctx); Duty.front = false;
+        android.content.SharedPreferences p = ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE); p.edit().putLong("alerts_shown", System.currentTimeMillis() - 60000).apply();
+        server.creditAt = System.currentTimeMillis();
+        org.robolectric.android.controller.ServiceController<AlarmService> sc = Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "watch")).create().startCommand(0, 1); idle(25);
+        assertNotNull("rings", AlarmService.words()); assertEquals("hold", AlarmService.words()[2]); assertEquals("OpenAI credit is over", AlarmService.words()[0]);
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(20)); assertNotNull("still rings after 20 minutes", AlarmService.words());
+        AlarmActivity al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); View r = al.getWindow().getDecorView();
+        assertNotNull(find(r, "OpenAI credit is over")); assertNull("no Stop", find(r, "Stop")); assertNotNull(find(r, "The alarm stops when you open the app."));
+        String out = System.getenv("SHOT_DIR"); if (out != null) v0(r, 720, 1280, out + "/v72_credit.png");
+        al.onBackPressed(); assertFalse(al.isFinishing()); assertNotNull(AlarmService.words());
+        // the phone restarts: it goes on
+        sc.destroy(); assertNull(AlarmService.words()); assertTrue(AlarmService.holding(ctx));
+        Robolectric.buildService(AlarmService.class, new Intent(ctx, AlarmService.class).putExtra("mode", "watch")).create().startCommand(0, 2); idle(5); assertNotNull("rings again", AlarmService.words());
+        // logged out: the login page does not stop it
+        String cookie = p.getString("cookie", ""); p.edit().remove("cookie").apply(); Duty.here(ctx); idle(3); assertNotNull("logged out: rings on", AlarmService.words()); p.edit().putString("cookie", cookie).apply();
+        // Open app: silent, and the same alert does not ring again
+        find(al.getWindow().getDecorView(), "Open app").performClick(); assertEquals(ListActivity.class.getName(), next(al).getComponent().getClassName());
+        Duty.here(ctx); idle(5); assertNull("in the app: silent", AlarmService.words()); assertFalse(AlarmService.holding(ctx));
+        Duty.front = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(30)); idle(10); assertNull("not twice", AlarmService.words());
+        AlarmService.stopWatch(); idle(3);
+    }
+
     /** v6.3: no permission, no app: every page leads to the permission page, and it goes on by itself after the last one. */
     @Test public void permissionsFirst() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;

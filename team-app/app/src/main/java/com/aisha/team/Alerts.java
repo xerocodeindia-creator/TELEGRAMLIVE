@@ -62,8 +62,10 @@ public final class Alerts {
             JSONObject o = log.optJSONObject(i); long t = o.optLong("t");
             if (t <= seen) continue;
             top = Math.max(top, t);
+            if (o.optBoolean("hold") && System.currentTimeMillis() - t < 6 * 3600000L) AlarmService.hold(c, o); // v7.2: rings until he opens the app
             if (seen > 0 || System.currentTimeMillis() - t < 15 * 60000L) show(c, o); // a new phone does not ring for old ones
         }
+        if (AlarmService.holding(c) && AlarmService.live == null && watching(c)) try { AlarmService.watch(c); } catch (Exception ignored) { }
         if (seen == 0 && top == 0) top = 1;
         prefs(c).edit().putLong("alerts_shown", top).putString("alerts", j.toString()).apply();
         next(c, j.optJSONObject("set"));

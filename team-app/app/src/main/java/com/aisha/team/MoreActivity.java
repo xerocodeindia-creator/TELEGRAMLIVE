@@ -207,7 +207,7 @@ public class MoreActivity extends Activity {
         c.addView(toggle("Agent offline", "When an agent on duty is away for over 5 minutes", "agents", true));
         LinearLayout wr = new LinearLayout(this); wr.setGravity(Gravity.CENTER_VERTICAL); wr.setPadding(0, dp(7), 0, dp(7));
         LinearLayout wx = new LinearLayout(this); wx.setOrientation(LinearLayout.VERTICAL);
-        wx.addView(Ui.text(this, "Instant alarm", 15, Glass.INK, true)); wx.addView(Ui.text(this, "Rings when a wallet is empty, even if the app is closed", 12, Glass.INK2, false));
+        wx.addView(Ui.text(this, "Instant alarm", 15, Glass.INK, true)); wx.addView(Ui.text(this, "Rings when a wallet is empty or the OpenAI credit is over, even if the app is closed", 12, Glass.INK2, false));
         wr.addView(wx, new LinearLayout.LayoutParams(0, -2, 1));
         Switch ws = new Switch(this); ws.setChecked(Alerts.watching(this)); ws.setContentDescription("Instant alarm"); ws.setOnCheckedChangeListener((v, on) -> Alerts.watch(this, on)); wr.addView(ws);
         c.addView(wr);

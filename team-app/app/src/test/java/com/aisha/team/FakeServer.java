@@ -65,6 +65,7 @@ class FakeServer {
 
     final java.util.List<JSONObject> photoCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<String> chatCalls = new java.util.concurrent.CopyOnWriteArrayList<>(), compareCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    volatile long creditAt; // v7.2
     JSONObject alertSet = new JSONObject();
     volatile JSONObject meNow; final java.util.List<JSONObject> v68 = new java.util.concurrent.CopyOnWriteArrayList<>(); String breakState = "";
     JSONObject duty() throws Exception { long t = System.currentTimeMillis(); JSONObject d = new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(t), true).put(Ui.day(t + 86400000L), false)); if (!breakState.isEmpty()) d.put("break", new JSONObject().put("status", breakState).put("mins", 30).put("asked", 1000L).put("asked", t - 60000).put("until", breakState.equals("accepted") ? t + 1800000L : 0)); return d; }
@@ -173,6 +174,7 @@ class FakeServer {
                 }
                 case "/api/admin/alerts": {
                     if (method.equals("POST")) { alertSet = new JSONObject(body).getJSONObject("set"); return send(200, new JSONObject().put("ok", true).put("set", alertSet)); }
+                    if (creditAt > 0) return send(200, new JSONObject().put("set", alertSet).put("log", new JSONArray().put(new JSONObject().put("id", "credit:" + creditAt).put("t", creditAt).put("title", "OpenAI credit is over").put("text", "The bot cannot answer or check screenshots. Add credit at platform.openai.com, Billing.").put("loud", true).put("hold", true))));
                     return send(200, new JSONObject().put("set", alertSet).put("log", new JSONArray().put(new JSONObject().put("id", "goal:x").put("t", now).put("title", "Goal complete 🎯").put("text", "1002 accounts ho gaye, goal 1000 tha."))));
                 }
                 case "/api/duty": {
