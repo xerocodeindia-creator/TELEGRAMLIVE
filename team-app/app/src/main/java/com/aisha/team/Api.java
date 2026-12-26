@@ -135,7 +135,7 @@ public final class Api {
     private static HttpURLConnection open(Context c, String path, String method) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(BASE + path).openConnection();
         h.setRequestMethod(method);
-        h.setConnectTimeout(20000);
+        h.setConnectTimeout(9000);
         h.setReadTimeout(60000);
         h.setRequestProperty("Accept", "application/json");
         if (!revenueToken.isEmpty() && path.contains("revenue")) h.setRequestProperty("X-Revenue-Token", revenueToken);
@@ -167,7 +167,20 @@ public final class Api {
     /** The last time the server answered, whatever it said. */
     static volatile long answered;
 
+    /** v7.1: the phone does not reach the server. Nothing was sent yet. */
+    static final String NO_NET = "No connection to the server. Check your Wi-Fi or mobile data";
+    static boolean unreachable(Exception e) {
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException) return true;
+        String m = String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.US);
+        return e instanceof java.net.SocketTimeoutException && (m.contains("connect") && !m.contains("read"));
+    }
     private static JSONObject call(Context c, String path, String method, JSONObject body) throws Exception {
+        for (int i = 0; ; i++) {
+            try { return once(c, path, method, body); }
+            catch (java.io.IOException e) { if (!unreachable(e)) throw e; if (i >= 1) throw new Exception(NO_NET); Thread.sleep(800); }
+        }
+    }
+    private static JSONObject once(Context c, String path, String method, JSONObject body) throws Exception {
         HttpURLConnection h = open(c, path, method);
         if (body != null) {
             h.setDoOutput(true);

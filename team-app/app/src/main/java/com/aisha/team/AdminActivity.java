@@ -290,6 +290,7 @@ public class AdminActivity extends Activity {
     private TextView customChip;
     private ScrollView page;
     private TextView when, clock, live;
+    private View liveDot;
     private android.widget.FrameLayout face, bell;
     private View bellDot, turn;
     private int online;
@@ -347,7 +348,7 @@ public class AdminActivity extends Activity {
         clock = Ui.text(this, "", 21, 0xFFFFFFFF, true); clock.setSingleLine(true); clock.setIncludeFontPadding(false); clock.setFontFeatureSettings("tnum");
         ck.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
         when = Ui.text(this, "", 13, Glass.INK2, false); when.setSingleLine(true); ck.addView(when);
-        View ld = new View(this); ld.setBackground(Ui.round(DONE, dp(4))); LinearLayout.LayoutParams lp0 = new LinearLayout.LayoutParams(dp(8), dp(8)); lp0.leftMargin = dp(10); lp0.rightMargin = dp(5); ck.addView(ld, lp0);
+        View ld = new View(this); ld.setBackground(Ui.round(DONE, dp(4))); LinearLayout.LayoutParams lp0 = new LinearLayout.LayoutParams(dp(8), dp(8)); lp0.leftMargin = dp(10); lp0.rightMargin = dp(5); ck.addView(ld, lp0); liveDot = ld;
         live = Ui.text(this, "Live", 13, DONE, true); ck.addView(live);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(14);
         col.addView(ck, cl);
@@ -450,7 +451,7 @@ public class AdminActivity extends Activity {
             kept.put(r[0], o);
             ed.putString("admin_" + r[0], o.toString());
         }
-        ed.apply();
+        ed.putLong("admin_at", System.currentTimeMillis()).apply();
         now = kept.get("today");
     }
 
@@ -474,7 +475,7 @@ public class AdminActivity extends Activity {
             public void ok(JSONObject j) {
                 loading = false;
                 JSONObject all = j.optJSONObject("all");
-                Fx.stop(turn); live.setText("Live"); live.setTextColor(DONE);
+                Fx.stop(turn); live.setText("Live"); live.setTextColor(DONE); if (liveDot != null) liveDot.setBackground(Ui.round(DONE, dp(4)));
                 if (all != null) online = j.optInt("online");
                 if (j.optJSONObject("pace") != null) pace = j.optJSONObject("pace");
                 if (j.optJSONObject("photos") != null) { Fx.versions(AdminActivity.this, j.optJSONObject("photos")); paintFace(); }
@@ -488,7 +489,11 @@ public class AdminActivity extends Activity {
                 loading = false;
                 body.setAlpha(1f);
                 if (e instanceof Api.Unauthorized) { startActivity(new Intent(AdminActivity.this, LoginActivity.class)); finish(); return; }
-                status.setText("Could not load: " + e.getMessage());
+                // v7.1: say that the numbers are old, and try again soon instead of after a minute
+                long at = loadedAt > 0 ? loadedAt : getSharedPreferences("aisha_team", MODE_PRIVATE).getLong("admin_at", 0);
+                status.setText(e.getMessage() + ". Trying again" + (at > 0 ? ".\nOld numbers from " + (Ui.day(at).equals(Ui.day(System.currentTimeMillis())) ? Ui.time(at) : Ui.at("d MMM, h:mm a", at)) : ""));
+                Fx.stop(turn); live.setText("Offline"); live.setTextColor(0xFFFF9DBB); if (liveDot != null) liveDot.setBackground(Ui.round(0xFFFF9DBB, dp(4)));
+                Api.MAIN.postDelayed(() -> { if (front && !isFinishing()) loadGlass(); }, 10000);
             }
         });
     }

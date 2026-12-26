@@ -468,6 +468,16 @@ public class ShotTest {
         } finally { Duty.test = null; Duty.netLost = 0; Duty.front = false; p.edit().remove("net_alarm").remove("duty_left").apply(); }
     }
 
+    /** v7.1: no connection: a plain sentence, the time of the old numbers, and a new try by itself. */
+    @Test public void noConnection() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); login(server, ctx); String base = Api.BASE;
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); idle(25); View r = a.getWindow().getDecorView(); assertNotNull(find(r, "Live"));
+        try { Api.BASE = "http://127.0.0.1:1"; desc(r, "Refresh").performClick(); idle(40); assertNotNull(find(r, Api.NO_NET + ". Trying again.\nOld numbers from ")); assertNotNull(find(r, "Offline")); assertNull(find(r, "Live")); String out = System.getenv("SHOT_DIR"); if (out != null) v0(r, 720, 1200, out + "/v71_nonet.png"); }
+        finally { Api.BASE = base; }
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11)); idle(25); assertNotNull(find(r, "Live")); assertNotNull(find(r, "Updated"));
+    }
+
     /** v6.3: no permission, no app: every page leads to the permission page, and it goes on by itself after the last one. */
     @Test public void permissionsFirst() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;
