@@ -25,6 +25,12 @@ export async function listAccounts(fresh = false): Promise<Account[]> {
 }
 
 export const normId = (v: unknown) => String(v ?? "").trim().toLowerCase();
+/** v7.1 (26 Dec 2026): the admin writes only the name. The ID comes from it, the password is made here and shown to him once. */
+export function freeId(name: string, taken: string[]) {
+  const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "").slice(0, 20) || "member";
+  for (let i = 0; ; i++) { const id = (base.length < 3 ? base + "team" : base) + (i ? String(i + 1) : ""); if (!taken.includes(id)) return id; }
+}
+export function newPassword() { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from({ length: 8 }, () => c[crypto.randomInt(c.length)]).join(""); }
 export const validId = (id: string) => /^[a-z0-9._@-]{3,30}$/.test(id); // "@" allowed (4 Dec 2026: Jeetu@99 was refused)
 
 export function hashPassword(pw: string) {

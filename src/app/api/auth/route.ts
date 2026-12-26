@@ -5,7 +5,6 @@ import crypto from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import { touchMember } from "@/lib/team";
 import { isTraining } from "@/lib/training-name";
-import { resetTraining } from "@/lib/training";
 import { ACCOUNTS_ON, listAccounts, accountLogin } from "@/lib/accounts";
 
 const cookieName = "aarohi_admin_session";
@@ -63,8 +62,7 @@ export async function POST(req: Request) {
   if (!role) return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
   const shown = role === "master" ? name || "Admin" : who;
   const token = sessionValue(secret, role, shown);
-  if (role === "member" && isTraining(shown)) resetTraining(shown);
-  else if (role === "member") waitUntil(touchMember(shown).catch(() => undefined));
+  if (role === "member" && !isTraining(shown)) waitUntil(touchMember(shown).catch(() => undefined));
   const res = NextResponse.json({ authenticated: true, role, name: shown });
   res.cookies.set(cookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 8 * 60 * 60 });
   return res;

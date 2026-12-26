@@ -14,7 +14,11 @@ export async function requireAdmin() {
   return !!p && !(p.role === "member" && isTraining(String(p.name || "")));
 }
 /** The name of a practice login, "" = none. */
-export async function trainee(): Promise<string> { const p = await payload(); return p && p.role === "member" && isTraining(String(p.name || "")) ? String(p.name).trim().slice(0, 40) : ""; }
+export async function trainee(): Promise<{ name: string; key: string } | null> {
+  const p = await payload();
+  // Each login practises on its own, so one training ID is enough for everybody.
+  return p && p.role === "member" && isTraining(String(p.name || "")) ? { name: String(p.name).trim().slice(0, 40), key: ((await cookies()).get(COOKIE)?.value || "").slice(-43) } : null;
+}
 async function payload(): Promise<any> {
   const secret = process.env.DASHBOARD_SESSION_SECRET;
   const password = process.env.DASHBOARD_ADMIN_PASSWORD;

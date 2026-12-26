@@ -1,4 +1,6 @@
 package com.aisha.team;
+import java.util.ArrayList;
+import java.util.List;
 import android.app.AlertDialog; import android.content.Context; import android.content.Intent; import android.graphics.*; import android.view.*; import android.widget.*;
 import org.json.*; import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*;
 import static org.junit.Assert.*;
@@ -140,6 +142,13 @@ public class ShotTest {
         r = i.getWindow().getDecorView(); idle(25);
         assertNotNull(find(r, "ID: rahul01")); assertNotNull(find(r, "1 active")); assertNotNull(find(r, "Turn ID on"));
         if (out != null) v0(r, 720, 1100, out + "/ids.png");
+        // v7.1: one tap for the training ID; only a name for a member; an error keeps what was written
+        find(r, "Make a training ID").performClick(); idle(15); assertEquals("Training", server.accountCalls.get(0).getString("name")); assertEquals("", server.accountCalls.get(0).getString("id"));
+        AlertDialog d1 = dialog(); assertNotNull(find(d1.getWindow().getDecorView(), "Password: abcd2345")); if (out != null) v0(d1.getWindow().getDecorView(), 640, 520, out + "/v71_login.png"); d1.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(3);
+        Intent sh = Shadows.shadowOf(i).getNextStartedActivity(); assertEquals(Intent.ACTION_CHOOSER, sh.getAction()); assertTrue(((Intent) sh.getParcelableExtra(Intent.EXTRA_INTENT)).getStringExtra(Intent.EXTRA_TEXT).contains("ID: newid\nPassword: abcd2345"));
+        assertNull("once is enough", find(r, "Make a training ID"));
+        find(r, "+  Add new member").performClick(); idle(3); List<EditText> ef = new ArrayList<>(); edits(dialog().getWindow().getDecorView(), ef); ef.get(0).setText("Taken"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
+        assertNotNull(find(dialog().getWindow().getDecorView(), "A member with this name already has an ID")); ef.clear(); edits(dialog().getWindow().getDecorView(), ef); assertEquals("Taken", ef.get(0).getText().toString());
     }
 
     /** v5.0: an open list says which one it is and downloads exactly itself. */
@@ -490,4 +499,5 @@ public class ShotTest {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));
         try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
     }
+    private static void edits(View v, List<EditText> to) { if (v instanceof EditText) to.add((EditText) v); if (v instanceof android.view.ViewGroup) for (int k = 0; k < ((android.view.ViewGroup) v).getChildCount(); k++) edits(((android.view.ViewGroup) v).getChildAt(k), to); }
 }

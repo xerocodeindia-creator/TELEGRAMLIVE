@@ -54,7 +54,8 @@ android {
             // v6.8 (versionCode 33, 26 Dec 2026): going offline with permission, automatic transfer, earnings and fines, UPI limit and teammate payments, wallet always shown, no-internet alarm.
             // v6.9 (versionCode 34, 26 Dec 2026): an update has to be installed before the app can be used; installing updates is a required permission.
             // v7.0 (versionCode 35, 26 Dec 2026): the wallet balance is set directly, one button makes it 0.
-            versionCode 35; versionName "7.0"
+            // v7.1 (versionCode 36, 26 Dec 2026): a new member needs only a name; one training ID with one tap.
+            versionCode 36; versionName "7.1"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

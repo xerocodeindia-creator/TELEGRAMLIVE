@@ -20,4 +20,9 @@ assert.equal((await call("/api/app-update")).s,200); assert.equal((await call("/
 const w=await (await fetch("http://127.0.0.1:7001/writes")).json(); assert.deepEqual(w,[],"nothing written or sent");
 const c2=await login("train1","demo-pass-1"); assert.equal((await call("/api/earnings",null,c2)).j.today.made,0,"starts again");
 const ra=await login("rahul","demo-pass-2"); const x=await call("/api/wallet",null,ra); assert.equal(x.j.name,"Rahul"); assert.equal(x.j.active,false); assert.equal((await call("/api/trade-status",{chatId:ravi,status:"done"},ra)).s,404);
+const c3=await login("train1","demo-pass-1"); await call("/api/manual-reply",{chatId:ravi,text:"only here"},c3); assert.ok(!(await call("/api/messages?chatId="+ravi,null,c2)).j.messages.some(m=>m.text==="only here"),"each login practises alone");
+const ad=(await fetch(B+"/api/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Boss",password:"local-master",app:true})})).headers.get("set-cookie").split(";")[0];
+let n=await call("/api/admin/accounts",{action:"create",name:"Pooja Sharma",id:"",password:""},ad); assert.equal(n.s,200,JSON.stringify(n)); assert.equal(n.j.login.id,"poojasharma"); assert.match(n.j.login.password,/^[a-z2-9]{8}$/); assert.ok(!JSON.stringify(n.j.accounts).includes("pass"));
+n=await call("/api/admin/accounts",{action:"create",name:"Om",id:"Training 1",password:""},ad); assert.equal(n.j.login.id,"training1"); n=await call("/api/admin/accounts",{action:"create",name:"Rahul"},ad); assert.equal(n.s,400); console.log(n.j.error);
+n=await call("/api/admin/accounts",{action:"create",name:"X"},c3); assert.ok(n.s>=400);
 console.log("ALL OK");

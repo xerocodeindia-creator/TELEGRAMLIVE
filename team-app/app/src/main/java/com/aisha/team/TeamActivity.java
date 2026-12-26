@@ -18,6 +18,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Locale;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -401,6 +403,11 @@ public class TeamActivity extends Activity {
         add.setOnClickListener(v -> newId());
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.bottomMargin = dp(12);
         list.addView(add, al);
+        JSONObject tr = null; for (int i = 0; i < n; i++) if (arr.optJSONObject(i).optString("name").toLowerCase(Locale.US).startsWith("training")) { tr = arr.optJSONObject(i); break; }
+        if (BuildConfig.IS_AAROHI && tr == null) { // v7.1: one ID for everybody who learns, with invented users only
+            TextView t = small("Make a training ID (demo users)", v -> create("Training", "", ""));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.bottomMargin = dp(12); list.addView(t, tl);
+        }
         for (int i = 0; i < n; i++) {
             JSONObject a = arr.optJSONObject(i);
             boolean live = a.optBoolean("active");
@@ -434,19 +441,40 @@ public class TeamActivity extends Activity {
     }
     private LinearLayout box() { LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(22), dp(8), dp(22), 0); return b; }
 
-    private void newId() {
+    private void newId() { newId("", "", "", ""); }
+    /** v7.1: only the name is needed. After an error the form comes back with what was written. */
+    private void newId(String n0, String i0, String p0, String error) {
         LinearLayout b = box();
-        EditText name = field(b, "Name (e.g. Rahul)"), id = field(b, "Login ID (e.g. rahul01)"), pw = field(b, "Password (at least 6)");
-        TextView tip = Ui.text(this, "For an old member use the same name, so the users stay with them.", 12, Glass.INK2, false); tip.setPadding(0, dp(8), 0, 0);
+        if (!error.isEmpty()) b.addView(Ui.text(this, error, 14, 0xFFFF9DBB, true));
+        EditText name = field(b, "Name (e.g. Rahul)"), id = field(b, "Login ID (leave empty: made for you)"), pw = field(b, "Password (leave empty: made for you)");
+        name.setText(n0); id.setText(i0); pw.setText(p0);
+        TextView tip = Ui.text(this, "Write only the name. For an old member use the same name, so the users stay with them.", 12, Glass.INK2, false); tip.setPadding(0, dp(8), 0, 0);
         b.addView(tip);
         new AlertDialog.Builder(this).setTitle("New member").setView(b).setNegativeButton("Cancel", null)
-            .setPositiveButton("Create", (d, w) -> account(json("action", "create", "name", name.getText().toString().trim(), "id", id.getText().toString().trim(), "password", pw.getText().toString()), "ID created ✓ Give the ID and password to the member.")).show();
+            .setPositiveButton("Create", (d, w) -> create(name.getText().toString().trim(), id.getText().toString().trim(), pw.getText().toString())).show();
+    }
+    private void create(String name, String id, String pw) {
+        if (name.isEmpty()) { newId(name, id, pw, "Write the name"); return; }
+        Api.post(this, "/api/admin/accounts", json("action", "create", "name", name, "id", id, "password", pw), new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (isFinishing()) return; showIds(j.optJSONArray("accounts")); login(j.optJSONObject("login")); }
+            public void fail(Exception e) { if (isFinishing()) return; if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; } newId(name, id, pw, String.valueOf(e.getMessage())); }
+        });
+    }
+    /** The new login, ready to send. The password is shown only now. */
+    private void login(JSONObject o) {
+        if (o == null) { toast("Saved ✓"); return; }
+        String s = "ASHISH TEAM login\n\n" + (o.optString("link").isEmpty() ? "" : "App: " + o.optString("link") + "\n") + "ID: " + o.optString("id") + "\nPassword: " + o.optString("password");
+        LinearLayout b = box(); b.addView(Ui.text(this, "ID: " + o.optString("id"), 18, Glass.INK, true)); b.addView(Ui.text(this, "Password: " + o.optString("password"), 18, Glass.INK, true));
+        TextView tip = Ui.text(this, "Send it now. The password is not shown again.", 12, Glass.INK2, false); tip.setPadding(0, dp(10), 0, 0); b.addView(tip);
+        new AlertDialog.Builder(this).setTitle(o.optString("name") + " can log in ✓").setView(b).setCancelable(false).setNegativeButton("Done", null)
+            .setNeutralButton("Copy", (d, w) -> { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("Login", s)); toast("Copied ✓"); })
+            .setPositiveButton("Share", (d, w) -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s), "Send login"))).show();
     }
     private void password(JSONObject a) {
         LinearLayout b = box();
-        EditText pw = field(b, "New password (at least 6)");
+        EditText pw = field(b, "New password (leave empty: made for you)");
         new AlertDialog.Builder(this).setTitle("New password for " + a.optString("name")).setView(b).setNegativeButton("Cancel", null)
-            .setPositiveButton("Save", (d, w) -> account(json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), "Password changed ✓")).show();
+            .setPositiveButton("Save", (d, w) -> Api.post(this, "/api/admin/accounts", json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), answer(j -> { showIds(j.optJSONArray("accounts")); login(j.optJSONObject("login")); }))).show();
     }
     private void account(JSONObject body, String ok) {
         Api.post(this, "/api/admin/accounts", body, answer(j -> { toast(ok); showIds(j.optJSONArray("accounts")); }));

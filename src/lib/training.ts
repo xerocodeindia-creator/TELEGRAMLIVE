@@ -9,7 +9,7 @@ import { PAY_RATES, payRates } from "@/lib/wallet";
 
 // Practice login for new agents (26 Dec 2026). Everything here lives only in the memory of the server: invented users who answer by a
 // script. Nothing is read from or written to the real tables, nothing goes to Telegram, and a practice login is refused by every other
-// route (requireAdmin / getSession do not know it). A new login starts the practice from the beginning.
+// route (requireAdmin / getSession do not know it). Every login has its own practice, from the beginning.
 const MATE = "Demo Teammate", MIN = 60000, IST = 5.5 * 3600000;
 type Msg = { id: number; chatId: string; name: string; direction: "in" | "admin" | "bot"; type: string; text: string; fileId: string; time: string; status: string; tgId: number };
 type U = { id: string; name: string; phone: string; apps: string[]; owner: string; status: string; campaign: string; by: string; at: number; trades: TradeMap; msgs: Msg[]; says: string[]; paidSays: string[]; pic: boolean; payer: Record<string, string> };
@@ -53,11 +53,10 @@ export function fresh(name: string, now = Date.now()): State {
   s.help.push({ id: "demo1", chatId: v.id, user: v.name, app: "choice", appName: "Choice", rs: 20, from: MATE, to: name, t: now, at: 0, status: "open" });
   return s;
 }
-export function resetTraining(name: string) { all().set(name.toLowerCase(), fresh(name)); }
-function stateOf(name: string, now = Date.now()): State {
-  const k = name.toLowerCase(), m = all();
+function stateOf(name: string, k: string, now = Date.now()): State {
+  const m = all();
   for (const [x, s] of m) if (now - s.used > 12 * 60 * MIN) m.delete(x);
-  if (!m.has(k)) { if (m.size >= 60) m.delete([...m].sort((a, b) => a[1].used - b[1].used)[0][0]); m.set(k, fresh(name, now)); }
+  if (!m.has(k)) { if (m.size >= 100) m.delete([...m].sort((a, b) => a[1].used - b[1].used)[0][0]); m.set(k, fresh(name, now)); }
   const s = m.get(k)!; s.used = now;
   s.later.sort((a, b) => a.at - b.at);
   for (;;) { const i = s.later.findIndex(x => x.at <= now); if (i < 0) break; const [x] = s.later.splice(i, 1); x.run(x.at); }
@@ -83,11 +82,11 @@ const rates = () => payRates().catch(() => PAY_RATES);
 
 /** First line of every route an agent's app uses: null = a real login, go on as always. */
 export async function training(req: Request): Promise<Response | null> {
-  const name = await trainee();
-  if (!name) return null;
+  const who = await trainee();
+  if (!who) return null;
   const url = new URL(req.url), path = url.pathname.replace(/^\/api\//, "").replace(/\/$/, ""), post = req.method === "POST";
   const b = post ? await req.json().catch(() => ({})) : {};
-  return act(stateOf(name), path, post, b, url.searchParams, Date.now());
+  return act(stateOf(who.name, who.key), path, post, b, url.searchParams, Date.now());
 }
 
 export async function act(s: State, path: string, post: boolean, b: any, q: URLSearchParams, now: number): Promise<Response> {

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { forgetMembers } from "@/lib/team";
-import { ACCOUNTS_ON, listAccounts, saveAccount, hashPassword, normId, validId } from "@/lib/accounts";
+import { latestUpdate } from "@/lib/app-update";
+import { ACCOUNTS_ON, listAccounts, saveAccount, hashPassword, normId, validId, freeId, newPassword } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +25,16 @@ export async function POST(req: Request) {
   if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);
   const b = await req.json().catch(() => ({}));
   const action = String(b.action || "");
-  const id = normId(b.id);
-  const pw = String(b.password ?? "");
+  let id = normId(b.id).replace(/\s+/g, ""); // v7.1: "Training 1" becomes training1 instead of an error
+  let pw = String(b.password ?? "");
   const name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
   const by = s.name || "Admin";
-  if (!validId(id)) return jsonError("ID: 3–30 letters / numbers, only . _ - @ allowed (no spaces)");
   const list = await listAccounts(true);
+  if (action === "create" && !id && name) id = freeId(name, list.map(a => a.id));
+  if (!validId(id)) return jsonError("ID: 3–30 letters / numbers, only . _ - @ allowed (no spaces)");
   const existing = list.find(a => a.id === id);
+  const made = !pw && (action === "create" || action === "password");
+  if (made) pw = newPassword();
   try {
     if (action === "create") {
       if (existing) return jsonError("This ID already exists");
@@ -49,7 +53,9 @@ export async function POST(req: Request) {
     console.log(`[accounts] ${action} ${id} by ${by}`);
     forgetMembers();
     const fresh = await listAccounts(true);
-    return NextResponse.json({ ok: true, accounts: fresh.map(a => ({ id: a.id, name: a.name, active: a.active })) }, { headers: privateJsonHeaders });
+    // Only the admin who made it sees the password, once; the table has the hash.
+    const login = action === "create" || action === "password" ? { id, name: name || existing?.name || id, password: pw, link: await latestUpdate().then(u => u?.drive ? `https://drive.google.com/file/d/${u.drive}/view` : "").catch(() => "") } : undefined;
+    return NextResponse.json({ ok: true, login, accounts: fresh.map(a => ({ id: a.id, name: a.name, active: a.active })) }, { headers: privateJsonHeaders });
   } catch (e) {
     return NextResponse.json({ error: "Not saved", detail: e instanceof Error ? e.message : "" }, { status: 502, headers: privateJsonHeaders });
   }

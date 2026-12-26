@@ -259,8 +259,8 @@ class FakeServer {
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/send-photo": sentPhotos.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/admin/accounts": {
-                    if (method.equals("POST")) { JSONObject b = new JSONObject(body); accountCalls.add(b); if (b.optString("action").equals("create")) accounts.put(new JSONObject().put("id", b.getString("id")).put("name", b.getString("name")).put("active", true)); }
-                    return send(200, new JSONObject().put("ok", true).put("accounts", accounts));
+                    if (method.equals("POST")) { JSONObject b = new JSONObject(body); accountCalls.add(b); if (b.optString("name").equals("Taken")) return send(400, new JSONObject().put("error", "A member with this name already has an ID")); if (b.optString("action").equals("create")) accounts.put(new JSONObject().put("id", b.getString("id").isEmpty() ? b.getString("name").toLowerCase() : b.getString("id")).put("name", b.getString("name")).put("active", true)); }
+                    return send(200, new JSONObject().put("ok", true).put("login", method.equals("POST") ? new JSONObject().put("id", "newid").put("name", "New").put("password", "abcd2345").put("link", "https://x") : null).put("accounts", accounts));
                 }
                 case "/api/admin/trade-messages": {
                     if (ex.getMethod().equals("POST")) { JSONObject b = new JSONObject(body); messageSaves.add(b); CUSTOM_DEFAULTS.put(b.getString("app"), b.getString("message")); }
