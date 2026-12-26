@@ -3,11 +3,11 @@ const login=async(name,password)=>{const r=await fetch(B+"/api/auth",{method:"PO
 const c=await login("train1","demo-pass-1"); assert.ok(c);
 const call=async(p,b,k=c)=>{const r=await fetch(B+p,{method:b?"POST":"GET",headers:{cookie:k,...(b?{"content-type":"application/json"}:{})},body:b?JSON.stringify(b):undefined});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t.length};return{s:r.status,j}};
 let l=(await call("/api/tq?bonusOnly=1")).j; console.log(l.users.map(u=>`${u.name}:${u.tradeStatus||"activate"}:${u.unread}`).join(" | "));
-assert.equal(l.users.length,12); assert.equal(l.me.wallet,500); assert.equal(l.me.help.todo.length,1);
+assert.equal(l.users.length,62); assert.equal(new Set(l.users.map(u=>u.id)).size,62); assert.equal(new Set(l.users.map(u=>u.name)).size,62); console.log({unread:l.users.filter(u=>u.unread).length,pay:l.users.filter(u=>u.tradeStatus==="payment_sent").length,done:l.users.filter(u=>u.locked).length,no:l.users.filter(u=>u.tradeStatus==="not_interested").length}); assert.equal(l.me.wallet,5000); assert.equal(l.me.help.todo.length,1);
 const ravi=l.users.find(u=>u.name.startsWith("Ravi")).id, neha=l.users.find(u=>u.name.startsWith("Neha")).id, amit=l.users.find(u=>u.name.startsWith("Amit")).id, vik=l.me.help.todo[0].chatId;
 assert.equal((await call("/api/manual-reply",{chatId:ravi,text:"Hello Ravi"})).s,200); const px="iVBORw0KGgo=";
 assert.equal((await call("/api/manual-reply",{chatId:vik,text:"x"})).s,403); assert.equal((await call("/api/messages?chatId="+vik)).s,200);
-let p=await call("/api/trade-payment",{chatId:neha,template:"angel",imageBase64:px,mimeType:"image/png"}); assert.equal(p.s,200,JSON.stringify(p)); assert.equal(p.j.balance,490);
+let p=await call("/api/trade-payment",{chatId:neha,template:"angel",imageBase64:px,mimeType:"image/png"}); assert.equal(p.s,200,JSON.stringify(p)); assert.equal(p.j.balance,4990);
 await call("/api/pay-help",{chatId:amit,app:"choice",to:"Demo Teammate"}); await call("/api/trade-payment",{chatId:vik,template:"choice",imageBase64:px});
 await sleep(7000); let m=(await call("/api/messages?chatId="+ravi)).j.messages; assert.equal(m.at(-1).direction,"in"); console.log("Ravi:",m.at(-1).text);
 await sleep(8000); l=(await call("/api/tq")).j; const a=l.users.find(u=>u.id===amit); assert.equal(a.tradeStatus,"payment_sent"); assert.equal(a.tradeStatusBy,"Demo Teammate");

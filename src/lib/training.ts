@@ -38,17 +38,38 @@ const PEOPLE: { name: string; app: string; status?: string; talk: string[]; says
   { name: "Rekha", app: "angel", status: "not_interested", talk: [">Apka Bonus Ready Hai ‼️", "Nahi chahiye"], says: ["Bola na nahi chahiye"] },
   { name: "Vikas", app: "choice", owner: MATE, talk: [">Apka Bonus Ready Hai ‼️", "Mera UPI demo.vikas@training", ">Payment aa raha hai"], says: [] },
 ];
+// More of the same kinds (26 Dec 2026, Ashish: far too few users), so a trainee can work for an hour and move them around.
+const ASK = ">Apka Bonus Ready Hai ‼️", BUY = ">Search Share name, quantity 1, Market price, Delivery me tick karke buy kariye";
+type P = (typeof PEOPLE)[number];
+const KINDS: ((n: string, app: string) => P)[] = [
+  (n, app) => ({ name: n, app, talk: [ASK, "Haan bataiye"], says: ["Account to khul gaya hai", `Mera UPI: demo.${n.toLowerCase()}@training`, "Ok"], pic: true }),
+  (n, app) => ({ name: n, app, talk: [ASK, "Bonus kaise milega?", `demo.${n.toLowerCase()}@training`], says: ["Ok, wait kar raha hu"], pic: true }),
+  (n, app) => ({ name: n, app, talk: [ASK, "Isme loss hua to?"], says: ["Achha, paisa aap doge?", `Theek hai, demo.${n.toLowerCase()}@training`], pic: true }),
+  (n, app) => ({ name: n, app, talk: [ASK, "Hello", "Koi hai?"], says: ["Kab se wait kar raha hu", `UPI: demo.${n.toLowerCase()}@training`], paid: ["Aa gaye", "Share ka naam batao"], pic: true }),
+  (n, app) => ({ name: n, app, talk: [ASK, "Abhi office me hu, baad me karta hu"], says: ["Sham ko karunga", `Chalo abhi kar deta hu, demo.${n.toLowerCase()}@training`], pic: true }),
+  (n, app) => ({ name: n, app, talk: [ASK, "App ka login nahi ho raha"], says: ["OTP nahi aa raha", "Ho gaya login", `demo.${n.toLowerCase()}@training`], pic: true }),
+  (n, app) => ({ name: n, app, talk: [ASK, "Nahi karna mujhe"], says: ["Interest nahi hai", "Bas karo message karna"] }),
+  (n, app) => ({ name: n, app, status: "payment_sent", talk: [`demo.${n.toLowerCase()}@training`, BUY, "Market band dikha raha hai"], says: ["Ab khul gaya", "pic:Kharid liya"] }),
+  (n, app) => ({ name: n, app, status: "payment_sent", talk: [`demo.${n.toLowerCase()}@training`, BUY, "pic:Ho gaya"], says: ["Thank you", "Aur kuch karna hai?"] }),
+  (n, app) => ({ name: n, app, status: "payment_sent", talk: [`demo.${n.toLowerCase()}@training`, BUY], says: ["Haan dekh raha hu", "pic:Buy kar liya"] }),
+];
+const NAMES = "Arjun Kiran Sameer Divya Rohit Meena Faizan Komal Vijay Asha Tarun Nisha Gopal Seema Yash Farhan Payal Naveen Ritu Mohit Anita Sahil Jyoti Harish Lata Nitin Rani Akash Usha Dinesh Kajal Pankaj Geeta Irfan Swati Lokesh Babita Umesh Shreya Rakesh".split(" ");
+const SILENT = "Bhavesh Chitra Hemant Ishita Jatin Madhu Omkar Preeti Santosh Tina".split(" ");
+const EVERYONE: P[] = [...PEOPLE.slice(0, -1), ...NAMES.map((n, i) => KINDS[i % KINDS.length](n, i % 3 === 1 ? "angel" : "choice")), ...SILENT.map((n, i): P => ({ name: n, app: i % 2 ? "angel" : "choice", talk: [ASK], says: ["Haan boliye", `demo.${n.toLowerCase()}@training`], pic: true })), PEOPLE[PEOPLE.length - 1]];
+
 function speak(s: State, u: U, line: string, t: number) { const pic = line.startsWith("pic:"), out = line.startsWith(">"); say(s, u, out ? "bot" : "in", line.replace(/^(pic:|>)/, ""), t, pic ? "training-trade" : ""); }
 
 export function fresh(name: string, now = Date.now()): State {
-  const s: State = { name, born: now, used: now, seq: 0, users: [], later: [], wallet: [{ t: now - 60 * MIN, member: name, kind: "add", amount: 500, app: "", chatId: "", user: "", note: "", by: "Admin" }], earn: [], banks: 2, help: [], files: new Map() };
-  PEOPLE.forEach((p, i) => {
+  const s: State = { name, born: now, used: now, seq: 0, users: [], later: [], wallet: [{ t: now - 60 * MIN, member: name, kind: "add", amount: 5000, app: "", chatId: "", user: "", note: "", by: "Admin" }], earn: [], banks: 2, help: [], files: new Map() };
+  EVERYONE.forEach((p, i) => {
     const u: U = { id: String(900000001 + i), name: `${p.name} (Demo)`, phone: "", apps: [p.app === "angel" ? "Angel One" : "Choice FinX"], owner: p.owner || name, status: p.status || "", campaign: p.status ? p.app : "", by: p.status ? name : "", at: p.status ? now - (30 + i) * MIN : 0,
       trades: p.more || { [p.app]: p.status === "done" ? "done" : p.status === "payment_sent" ? "payment_sent" : "pending" }, msgs: [], says: [...p.says], paidSays: p.paid || ["Paise aa gaye 🙏 ab kya karna hai?"], pic: !!p.pic, payer: p.status ? { [p.app]: name } : {} };
     if (p.more) u.apps = ["Angel One", "Choice FinX"];
-    p.talk.forEach((x, k) => speak(s, u, x, now - (3 + i * 7) * MIN - (p.talk.length - k) * MIN));
+    p.talk.forEach((x, k) => speak(s, u, x, now - (3 + i * 4) * MIN - (p.talk.length - k) * MIN));
     s.users.push(u);
   });
+  // Those who have not answered yet write by themselves, one every two minutes, as on a real day.
+  SILENT.forEach((n, i) => { const u = s.users.find(x => x.name === `${n} (Demo)`)!; s.later.push({ at: now + (i + 1) * 2 * MIN, run: t => { if (!u.msgs.some(m => m.direction === "in")) speak(s, u, i % 2 ? "Ye bonus kya hai?" : "Hello, message aaya tha", t); } }); });
   const v = s.users[s.users.length - 1];
   s.help.push({ id: "demo1", chatId: v.id, user: v.name, app: "choice", appName: "Choice", rs: 20, from: MATE, to: name, t: now, at: 0, status: "open" });
   return s;
@@ -157,7 +178,7 @@ export async function act(s: State, path: string, post: boolean, b: any, q: URLS
       }
       return ok({ ok: true, upi: upi(s) });
     }
-    case "wallet": { const spent = -s.wallet.filter(m => m.kind === "pay").reduce((n, m) => n + m.amount, 0); return ok({ name: s.name, active: true, balance: balance(s), givenToday: 500, spentToday: spent, given: 500, spent, lastAdd: s.born, rates: await rates(), moves: [...s.wallet].reverse() }); }
+    case "wallet": { const spent = -s.wallet.filter(m => m.kind === "pay").reduce((n, m) => n + m.amount, 0); return ok({ name: s.name, active: true, balance: balance(s), givenToday: 5000, spentToday: spent, given: 5000, spent, lastAdd: s.born, rates: await rates(), moves: [...s.wallet].reverse() }); }
     case "earnings": return ok({ name: s.name, now, ...totals(s.earn, now), moves: [...s.earn].reverse(), rules: await getRules().catch(() => cleanRules(null)), duty: duty(now), upi: upi(s) });
     case "duty": return ok(post ? { ok: true } : { name: s.name, now, ...duty(now) });
     case "photo": return q.get("name") ? jsonError("No photo", 404) : post ? jsonError("Photos are not saved in training", 400) : ok({ photos: {} });
