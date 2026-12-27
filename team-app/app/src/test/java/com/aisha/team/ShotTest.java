@@ -121,6 +121,39 @@ public class ShotTest {
         assertNotNull(find(dialog().getWindow().getDecorView(), "Abhay · 171 open users"));
     }
 
+    private static JSONObject cu(String id, String name, String text, long mins, int unread, String trades, String status) throws Exception {
+        long t = System.currentTimeMillis(), at = t - mins * 60000L;
+        JSONObject u = new JSONObject().put("id", id).put("name", name).put("phone", "90000" + id).put("apps", new JSONArray().put("Choice FinX")).put("bonus", "step2").put("tradeStatus", status).put("tradeStatusAt", status.isEmpty() ? "" : FakeServer.iso(t - 7200000L)).put("tradeStatusBy", status.isEmpty() ? "" : "Rahul").put("tradeCampaign", "")
+            .put("trades", new JSONObject(trades)).put("last", new JSONObject().put("text", text).put("direction", unread > 0 ? "in" : "out").put("time", FakeServer.iso(at))).put("lastTime", unread > 1 ? at + 60000 : at).put("unread", unread).put("assignedTo", "Rahul");
+        return unread > 0 ? u.put("waitFrom", at) : u;
+    }
+    /** v7.5: the admin's chats as cards with the waiting time; every app with its own state. */
+    @Test public void waitingCards() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        assertEquals("1m", ChatCard.waited(5000)); assertEquals("46m", ChatCard.waited(46 * 60000L)); assertEquals("59m", ChatCard.waited(3599999L)); assertEquals("1h 0m", ChatCard.waited(3600000L)); assertEquals("23h 59m", ChatCard.waited(1439 * 60000L)); assertEquals("1 day", ChatCard.waited(1440 * 60000L)); assertEquals("1 day", ChatCard.waited(2879 * 60000L)); assertEquals("2 days", ChatCard.waited(2880 * 60000L));
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); login(server, ctx); ListActivity.DEFAULT_DATE = "any"; ListActivity.lastUsers = null; String P = "\"pending\"";
+        server.tqUsers = new JSONArray().put(cu("51", "sharmila", "Gud morning", 46, 4, "{\"choice\":" + P + "}", "")).put(cu("52", "Prashant", "Hi", 104, 1, "{\"choice\":" + P + "}", "")).put(cu("53", "Sonu", "Ok, I will check", 154, 0, "{\"angel\":" + P + ",\"5paisa\":" + P + "}", ""))
+            .put(cu("54", "Naveen", "3 app download kiye register kiye hai sir", 188, 12, "{\"choice\":" + P + ",\"5paisa\":\"payment_sent\"}", "")).put(cu("55", "Bhupendra Narayan Chaturvedi", "📷 Photo", 1160, 6, "{\"angel\":\"done\",\"choice\":" + P + ",\"5paisa\":" + P + "}", "")).put(cu("56", "Akash", "Hi", 1500, 12, "{}", "")).put(cu("57", "Shagun", "Facke", 4400, 3, "{\"angel\":" + P + ",\"choice\":" + P + ",\"5paisa\":" + P + "}", ""))
+            .put(cu("61", "Amol", "Mil gaya", 300, 0, "{\"choice\":\"done\",\"angel\":\"done\"}", "done")).put(cu("62", "Karan", "Nahi", 300, 1, "{\"choice\":" + P + "}", "not_interested")).put(cu("63", "Zubair", "Ok", 90, 0, "{\"choice\":\"payment_sent\"}", "payment_sent"));
+        ListActivity a = Robolectric.buildActivity(ListActivity.class, new Intent(ctx, ListActivity.class).putExtra("fromAdmin", true)).setup().get(); idle(30); View r = a.getWindow().getDecorView(); String out = System.getenv("SHOT_DIR");
+        v0(r, 720, 1500, (out == null ? "/tmp" : out) + "/chats1.png"); v0(r, 720, 2500, (out == null ? "/tmp" : out) + "/chats4.png"); ListView lv = (ListView) list(r);
+        assertNotNull(find(r, "7 users · 5 unread".replace("5", "6"))); assertNotNull(find(r, "46m")); assertNotNull(find(r, "1h 44m")); assertNotNull(find(r, "3h 8m")); assertEquals("newest first", "sharmila", ((ListActivity.User) lv.getAdapter().getItem(0)).name);
+        assertNotNull(desc(r, "sharmila, waiting 46m")); assertNotNull("already answered: no waiting", desc(r, "Sonu"));
+        for (TextView x : tv(desc(r, "Sonu"))) if (x.getText().toString().contains("m") && x.getText().toString().contains(":") && !x.getText().toString().startsWith("You")) assertTrue("the usual time is there", x.getWidth() > 20);
+        find(r, "Angel").performClick(); idle(3); assertEquals("Sonu and Shagun; Angel is done for Bhupendra", 2, lv.getAdapter().getCount());
+        v0(r, 720, 1500, (out == null ? "/tmp" : out) + "/chats2.png");
+        find(r, "All apps").performClick(); idle(3); assertEquals(7, lv.getAdapter().getCount());
+        find(r, "1\nNot Int").performClick(); idle(3); v0(r, 720, 1500, (out == null ? "/tmp" : out) + "/chats3.png"); assertNotNull(find(r, "Not interested"));
+        find(r, "1\nDone").performClick(); idle(3); assertEquals(1, lv.getAdapter().getCount());
+        find(r, "7\nActivate").performClick(); idle(3); lv.performItemClick(null, 0, 0); assertEquals(ChatActivity.class.getName(), next(a).getComponent().getClassName());
+        desc(r, "Admin home").performClick(); assertEquals(AdminActivity.class.getName(), next(a).getComponent().getClassName());
+        desc(r, "Log out").performClick(); idle(3); assertNotNull(dialog()); dialog().dismiss(); desc(r, "Filter").performClick(); idle(3); assertNotNull(dialog()); dialog().dismiss();
+        // the team keeps its list
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "member").putString("member", "Rahul").apply(); ListActivity.lastUsers = null;
+        ListActivity m = Robolectric.buildActivity(ListActivity.class).setup().get(); idle(20); assertNull(find(m.getWindow().getDecorView(), "All apps")); assertNotNull(find(m.getWindow().getDecorView(), "Refresh")); server.stop(); ListActivity.lastUsers = null;
+    }
+    private static View list(View v) { if (v instanceof ListView) return v; if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { View x = list(((ViewGroup) v).getChildAt(i)); if (x != null) return x; } return null; }
+
     /** v5.0: transfer with ticks and filters, give so many to each, Team IDs. */
     @Test public void teamScreens() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;

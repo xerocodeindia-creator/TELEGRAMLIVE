@@ -179,7 +179,7 @@ export async function GET(req: Request) {
     const byChat = new Map<string, ReturnType<typeof mapMessage>[]>();
     for (const id of tqIds) byChat.set(id, (rawByChat.get(id) || []).map(mapMessage));
     const msgCount = [...byChat.values()].reduce((n, l) => n + l.length, 0);
-    type TqUser = { id: string; name: string; phone: string; apps: string[]; bonus: string; tradeStatus: string; tradeStatusAt: string; tradeStatusBy: string; tradeCampaign: string; trades?: Record<string, string>; last: { text: string; direction: string; time: string } | null; lastTime: number; unread: number; assignedTo: string; locked?: boolean };
+    type TqUser = { id: string; name: string; phone: string; apps: string[]; bonus: string; tradeStatus: string; tradeStatusAt: string; tradeStatusBy: string; tradeCampaign: string; trades?: Record<string, string>; last: { text: string; direction: string; time: string } | null; lastTime: number; unread: number; waitFrom?: number; assignedTo: string; locked?: boolean };
     const users: TqUser[] = [];
     for (const r of clientRows as Row[]) {
       const id = String(r.client_id || "");
@@ -223,6 +223,8 @@ export async function GET(req: Request) {
         last: last ? { text: last.text || (last.fileId ? "📷 Photo" : ""), direction: last.direction, time: last.time } : null,
         lastTime: last ? toMillis(last.time) : toMillis(r.updatedAt),
         unread,
+        // App v7.5 (27 Dec 2026): since when he waits = his first message after our last one.
+        ...(!IS_AISHA && unread ? { waitFrom: toMillis(list.slice(lastOut + 1).find(m => m.direction === "in")!.time) } : {}),
         // 2 Dec 2026: users worked before "Give users" existed have no assigned_to — the member who set their
         // Payment / Done / Not Int status owns them (same rule as memberBlock), so they show in his list.
         assignedTo: ownerOf(r),

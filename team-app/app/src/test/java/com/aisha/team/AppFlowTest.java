@@ -556,9 +556,8 @@ public class AppFlowTest {
         ListView lv = findList(lroot);
         waitFor("member list loaded", () -> server.log.stream().anyMatch(x -> x.startsWith("GET /api/tq") && x.contains("as=Rahul")));
         waitFor("rows", () -> lv.getAdapter().getCount() > 0);
-        assertNotNull(findText(lroot, "👁 Rahul"));
-        TextView act = findText(lroot, "🚀 Activate");
-        assertEquals("tab width follows its text", -2, act.getLayoutParams().width);
+        if (BuildConfig.IS_AAROHI) { assertNotNull(findText(lroot, "Rahul's chats")); assertNotNull(findText(lroot, "All apps")); } // v7.5: the admin's cards
+        else { assertNotNull(findText(lroot, "👁 Rahul")); assertEquals("tab width follows its text", -2, findText(lroot, "🚀 Activate").getLayoutParams().width); }
         c.pause().stop().destroy();
     }
 

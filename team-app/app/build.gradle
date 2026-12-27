@@ -58,7 +58,8 @@ android {
             // v7.2 (versionCode 37, 26 Dec 2026): OpenAI credit over = alarm on the admin phone that rings until he opens the app.
             // v7.3 (versionCode 38, 27 Dec 2026): home with the App Layers graph, buttons in four groups, small member cards with a live graph (tap = everything), praise, Team IDs: Edit and delete.
             // v7.4 (versionCode 39, 27 Dec 2026): black and gold leaderboard screen: podium, Today / Week / Month, team total, own Excel.
-            versionCode 39; versionName "7.4"
+            // v7.5 (versionCode 40, 27 Dec 2026): leaderboard is the table on the home page again (medals, 5paisa column), admin chats as cards with the waiting time, 5paisa logo.
+            versionCode 40; versionName "7.5"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

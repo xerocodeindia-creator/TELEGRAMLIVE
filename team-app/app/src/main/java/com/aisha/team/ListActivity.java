@@ -28,7 +28,7 @@ import java.util.Locale;
 
 /** Trade Qualified users (same list as the dashboard filter), unread first. */
 public class ListActivity extends Activity {
-    static class User { String id, name, phone, apps, bonus, preview, tradeStatus, tradeBy, tradeCampaign, trades = "", tradeTags = ""; long lastTime, tradeAt; int unread; boolean lastIn, locked; String assignedTo = ""; }
+    static class User { String id, name, phone, apps, bonus, preview, tradeStatus, tradeBy, tradeCampaign, trades = "", tradeTags = ""; long lastTime, tradeAt, waitFrom; int unread; boolean lastIn, locked; String assignedTo = ""; }
 
     private final List<User> all = new ArrayList<>();
     private final List<User> shown = new ArrayList<>();
@@ -74,7 +74,10 @@ public class ListActivity extends Activity {
     private String asMember; // admin viewing one member's chats
     private int target = 0;
     private List<User> currentBase = new ArrayList<>();
-    private final Runnable tick = new Runnable() { public void run() { load(); Api.MAIN.postDelayed(this, 4000); } };
+    /** v7.5 (27 Dec 2026): the admin sees cards with the waiting time; the team keeps its list. */
+    private boolean cards; private String appKey = ""; private final java.util.Map<String, TextView> appChips = new java.util.LinkedHashMap<>();
+    private View filterBox; private TextView what; private LinearLayout infoRow; private long drawn;
+    private final Runnable tick = new Runnable() { public void run() { if (cards && System.currentTimeMillis() - drawn > 20000) { drawn = System.currentTimeMillis(); adapter.notifyDataSetChanged(); } load(); Api.MAIN.postDelayed(this, 4000); } };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -83,10 +86,11 @@ public class ListActivity extends Activity {
         if (!Api.hasSession(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Api.isMaster(this) && !getIntent().getBooleanExtra("fromAdmin", false)) { startActivity(new Intent(this, AdminActivity.class)); finish(); return; }
         asMember = Api.isMaster(this) ? getIntent().getStringExtra("asMember") : null;
+        cards = BuildConfig.IS_AAROHI && Api.isMaster(this);
         int p = Ui.dp(this, 14);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        Ui.root(root);
+        Ui.root(root); if (cards) root.setBackgroundColor(ChatCard.BG);
 
         if (BuildConfig.IS_AAROHI) {
             root.addView(nameRow()); // v6.0: photo, name and the big Refresh button at the very top
@@ -97,6 +101,7 @@ public class ListActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 6));
+        if (cards) { top.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 8)); top.setFocusableInTouchMode(true); top.requestFocus(); }
         header = Ui.text(this, "", 1, Ui.TEXT, false);
         search = new EditText(this);
         search.setHint(Ui.t("🔍  Name, phone or ID", "🔍  Naam, phone ya ID"));
@@ -106,7 +111,11 @@ public class ListActivity extends Activity {
         search.setSingleLine(true);
         search.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 10)));
         search.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        top.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
+        if (cards) {
+            search.setHint("Name, phone or ID"); search.setTypeface(Glass.font(this, false)); search.setHintTextColor(ChatCard.MUTED); search.setTextColor(ChatCard.INK); search.setBackground(null); search.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 8), 0);
+            LinearLayout box = new LinearLayout(this); box.setGravity(Gravity.CENTER_VERTICAL); box.setPadding(Ui.dp(this, 13), 0, 0, 0); box.setBackground(ChatCard.tile(this, ChatCard.CARD, ChatCard.LINE, 14));
+            box.addView(Glass.icon(this, "a_search", ChatCard.MUTED, 18)); box.addView(search, new LinearLayout.LayoutParams(0, -1, 1)); top.addView(box, new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1));
+        } else top.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b2, int c) { }
             public void onTextChanged(CharSequence s, int a, int b2, int c) { filter(); }
@@ -117,19 +126,19 @@ public class ListActivity extends Activity {
         filterBtn.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-2, -2); flp.leftMargin = Ui.dp(this, 8);
         filterBtn.setOnClickListener(v -> openFilters());
-        top.addView(filterBtn, flp);
+        if (cards) { filterBox = ChatCard.button(this, "filter", "Filter", v -> openFilters()); top.addView(filterBox); } else top.addView(filterBtn, flp);
         TextView logout = Ui.text(this, "⏻", 18, Ui.MUTED, false);
         logout.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         View.OnClickListener bye = v -> new android.app.AlertDialog.Builder(this).setMessage(Ui.t("Log out?", "Logout karein?")).setNegativeButton(Ui.t("No", "Nahi"), null)
             .setPositiveButton(Ui.t("Yes", "Haan"), (d, w) -> { Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class)); finish(); }).show();
         logout.setOnClickListener(bye);
-        if (Api.isMaster(this)) {
+        if (cards) { leave.setOnClickListener(bye); } else if (Api.isMaster(this)) {
             TextView adm = Ui.text(this, "📊", 18, Ui.TEXT, false);
             adm.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
             adm.setOnClickListener(v -> startActivity(new Intent(this, AdminActivity.class)));
             top.addView(adm);
         }
-        if (Ui.G) {
+        if (cards) { } else if (Ui.G) {
             View out = Glass.circle(this, "power", 0x26FFFFFF, 0xFFFFFFFF, 40);
             out.setContentDescription("Log out");
             ((LinearLayout.LayoutParams) out.getLayoutParams()).leftMargin = Ui.dp(this, 8);
@@ -148,8 +157,8 @@ public class ListActivity extends Activity {
 
         // Row 2: the three lists as one thin segmented bar.
         LinearLayout tabRow = new LinearLayout(this);
-        tabRow.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 10)));
-        tabRow.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
+        if (!cards) tabRow.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 10)));
+        if (!cards) tabRow.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
         for (String[] t : TABS) {
             TextView tv = Ui.text(this, t[1], 13, Ui.TEXT, true);
             tv.setGravity(Gravity.CENTER);
@@ -158,12 +167,15 @@ public class ListActivity extends Activity {
             String key = t[0];
             tv.setOnClickListener(v -> { tab = key; filter(); });
             tabViews.add(tv);
+            if (cards) { tv.setSingleLine(false); tv.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 5)); tv.setTypeface(Glass.font(this, true)); tv.setIncludeFontPadding(false); LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1); if (tabViews.size() > 1) cl.leftMargin = Ui.dp(this, 7); tabRow.addView(tv, cl); continue; }
             // 2 Dec 2026: width follows the text (+ shared extra space) so "Activate 103" is never cut to "10".
             tabRow.addView(tv, new LinearLayout.LayoutParams(BuildConfig.V24 ? -2 : 0, -2, 1));
         }
         LinearLayout.LayoutParams trp = new LinearLayout.LayoutParams(-1, -2);
         trp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 4));
+        if (cards) trp.setMargins(Ui.dp(this, 14), Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 8));
         root.addView(tabRow, trp);
+        if (cards) appRow(root);
 
         // Row 3: one small line — count + active filters (✕ clears them).
         LinearLayout info = new LinearLayout(this);
@@ -175,8 +187,12 @@ public class ListActivity extends Activity {
         info.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         clearBtn = Ui.text(this, Ui.t("✕ Clear", "✕ hatao"), 12, Ui.ACCENT, true);
         clearBtn.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), 0, Ui.dp(this, 2));
-        clearBtn.setOnClickListener(v -> { filterKey = "all"; dateKey = DEFAULT_DATE; filter(); });
+        clearBtn.setOnClickListener(v -> { appKey = ""; filterKey = "all"; dateKey = DEFAULT_DATE; filter(); });
         info.addView(clearBtn);
+        if (cards) { // the numbers stand under the title; this line is only there while a filter is on
+            info.removeView(status); what = ChatCard.text(this, "", 12, ChatCard.MUTED, false); what.setSingleLine(true); what.setEllipsize(TextUtils.TruncateAt.END); info.addView(what, 0, new LinearLayout.LayoutParams(0, -2, 1));
+            status.setTypeface(Glass.font(this, false)); status.setTextColor(ChatCard.MUTED); status.setTextSize(11.5f); titleBox.addView(status, new LinearLayout.LayoutParams(-1, -2)); infoRow = info; info.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 14), Ui.dp(this, 6)); clearBtn.setTypeface(Glass.font(this, true));
+        }
         root.addView(info);
 
         list = new ListView(this);
@@ -208,7 +224,7 @@ public class ListActivity extends Activity {
                 Api.MAIN.post(() -> { if (all.isEmpty() && !isFinishing()) showUsers(l, true); });
             } catch (Exception ignored) { } });
         }
-        if (asMember != null) { status.setText("👁 " + asMember + "'s chats — loading…"); search.setHint("👁 " + asMember + "'s chats · search"); }
+        if (asMember != null) { status.setText("👁 " + asMember + "'s chats — loading…"); if (!cards) search.setHint("👁 " + asMember + "'s chats · search"); }
         filter();
         if (Api.memberName(this).isEmpty()) askMemberName();
     }
@@ -238,11 +254,33 @@ public class ListActivity extends Activity {
         n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END); n.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 8), 0);
         LinearLayout nc = new LinearLayout(this); nc.setOrientation(LinearLayout.VERTICAL); nc.addView(n);
         r.addView(nc, new LinearLayout.LayoutParams(0, -2, 1));
+        if (cards) {
+            r.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), 0); titleBox = nc; n.setTypeface(Glass.font(this, true)); n.setIncludeFontPadding(false); n.setPadding(0, 0, 0, 0); n.setTextColor(ChatCard.INK); nc.setPadding(Ui.dp(this, 10), 0, 0, 0);
+            r.addView(ChatCard.button(this, "bars", "Admin home", v -> startActivity(new Intent(this, AdminActivity.class))));
+            leave = ChatCard.button(this, "power", "Log out", null); r.addView(leave);
+        }
         refresh = new Fx.Refresh(this, 0xFF2563EB, () -> { Api.needFresh = true; loading = false; ready.clear(); lastText = ""; load(); loadPhotos(); });
-        r.addView(refresh);
+        if (cards) { // only the turning arrow, as in his design
+            refresh.label.setVisibility(View.GONE); refresh.setPadding(0, 0, 0, 0); refresh.setBackground(Ui.round(ChatCard.BLUE, Ui.dp(this, 14)));
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)); rl.leftMargin = Ui.dp(this, 7); r.addView(refresh, rl);
+        } else r.addView(refresh);
         paintFace(); loadPhotos();
         return r;
     }
+    private LinearLayout titleBox; private View leave;
+    /** One tap: only the people of one app. In Activate a finished trade of that app does not count any more. */
+    private void appRow(LinearLayout root) {
+        LinearLayout r = new LinearLayout(this); r.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 8));
+        for (String k : new String[]{ "", "angel", "choice", "5paisa" }) {
+            TextView t = ChatCard.text(this, k.isEmpty() ? "All apps" : Ui.appName(k), 12, ChatCard.INK, true); t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setPadding(Ui.dp(this, k.isEmpty() ? 10 : 6), 0, Ui.dp(this, k.isEmpty() ? 10 : 9), 0);
+            android.graphics.drawable.Drawable g = ChatCard.logo(this, k, 18); if (g != null) { t.setCompoundDrawables(g, null, null, null); t.setCompoundDrawablePadding(Ui.dp(this, 4)); }
+            t.setOnClickListener(v -> { appKey = k; filter(); }); appChips.put(k, t);
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, Ui.dp(this, 32)); if (!k.equals("5paisa")) l.rightMargin = Ui.dp(this, 5); r.addView(t, l);
+        }
+        root.addView(r); root.addView(ChatCard.legend(this));
+    }
+    private boolean ofApp(User u) { if (appKey.isEmpty()) return true; String s = ChatCard.states(u.trades).get(appKey); return s != null && !(u.tradeStatus.isEmpty() && s.equals("done")); }
+
     /** v6.8: wallet, UPI payments, going offline and payments for teammates, always on the screen. */
     private LinearLayout mine;
     private void paintMine(JSONObject me) {
@@ -357,7 +395,7 @@ public class ListActivity extends Activity {
                     u.bonus = o.optString("bonus");
                     if (BuildConfig.TEAM_ADMIN && u.bonus.isEmpty()) continue; // Ashish Team: bonus-campaign users only
                     u.unread = o.optInt("unread");
-                    u.lastTime = o.optLong("lastTime");
+                    u.lastTime = o.optLong("lastTime"); u.waitFrom = u.unread == 0 ? 0 : o.optLong("waitFrom") > 0 ? o.optLong("waitFrom") : u.lastTime;
                     JSONObject last = o.optJSONObject("last");
                     u.preview = last == null ? Ui.t("No new message", "Koi naya message nahi (3 din)") : (last.optString("direction").equals("in") ? "" : "You: ") + last.optString("text").replace('\n', ' ');
                     u.lastIn = last != null && last.optString("direction").equals("in");
@@ -458,7 +496,7 @@ public class ListActivity extends Activity {
         new android.app.AlertDialog.Builder(this)
             .setTitle("Filter")
             .setView(sv)
-            .setNeutralButton("Clear", (d, w) -> { filterKey = "all"; dateKey = DEFAULT_DATE; filter(); })
+            .setNeutralButton("Clear", (d, w) -> { appKey = ""; filterKey = "all"; dateKey = DEFAULT_DATE; filter(); })
             .setPositiveButton(Ui.t("Apply", "Lagao"), (d, w) -> {
                 int a = what.getCheckedRadioButtonId(), b2 = when.getCheckedRadioButtonId();
                 if (a >= 100 && a < 100 + FILTERS.length) filterKey = FILTERS[a - 100][0];
@@ -477,12 +515,13 @@ public class ListActivity extends Activity {
         int[] tabCount = new int[TABS.length];
         // Ashish Team: every tab number follows the chosen filters (date, who, search). Team Dhruv: all users.
         for (User u : all) for (int i = 0; i < TABS.length; i++) {
-            if (!TABS[i][0].equals(u.tradeStatus)) continue;
+            if (!TABS[i][0].equals(u.tradeStatus) || !ofApp(u)) continue;
             if (BuildConfig.V2 && !(inDate(u, dateKey) && matches(u, filterKey) && (q.isEmpty() || u.name.toLowerCase(Locale.ROOT).contains(q) || u.id.contains(q) || u.phone.contains(q)))) continue;
             tabCount[i]++;
         }
         for (int i = 0; i < TABS.length; i++) {
             boolean on = TABS[i][0].equals(tab);
+            if (cards) { ChatCard.tab(this, tabViews.get(i), TABS[i][1].replace("🚀 ", ""), tabCount[i], on); continue; }
             tabViews.get(i).setText(TABS[i][1] + "  " + tabCount[i]);
             tabViews.get(i).setTextColor(on ? Ui.SEL_TEXT : Ui.MUTED);
             tabViews.get(i).setBackground(on ? Ui.round(Ui.SEL, Ui.dp(this, 8)) : null);
@@ -493,7 +532,7 @@ public class ListActivity extends Activity {
             dateChips.get(i).setBackground(Ui.round(on ? Ui.ACCENT : Ui.CARD, Ui.dp(this, 14)));
         }
         List<User> base = new ArrayList<>();
-        for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, dateKey)) base.add(u);
+        for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, dateKey) && ofApp(u)) base.add(u);
         int unread = 0; for (User u : base) if (u.unread > 0) unread++;
         String tabName = tab.isEmpty() ? (BuildConfig.TEAM_ADMIN ? Ui.t("Activate — bonus users (to send funds)", "Activate — bonus users (funds bhejne wale)") : "Trade Qualified") : tab.equals("payment_sent") ? Ui.t("Payment sent", "Payment bheja") : tab.equals("done") ? "Trade Done" : "Trade Not Interested";
         header.setText(tabName);
@@ -510,6 +549,12 @@ public class ListActivity extends Activity {
         if (!filterKey.equals("all")) for (String[] f : FILTERS) if (f[0].equals(filterKey)) label = label.isEmpty() ? f[1] : label + " · " + f[1];
         int unreadShown = 0; for (User u : shown) if (u.unread > 0) unreadShown++;
         status.setText((asMember != null ? "👁 " + asMember + "  ·  " : "") + (active ? label + "  —  " : "") + shown.size() + " users" + (unreadShown > 0 ? "  ·  " + unreadShown + " unread" : ""));
+        if (cards) {
+            for (java.util.Map.Entry<String, TextView> e : appChips.entrySet()) { boolean on = e.getKey().equals(appKey); e.getValue().setBackground(ChatCard.tile(this, on ? ChatCard.BLUE : ChatCard.CARD, on ? ChatCard.BLUE : ChatCard.LINE, 16)); e.getValue().setSelected(on); }
+            status.setText(shown.size() + " users" + (unreadShown > 0 ? " · " + unreadShown + " unread" : ""));
+            what.setText("Filter: " + label); infoRow.setVisibility(active ? View.VISIBLE : View.GONE);
+            filterBox.setBackground(ChatCard.tile(this, active ? ChatCard.BLUE : ChatCard.CARD, active ? ChatCard.BLUE : ChatCard.LINE, 14));
+        }
         clearBtn.setVisibility(active ? View.VISIBLE : View.GONE);
         int nActive = (filterKey.equals("all") ? 0 : 1) + (dateKey.equals(DEFAULT_DATE) ? 0 : 1);
         filterBtn.setText(nActive > 0 ? "Filter " + nActive : "Filter");
@@ -524,7 +569,7 @@ public class ListActivity extends Activity {
             chips.get(i).setBackground(on ? Ui.round(Ui.OUT, Ui.dp(this, 16)) : Ui.round(Ui.CARD, Ui.dp(this, 16)));
         }
         updateBanner();
-        adapter.notifyDataSetChanged();
+        drawn = System.currentTimeMillis(); adapter.notifyDataSetChanged();
         preloadSoon();
     }
 
@@ -570,6 +615,7 @@ public class ListActivity extends Activity {
         public long getItemId(int i) { return i; }
 
         public View getView(int pos, View convert, ViewGroup parent) {
+            if (cards) { ChatCard c = convert instanceof ChatCard ? (ChatCard) convert : new ChatCard(ListActivity.this); c.show(shown.get(pos), asMember != null); return c; }
             Holder h;
             if (convert == null) { h = new Holder(); convert = h.build(); convert.setTag(h); } else h = (Holder) convert.getTag();
             User u = shown.get(pos);
