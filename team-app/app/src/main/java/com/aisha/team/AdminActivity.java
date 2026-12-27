@@ -756,25 +756,82 @@ public class AdminActivity extends Activity {
 
     // ---------- leaderboard ----------
 
-    /** v7.4 (27 Dec 2026): the board has its own screen now (LeaderActivity); here only the door to it, with the leader of these dates. */
     private void leaderboard(JSONObject shown) {
         headExcel("Leaderboard", "Team trade Excel", v -> Glass.excel(this, "Team trade Excel", ""));
-        List<JSONObject> l = byDone(shown.optJSONArray("members"));
-        String top = l.isEmpty() || sum(l.get(0), "done") == 0 ? "" : l.get(0).optString("name");
-        LinearLayout c = new LinearLayout(this);
-        c.setGravity(Gravity.CENTER_VERTICAL);
-        c.setPadding(dp(14), dp(14), dp(14), dp(14));
-        c.setBackground(Ui.tile(this, 0xFF14110B, 0xFFB88A35, 18));
-        if (!top.isEmpty()) { View f = Fx.avatar(this, top, top, 40); ((LinearLayout.LayoutParams) f.getLayoutParams()).rightMargin = dp(12); c.addView(f); }
-        LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
-        t.addView(Ui.text(this, "Open the podium", 16, 0xFFF3D68C, true));
-        TextView who = Ui.text(this, top.isEmpty() ? "Today, week and month" : "Leading: " + top, 13, Glass.INK2, false); who.setSingleLine(true); who.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.addView(who); c.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        c.addView(Ui.text(this, "›", 24, 0xFFF3D68C, true));
-        c.setContentDescription("Open leaderboard");
-        c.setOnClickListener(v -> { startActivity(new Intent(this, LeaderActivity.class)); Fx.in(this); });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10);
-        body.addView(c, lp);
+        LinearLayout c = glassCard();
+        final JSONObject j = shown; final String at = range;
+        List<JSONObject> l = byDone(j.optJSONArray("members"));
+        int more = 0;
+        for (JSONObject m : l) more += rest(m);
+        boolean other = more > 0;
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.setPadding(dp(6), 0, 0, dp(8));
+        h.addView(Ui.text(this, "Member", 12, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 2.7f));
+        for (String a : new String[]{ "angel", "choice", "5paisa" }) {
+            LinearLayout y = new LinearLayout(this);
+            y.setGravity(Gravity.CENTER);
+            y.addView(plainBadge(a)); y.setContentDescription(appTitle(a));
+            h.addView(y, new LinearLayout.LayoutParams(0, -2, 0.76f));
+        }
+        if (other) h.addView(mid("Other", 12, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 0.76f));
+        h.addView(mid("Total", 12, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 0.76f));
+        c.addView(h);
+        int rank = 0;
+        for (JSONObject m : l) {
+            rank++;
+            String n = m.optString("name");
+            int a = app(m, "angel", "done"), ch = app(m, "choice", "done"), fp = five(m), ot = rest(m), all = sum(m, "done");
+            boolean first = rank == 1 && all > 0;
+            if (rank > 2 || rank == 2 && all == 0) line(c, 1, Glass.LINE);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+                        r.setPadding(dp(6), dp(3), 0, dp(3)); if (first) r.setBackground(winner());
+            LinearLayout who = new LinearLayout(this);
+            who.setGravity(Gravity.CENTER_VERTICAL);
+            TextView no = Ui.text(this, String.valueOf(rank), 12, all > 0 && rank <= 3 ? 0xFF1A1408 : Glass.INK2, true);
+            no.setGravity(Gravity.CENTER); no.setIncludeFontPadding(false);
+            no.setBackground(all > 0 && rank <= 3 ? metal(rank) : Ui.round(Glass.RAISED, dp(12)));
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(dp(24), dp(24)); nl.rightMargin = dp(8); 
+            who.addView(no, nl);
+            View dpv = Fx.avatar(this, n, n, 30);
+            { // the same place for every photo; the first three get a thin metal ring
+                android.widget.FrameLayout ring = new android.widget.FrameLayout(this); if (all > 0 && rank <= 3) ring.setBackground(metal(rank));
+                ring.addView(dpv, new android.widget.FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER));
+                ring.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(34))); dpv = ring;
+            }
+            ((LinearLayout.LayoutParams) dpv.getLayoutParams()).rightMargin = dp(8); who.addView(dpv);
+            TextView nm = Ui.text(this, shortName(l, n), 14, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            nm.setPadding(0, dp(8), dp(4), dp(7));
+            who.addView(nm);
+            r.addView(who, new LinearLayout.LayoutParams(0, -2, 2.7f));
+            r.addView(cell(a, "member:" + n + ":done:angel", n + ": Angel trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.76f));
+            r.addView(cell(ch, "member:" + n + ":done:choice", n + ": Choice trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.76f));
+            r.addView(cell(fp, "member:" + n + ":done:=5paisa", n + ": 5paisa trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.76f));
+            if (other) r.addView(mid(String.valueOf(ot), 15, Glass.INK, false), new LinearLayout.LayoutParams(0, -2, 0.76f));
+            TextView sum = cell(all, "member:" + n + ":done", n + ": all trades", true, at); if (first) sum.setTextColor(0xFFF3D68C);
+            r.addView(sum, new LinearLayout.LayoutParams(0, -2, 0.76f));
+            c.addView(r);
+        }
+    }
+    /** First name; the full name when two members share it. */
+    private static String shortName(List<JSONObject> l, String n) {
+        String f = n.trim().split(" ")[0]; int same = 0;
+        for (JSONObject m : l) if (m.optString("name").trim().split(" ")[0].equalsIgnoreCase(f)) same++;
+        return same > 1 ? n : f;
+    }
+    /** 5paisa has its own column; "Other" is only what is in none of the three. */
+    private static int five(JSONObject m) { JSONArray a = m.optJSONArray("apps"); for (int i = 0; a != null && i < a.length(); i++) if ("5paisa".equals(a.optJSONObject(i).optString("key"))) return a.optJSONObject(i).optInt("done"); return 0; }
+    private static int rest(JSONObject m) { return Math.max(0, app(m, "hdfc", "done") + app(m, "other", "done") - five(m)); }
+    private View plainBadge(String a) { View v = Glass.badge(this, a, appTitle(a), 24); ((LinearLayout.LayoutParams) v.getLayoutParams()).rightMargin = 0; return v; }
+    /** Gold, silver, bronze for the first three. */
+    private android.graphics.drawable.GradientDrawable metal(int rank) {
+        int[] k = rank == 1 ? new int[]{ 0xFFFFF1C2, 0xFFEDCB78, 0xFFB98732 } : rank == 2 ? new int[]{ 0xFFFFFFFF, 0xFFCBD4E1, 0xFF8792A8 } : new int[]{ 0xFFFFDCC0, 0xFFE09A67, 0xFF9A5733 };
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, k); g.setShape(android.graphics.drawable.GradientDrawable.OVAL); return g;
+    }
+    private android.graphics.drawable.GradientDrawable winner() {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ 0xFF3A2E14, 0xFF1C2036, 0xFF15275A });
+        g.setCornerRadius(dp(14)); g.setStroke(Math.max(1, dp(1)), 0x99EDCB78); return g;
     }
     private TextView mid(String s, float size, int color, boolean bold) { TextView t = Ui.text(this, s, size, color, bold); t.setGravity(Gravity.CENTER); t.setSingleLine(true); return t; }
     private TextView cell(int n, String key, String title, boolean total, String days) {

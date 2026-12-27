@@ -84,7 +84,6 @@ class FakeServer {
         for (int i = 0; i < n.length; i++) if (all[i] > 0) { JSONArray v = new JSONArray(); for (int k = 0; k <= 48; k++) v.put((int) Math.round(all[i] * Math.pow(k / 48.0, 2.1 + i * .3))); l.put(new JSONObject().put("app", n[i]).put("v", v)); }
         return new JSONObject().put("from", a).put("to", Math.max(now, a + 3600000L)).put("apps", l);
     }
-    volatile JSONObject board;
     boolean big; JSONObject liveNow; // more agents for the pictures
     JSONObject live() throws Exception {
         if (liveNow != null) return liveNow;
@@ -143,7 +142,6 @@ class FakeServer {
                     synchronized (sentTexts) { for (JSONObject t : sentTexts) m.put(new JSONObject().put("id", 100 + extra++).put("direction", "admin").put("text", t.optString("text")).put("fileId", "").put("time", iso(now)).put("status", "manual_admin")); }
                     return send(200, new JSONObject().put("chatId", query == null ? "" : query.replace("chatId=", "")).put("messages", m));
                 }
-                case "/api/admin/leaderboard": return board == null ? send(502, new JSONObject().put("error", "x")) : send(200, board);
                 case "/api/admin/stats": {
                     JSONObject st = new JSONObject()
                         .put("range", new JSONObject().put("label", "Aaj").put("from", "2026-11-27").put("to", "2026-11-27"))
