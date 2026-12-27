@@ -84,7 +84,7 @@ class FakeServer {
         for (int i = 0; i < n.length; i++) if (all[i] > 0) { JSONArray v = new JSONArray(); for (int k = 0; k <= 48; k++) v.put((int) Math.round(all[i] * Math.pow(k / 48.0, 2.1 + i * .3))); l.put(new JSONObject().put("app", n[i]).put("v", v)); }
         return new JSONObject().put("from", a).put("to", Math.max(now, a + 3600000L)).put("apps", l);
     }
-    volatile JSONArray tqUsers;
+    volatile JSONArray tqUsers; volatile JSONObject tqMe;
     boolean big; JSONObject liveNow; // more agents for the pictures
     JSONObject live() throws Exception {
         if (liveNow != null) return liveNow;
@@ -125,7 +125,7 @@ class FakeServer {
             if (cookie == null || !cookie.equals("aarohi_admin_session=" + TOKEN)) return send(401, new JSONObject().put("error", "Unauthorized"));
             switch (path) {
                 case "/api/tq": {
-                    if (tqUsers != null) return send(200, new JSONObject().put("users", tqUsers).put("me", new JSONObject().put("name", "Ashish")));
+                    if (tqUsers != null) return send(200, new JSONObject().put("users", tqUsers).put("me", tqMe != null ? tqMe : new JSONObject().put("name", "Ashish")));
                     JSONArray users = new JSONArray();
                     users.put(user("111", "Ravi", "Choice", "step2", 2, now - 60000, "UPI: ravi@ybl", "in"));
                     users.put(user("7581773680", "Sofiya", "Choice,Bajaj", "step1", 0, now - 3600000, "Ok", "admin"));

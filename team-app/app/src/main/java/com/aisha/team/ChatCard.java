@@ -24,7 +24,7 @@ import org.json.JSONObject;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** One chat of the admin's list (v7.5, 27 Dec 2026, his "Waiting Time" design): how long the user waits for a reply, and every app with its own state. */
+/** One chat of the list (v7.5, 27 Dec 2026, the admin's "Waiting Time" design): how long the user waits for a reply, and every app with its own state. */
 final class ChatCard extends FrameLayout {
     static final int BG = 0xFF070B16, CARD = 0xFF0E1424, LINE = 0xFF182138, INK = 0xFFF5F8FF, MUTED = 0xFF93A2C2, BLUE = 0xFF2F6BFF;
     static final int GREEN = 0xFF3DD68C, AMBER = 0xFFF5B544, RED = 0xFFFF6B6B, SENT = 0xFF5EA2FF;
@@ -114,7 +114,7 @@ final class ChatCard extends FrameLayout {
     void show(ListActivity.User u, boolean oneMember) {
         int col = Ui.avatarColor(u.id); long left = u.unread > 0 && u.waitFrom > 0 ? System.currentTimeMillis() - u.waitFrom : -1;
         GradientDrawable f = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ col, mix(col, 0xFF0A0E1C, .38f) }); f.setShape(GradientDrawable.OVAL); face.setBackground(f);
-        face.setText(Ui.initials(u.name)); name.setText(u.name); preview.setText(u.preview.replace("📷 ", ""));
+        face.setText(Ui.initials(u.name)); name.setText(u.name); preview.setText(u.locked ? "Trade done, chat closed" : u.preview.replace("📷 ", ""));
         preview.setCompoundDrawables(null, null, null, null);
         boolean w = left >= 0; back.edge(w ? waitColor(left) : 0xFF2A3654);
         time.setText(w ? waited(left) : Ui.listTime(u.lastTime)); time.setTextColor(w ? waitColor(left) : MUTED); time.setTextSize(w ? 16 : 12); time.setTypeface(Glass.font(getContext(), w));

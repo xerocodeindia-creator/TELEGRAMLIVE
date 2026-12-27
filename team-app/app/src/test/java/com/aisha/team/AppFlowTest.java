@@ -89,6 +89,13 @@ public class AppFlowTest {
         for (TextView t : texts(root)) if (t.getText().toString().startsWith(startsWith)) return t;
         return null;
     }
+    // v7.6: Aarohi agents have the cards too: tabs are "3\nActivate", Filter is a round button and an app tag says its state aloud.
+    private static TextView tabOf(View root, String name, int count) {
+        for (TextView t : texts(root)) { String x = t.getText().toString(); if (BuildConfig.IS_AAROHI ? x.endsWith("\n" + name) && (count < 0 || x.equals(count + "\n" + name)) : count < 0 ? x.replace("🚀 ", "").startsWith(name) : x.replace("🚀 ", "").equals(name + "  " + count)) return t; }
+        return null;
+    }
+    private static View filterOf(View root) { return BuildConfig.IS_AAROHI ? said(root, "Filter") : findText(root, "Filter"); }
+    private static View said(View root, String what) { for (View v : allViews(root)) if (what.contentEquals(String.valueOf(v.getContentDescription()))) return v; return null; }
     private static ListView findList(View v) {
         if (v instanceof ListView) return (ListView) v;
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { ListView l = findList(((ViewGroup) v).getChildAt(i)); if (l != null) return l; }
@@ -137,20 +144,20 @@ public class AppFlowTest {
         if (BuildConfig.TEAM_ADMIN) {
             // Ashish Team: bonus-campaign users only (Plain has no bonus), first tab is "Activate"
             assertEquals(List.of("Ravi", "Sofiya", "Anu"), rowNames(lv));
-            assertNotNull("tab counts", findText(root, "🚀 Activate  3"));
+            assertNotNull("tab counts", tabOf(root, "Activate", 3));
         } else {
             assertEquals(List.of("Ravi", "Sofiya", "Anu"), rowNames(lv));
-            assertNotNull("tab counts", findText(root, "TQ  3"));
+            assertNotNull("tab counts", tabOf(root, "TQ", 3));
         }
-        assertNotNull(findText(root, "Done  0"));
-        assertNotNull(findText(root, "Not Int  1"));
-        assertNotNull(findText(root, "Payment  0"));
+        assertNotNull(tabOf(root, "Done", 0));
+        assertNotNull(tabOf(root, "Not Int", 1));
+        assertNotNull(tabOf(root, "Payment", 0));
         // Not Int tab
-        findText(root, "Not Int").performClick();
+        tabOf(root, "Not Int", -1).performClick();
         assertEquals(List.of("Old"), rowNames(lv));
-        findText(root, BuildConfig.TEAM_ADMIN ? "🚀 Activate" : "TQ").performClick();
+        tabOf(root, BuildConfig.TEAM_ADMIN ? "Activate" : "TQ", -1).performClick();
         // Filter dialog: Unread
-        findText(root, "Filter").performClick();
+        filterOf(root).performClick();
         AlertDialog d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         RadioGroup what = null, when = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup) { if (what == null) what = (RadioGroup) v; else when = (RadioGroup) v; }
@@ -158,13 +165,13 @@ public class AppFlowTest {
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(List.of("Ravi"), rowNames(lv));
-        assertNotNull("active filter line", findText(root, "Unread"));
-        assertEquals("Filter 1", findText(root, "Filter").getText().toString());
+        assertNotNull("active filter line", findText(root, BuildConfig.IS_AAROHI ? "Filter: Unread" : "Unread"));
+        if (!BuildConfig.IS_AAROHI) assertEquals("Filter 1", findText(root, "Filter").getText().toString());
         // ✕ hatao clears
         findText(root, Ui.t("✕ Clear", "✕ hatao")).performClick();
         assertEquals(3, lv.getAdapter().getCount());
         // Date: Aaj → only Ravi (last message 1 min ago); 3 din → Ravi, Sofiya, Anu
-        findText(root, "Filter").performClick();
+        filterOf(root).performClick();
         d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         what = null; when = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup) { if (what == null) what = (RadioGroup) v; else when = (RadioGroup) v; }
@@ -176,7 +183,7 @@ public class AppFlowTest {
         assertFalse("Anu was 2 days ago", today.contains("Anu"));
         findText(root, Ui.t("✕ Clear", "✕ hatao")).performClick();
         // Bonus 2 filter
-        findText(root, "Filter").performClick();
+        filterOf(root).performClick();
         d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         what = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup && what == null) what = (RadioGroup) v;
@@ -240,10 +247,10 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         assertTrue("fresh list after status change", server.log.stream().anyMatch(x -> x.startsWith("GET /api/tq?fresh=1")));
         assertFalse(rowNames(lv).contains("Sofiya"));
-        findText(lroot, "Done").performClick();
+        tabOf(lroot, "Done", -1).performClick();
         assertEquals(List.of("Sofiya"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull("row shows who marked", findText(row, BuildConfig.V24 ? (BuildConfig.IS_AAROHI ? "[✅ Choice: Done] · Rahul" : "✅ Choice · Rahul") : "✅ Trade done · Rahul"));
+        if (BuildConfig.IS_AAROHI) assertNotNull("row shows the app and its state", said(row, "Choice: Done")); else assertNotNull("row shows who marked", findText(row, BuildConfig.V24 ? "✅ Choice · Rahul" : "✅ Trade done · Rahul"));
         c.pause().stop().destroy();
 
         // Undo (Ashish Team: a member can't; only the admin can)
@@ -281,7 +288,7 @@ public class AppFlowTest {
         ListView lv = findList(lroot);
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         assertFalse(rowNames(lv).contains("Anu"));
-        assertNotNull(findText(lroot, "Not Int  2"));
+        assertNotNull(tabOf(lroot, "Not Int", 2));
         c.pause().stop().destroy();
     }
 
@@ -353,7 +360,7 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         assertEquals(List.of("Ravi", "Sofiya", "Anu"), rowNames(lv));
         // "Is mahine" keeps users whose last message is in this IST month
-        findText(root, "Filter").performClick();
+        filterOf(root).performClick();
         AlertDialog d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         RadioGroup what = null, when = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup) { if (what == null) what = (RadioGroup) v; else when = (RadioGroup) v; }
@@ -395,9 +402,9 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         int ravi = rowNames(lv).indexOf("Ravi");
         View row = lv.getAdapter().getView(ravi, null, lv);
-        assertNotNull("pending app tags" + dump(row), findText(row, (BuildConfig.IS_AAROHI ? "[⏳ Choice: Pending]  [⏳ Angel: Pending]" : "⏳ Choice · ⏳ Angel")));
+        if (BuildConfig.IS_AAROHI) { assertNotNull(said(row, "Choice: Pending")); assertNotNull(said(row, "Angel: Pending")); } else assertNotNull("pending app tags" + dump(row), findText(row, "⏳ Choice · ⏳ Angel"));
         assertNotNull("last message", findText(row, "UPI: ravi@ybl"));
-        for (TextView t : texts(row)) if (t.getText().toString().contains("Reply") || t.getText().toString().startsWith("Choice")) assertEquals("no app list / reply status on the row: " + t.getText(), View.GONE, t.getVisibility());
+        if (!BuildConfig.IS_AAROHI) for (TextView t : texts(row)) if (t.getText().toString().contains("Reply") || t.getText().toString().startsWith("Choice")) assertEquals("no app list / reply status on the row: " + t.getText(), View.GONE, t.getVisibility());
         c.pause().stop().destroy();
         // Chat: Done → Choice → Yes. Angel is still pending, so the user stays open (not locked, chat not closed).
         Intent in = new Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi").putExtra("tradeStatus", "").putExtra("trades", server.trades.get("111").toString());
@@ -421,7 +428,7 @@ public class AppFlowTest {
         waitFor("list loaded", () -> lv2.getAdapter().getCount() > 0);
         assertTrue("still in Activate", rowNames(lv2).contains("Ravi"));
         View row2 = lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2);
-        waitFor("row shows Choice done, Angel pending", () -> findText(lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2), (BuildConfig.IS_AAROHI ? "[✅ Choice: Done]  [⏳ Angel: Pending]" : "✅ Choice · ⏳ Angel")) != null);
+        waitFor("row shows Choice done, Angel pending", () -> { View x = lv2.getAdapter().getView(rowNames(lv2).indexOf("Ravi"), null, lv2); return BuildConfig.IS_AAROHI ? said(x, "Choice: Done") != null && said(x, "Angel: Pending") != null : findText(x, "✅ Choice · ⏳ Angel") != null; });
         c2.pause().stop().destroy();
     }
 
@@ -466,10 +473,10 @@ public class AppFlowTest {
         ListView lv = findList(lroot);
         waitFor("list loaded", () -> lv.getAdapter().getCount() > 0);
         assertFalse("not in TQ any more", rowNames(lv).contains("Ravi"));
-        findText(lroot, "Payment").performClick();
+        tabOf(lroot, "Payment", -1).performClick();
         assertEquals(List.of("Ravi"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull(dump(row), findText(row, BuildConfig.IS_AAROHI ? "[💰 Choice: Payment sent] · Rahul" : BuildConfig.V24 ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
+        if (BuildConfig.IS_AAROHI) assertNotNull(dump(row), said(row, "Choice: Payment sent")); else assertNotNull(dump(row), findText(row, BuildConfig.V24 ? "💰 Choice · Rahul" : Ui.t("💰 Payment sent", "💰 Payment bheja") + " · Choice · Rahul"));
         if (BuildConfig.V24) assertNotNull("last message still on the row" + dump(row), findText(row, "You: 💰 Payment screenshot"));
         c.pause().stop().destroy();
     }
@@ -613,12 +620,12 @@ public class AppFlowTest {
         ActivityController<ListActivity> c = Robolectric.buildActivity(ListActivity.class).setup();
         View root = c.get().getWindow().getDecorView();
         waitFor("list loaded", () -> findList(root).getAdapter().getCount() > 0);
-        findText(root, "Filter").performClick();
+        filterOf(root).performClick();
         AlertDialog d = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         RadioGroup what = null, when = null;
         for (View v : allViews(d.getWindow().getDecorView())) if (v instanceof RadioGroup) { if (what == null) what = (RadioGroup) v; else when = (RadioGroup) v; }
         assertTrue("Is mahine selected by default", ((RadioButton) when.getChildAt(4)).isChecked());
-        assertEquals("Filter", findText(root, "Filter").getText().toString());
+        if (!BuildConfig.IS_AAROHI) assertEquals("Filter", findText(root, "Filter").getText().toString());
         c.pause().stop().destroy();
     }
 
@@ -664,10 +671,10 @@ public class AppFlowTest {
         String bannerStart = Ui.t("🏆 Your trades done: 1", "🏆 Aapne 1 trade karwaye");
         waitFor("member banner", () -> findText(lroot, bannerStart) != null);
         assertTrue(findText(lroot, bannerStart).getText().toString().contains(Ui.t("Today 1/5", "Aaj 1/5")));
-        findText(lroot, "Done").performClick();
+        tabOf(lroot, "Done", -1).performClick();
         assertEquals(List.of("Sofiya"), rowNames(lv));
         View row = lv.getAdapter().getView(0, null, lv);
-        assertNotNull("locked row", findText(row, "🔒"));
+        assertNotNull("locked row", findText(row, BuildConfig.IS_AAROHI ? "Trade done, chat closed" : "🔒"));
         shadowOf(la).clearNextStartedActivities();
         lv.performItemClick(row, 0, 0);
         assertNull("locked chat does not open", shadowOf(la).getNextStartedActivity());

@@ -148,9 +148,18 @@ public class ShotTest {
         find(r, "7\nActivate").performClick(); idle(3); lv.performItemClick(null, 0, 0); assertEquals(ChatActivity.class.getName(), next(a).getComponent().getClassName());
         desc(r, "Admin home").performClick(); assertEquals(AdminActivity.class.getName(), next(a).getComponent().getClassName());
         desc(r, "Log out").performClick(); idle(3); assertNotNull(dialog()); dialog().dismiss(); desc(r, "Filter").performClick(); idle(3); assertNotNull(dialog()); dialog().dismiss();
-        // the team keeps its list
+        // v7.6: every agent has the same cards, with his wallet, duty and score on top
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "member").putString("member", "Rahul").apply(); ListActivity.lastUsers = null;
-        ListActivity m = Robolectric.buildActivity(ListActivity.class).setup().get(); idle(20); assertNull(find(m.getWindow().getDecorView(), "All apps")); assertNotNull(find(m.getWindow().getDecorView(), "Refresh")); server.stop(); ListActivity.lastUsers = null;
+        for (int i = 0; i < server.tqUsers.length(); i++) { JSONObject u = server.tqUsers.getJSONObject(i); if (u.optString("tradeStatus").equals("done")) u.put("locked", true).put("last", JSONObject.NULL).put("unread", 0); }
+        server.tqMe = new JSONObject().put("name", "Rahul").put("target", 20).put("wallet", 620).put("low", 20).put("upi", new JSONObject().put("sent", 7).put("limit", 20));
+        ListActivity m = Robolectric.buildActivity(ListActivity.class).setup().get(); idle(30); r = m.getWindow().getDecorView(); lv = (ListView) list(r);
+        v0(r, 720, 1500, (out == null ? "/tmp" : out) + "/agent1.png");
+        assertNotNull(find(r, "All apps")); assertNotNull(desc(r, "sharmila, waiting 46m")); assertNotNull(desc(r, "Refresh")); assertNotNull(desc(r, "My wallet")); assertNull("no admin page for an agent", desc(r, "Admin home")); assertEquals(7, lv.getAdapter().getCount());
+        find(r, "Angel").performClick(); idle(3); assertEquals(2, lv.getAdapter().getCount()); find(r, "All apps").performClick(); idle(3);
+        find(r, "1\nDone").performClick(); idle(3); v0(r, 720, 1500, (out == null ? "/tmp" : out) + "/agent2.png"); assertNotNull(find(r, "Trade done, chat closed")); while (next(m) != null) { }
+        lv.performItemClick(null, 0, 0); assertNull("a finished chat stays closed", next(m));
+        find(r, "7\nActivate").performClick(); idle(3); lv.performItemClick(null, 0, 0); assertEquals(ChatActivity.class.getName(), next(m).getComponent().getClassName());
+        desc(r, "Log out").performClick(); idle(3); assertNotNull(dialog()); dialog().dismiss(); server.stop(); ListActivity.lastUsers = null;
     }
     private static View list(View v) { if (v instanceof ListView) return v; if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { View x = list(((ViewGroup) v).getChildAt(i)); if (x != null) return x; } return null; }
 

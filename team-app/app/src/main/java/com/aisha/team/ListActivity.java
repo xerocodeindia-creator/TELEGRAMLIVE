@@ -74,7 +74,7 @@ public class ListActivity extends Activity {
     private String asMember; // admin viewing one member's chats
     private int target = 0;
     private List<User> currentBase = new ArrayList<>();
-    /** v7.5 (27 Dec 2026): the admin sees cards with the waiting time; the team keeps its list. */
+    /** v7.5 (27 Dec 2026): cards with the waiting time, first only for the admin; v7.6: for every agent too. */
     private boolean cards; private String appKey = ""; private final java.util.Map<String, TextView> appChips = new java.util.LinkedHashMap<>();
     private View filterBox; private TextView what; private LinearLayout infoRow; private long drawn;
     private final Runnable tick = new Runnable() { public void run() { if (cards && System.currentTimeMillis() - drawn > 20000) { drawn = System.currentTimeMillis(); adapter.notifyDataSetChanged(); } load(); Api.MAIN.postDelayed(this, 4000); } };
@@ -86,7 +86,7 @@ public class ListActivity extends Activity {
         if (!Api.hasSession(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
         if (Api.isMaster(this) && !getIntent().getBooleanExtra("fromAdmin", false)) { startActivity(new Intent(this, AdminActivity.class)); finish(); return; }
         asMember = Api.isMaster(this) ? getIntent().getStringExtra("asMember") : null;
-        cards = BuildConfig.IS_AAROHI && Api.isMaster(this);
+        cards = BuildConfig.IS_AAROHI;
         int p = Ui.dp(this, 14);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -256,12 +256,12 @@ public class ListActivity extends Activity {
         r.addView(nc, new LinearLayout.LayoutParams(0, -2, 1));
         if (cards) {
             r.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), 0); titleBox = nc; n.setTypeface(Glass.font(this, true)); n.setIncludeFontPadding(false); n.setPadding(0, 0, 0, 0); n.setTextColor(ChatCard.INK); nc.setPadding(Ui.dp(this, 10), 0, 0, 0);
-            r.addView(ChatCard.button(this, "bars", "Admin home", v -> startActivity(new Intent(this, AdminActivity.class))));
+            if (Api.isMaster(this)) r.addView(ChatCard.button(this, "bars", "Admin home", v -> startActivity(new Intent(this, AdminActivity.class))));
             leave = ChatCard.button(this, "power", "Log out", null); r.addView(leave);
         }
         refresh = new Fx.Refresh(this, 0xFF2563EB, () -> { Api.needFresh = true; loading = false; ready.clear(); lastText = ""; load(); loadPhotos(); });
         if (cards) { // only the turning arrow, as in his design
-            refresh.label.setVisibility(View.GONE); refresh.setPadding(0, 0, 0, 0); refresh.setBackground(Ui.round(ChatCard.BLUE, Ui.dp(this, 14)));
+            refresh.label.setVisibility(View.GONE); refresh.setContentDescription("Refresh"); refresh.setPadding(0, 0, 0, 0); refresh.setBackground(Ui.round(ChatCard.BLUE, Ui.dp(this, 14)));
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)); rl.leftMargin = Ui.dp(this, 7); r.addView(refresh, rl);
         } else r.addView(refresh);
         paintFace(); loadPhotos();
@@ -615,7 +615,7 @@ public class ListActivity extends Activity {
         public long getItemId(int i) { return i; }
 
         public View getView(int pos, View convert, ViewGroup parent) {
-            if (cards) { ChatCard c = convert instanceof ChatCard ? (ChatCard) convert : new ChatCard(ListActivity.this); c.show(shown.get(pos), asMember != null); return c; }
+            if (cards) { ChatCard c = convert instanceof ChatCard ? (ChatCard) convert : new ChatCard(ListActivity.this); c.show(shown.get(pos), asMember != null || !Api.isMaster(ListActivity.this)); return c; }
             Holder h;
             if (convert == null) { h = new Holder(); convert = h.build(); convert.setTag(h); } else h = (Holder) convert.getTag();
             User u = shown.get(pos);
