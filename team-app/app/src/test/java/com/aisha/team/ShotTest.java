@@ -62,7 +62,8 @@ public class ShotTest {
         idle(40); assertEquals("water and clock do not ask the server", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         // Ashu 30 + 20 = 50 trades is first, Rahul 7 + 21 = 28.
         java.util.List<String> texts = new java.util.ArrayList<>(); for (TextView t : tv(r)) texts.add(t.getText().toString());
-        assertTrue(texts.indexOf("Ashu") < texts.indexOf("Rahul")); assertTrue(texts.contains("50")); assertTrue(texts.contains("28"));
+        assertTrue(texts.indexOf("Ashu") < texts.indexOf("Rahul")); assertTrue(texts.contains("Leading: Ashu"));
+        desc(r, "Open leaderboard").performClick(); assertEquals(LeaderActivity.class.getName(), next(a).getComponent().getClassName());
         String out = System.getenv("SHOT_DIR");
         if (out != null) {
             v0(r, 720, 1500, out + "/admin.png");

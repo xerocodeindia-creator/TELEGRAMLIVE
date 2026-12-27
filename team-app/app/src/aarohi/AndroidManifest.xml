@@ -19,6 +19,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <application android:name=".App" tools:replace="android:name">
         <activity android:name=".MoreActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".LeaderActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" />
         <activity android:name=".AlarmActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:showOnLockScreen="true" />
         <service android:name=".Alerts$Job" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />

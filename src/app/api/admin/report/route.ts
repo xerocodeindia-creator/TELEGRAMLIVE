@@ -1,6 +1,7 @@
 import { readReportToken } from "@/lib/report-token";
 import { BOT_NAME, IS_AISHA, TEAM_APPS } from "@/lib/brand";
 import { adminView } from "@/lib/admin-view";
+import { boardWorkbook } from "@/lib/board";
 import { sameName } from "@/lib/auth";
 import { computeRevenue, countByDay, loadSettings } from "@/lib/revenue";
 import { listWorkbook, memberWorkbook, revenueWorkbook, teamWorkbook } from "@/lib/report-xlsx";
@@ -20,6 +21,12 @@ const EVENT: Record<string, string> = { payment_sent: "Funds / payment bheja", d
 export async function GET(req: Request) {
   const tok = readReportToken(new URL(req.url).searchParams.get("t") || "");
   if (!tok) return new Response("The link has expired. Tap Excel in the app again.", { status: 403 });
+  if (tok.kind === "board" && !IS_AISHA) {
+    try {
+      const b = await boardWorkbook(tok.range === "7d" || tok.range === "month" ? tok.range : "today");
+      return new Response(new Uint8Array(b.file), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="Leaderboard_${b.from}${b.from === b.to ? "" : "_to_" + b.to}.xlsx"` } });
+    } catch (e) { console.log("[report] " + (e instanceof Error ? e.message : e)); return new Response("The report could not be made. Please try again from the app.", { status: 502 }); }
+  }
   const r = rangeFor(tok.range, tok.from, tok.to);
   const data = await loadData(r), { clients, history } = data;
   // Ashish Team v4.0 (25 Dec 2026): real Excel files with Angel and Choice on their own sheets. Team Dhruv keeps the CSV below.
