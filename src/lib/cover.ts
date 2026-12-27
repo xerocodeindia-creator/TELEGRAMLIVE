@@ -4,7 +4,7 @@ import { listAccounts } from "@/lib/accounts";
 import { patchAssigned } from "@/lib/admin-data";
 import { raise } from "@/lib/alerts";
 import { noteMoved } from "@/lib/assign-patch";
-import { COVER, allowedTill, awaysOf, closeAway, dropAway, listBreaks, openAway } from "@/lib/breaks";
+import { COVER, allowedTill, awayRule, awaysOf, closeAway, dropAway, listBreaks, openAway } from "@/lib/breaks";
 import { sharedUsers, type SharedUser } from "@/lib/chat-share";
 import { dayKey, getDuty, shift, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
@@ -57,7 +57,9 @@ export async function cover(now = Date.now()) {
 }
 async function run(now: number) {
   const d = await getDuty(), day = dayKey(now), { start, end } = shift(d, now), names = d.days[day] || [];
-  const known = (await awaysOf(day)).filter(a => a.status === "away");
+  const rule = await awayRule(now); // 28 Dec 2026: off = nobody is counted as away without asking; only accepted breaks move chats
+  let known = (await awaysOf(day)).filter(a => a.status === "away");
+  if (!rule && known.length) { for (const a of known) await dropAway(a.id); known = []; }
   if (now < start || (!names.length && !known.length)) return;
   const [seen, breaks] = await Promise.all([seenOf(), listBreaks(now)]);
   const on = (n: string) => { const s = seen.get(n.trim().toLowerCase()); return !!s && isOnline(s, now); };
@@ -76,6 +78,7 @@ async function run(now: number) {
   for (const name of names) {
     const last = seen.get(name.toLowerCase())?.last || 0, allowed = allowedTill(breaks, name);
     const w = where({ online: on(name), last, start, allowed, boot: g.__coverBoot || 0, known: still.some(a => same(a.name, name)) }, now);
+    if (w === "away" && !rule) continue;
     if (w === "away") await openAway(name, Math.max(last, start, allowed), now);
     if (w === "away" || w === "break") gone.push({ name, why: w });
   }

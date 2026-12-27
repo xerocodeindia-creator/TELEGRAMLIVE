@@ -17,7 +17,7 @@ const S = "IgtiCjriWFvu4FWc", MIN = 60000;
   const real = Date.now, day = D.dayKey(real()), noon = Date.parse(day + "T00:00:00Z") - 5.5 * 3600000 + 12 * 3600000; let now = noon; Date.now = () => now;
   T["CHUd2yYZAH2nUYbZ"] = ["Rahul", "Abhay", "Sana"].map((n, i) => ({ id: i, client_id: n.toLowerCase(), name: n, active: "1" }));
   T["q53thl9awsWn2Z9A"] = ["Rahul", "Abhay", "Sana"].map((n, i) => ({ id: i, name: n }));
-  T[S] = [{ client_id: "duty", value: JSON.stringify({ from: "09:30", to: "15:30", days: { [day]: ["Rahul", "Abhay"] } }) }];
+  T[S] = [{ client_id: "away_rule", value: "on" }, { client_id: "duty", value: JSON.stringify({ from: "09:30", to: "15:30", days: { [day]: ["Rahul", "Abhay"] } }) }];
   const cl = (id: string, st = "", at = "Rahul") => ({ client_id: id, first_name: "U" + id, bonus_status: "step2", trade_status: st, assigned_to: at, trade_apps: st ? '{"choice":"payment_sent"}' : '{"choice":"pending"}' });
   T["clients"] = [cl("1"), cl("2", "payment_sent"), cl("3"), cl("4"), cl("5")];
   const share = () => CS.shareChats(new Map(), T["clients"].map((r: any) => ({ id: r.client_id, name: r.first_name, assignedTo: r.assigned_to, tradeStatus: r.trade_status, bonus: "step2", unread: r.client_id === "3" ? 0 : 1, lastTime: r.client_id === "5" ? noon - 26 * 3600000 : now - 1000, trades: JSON.parse(r.trade_apps) })), now);

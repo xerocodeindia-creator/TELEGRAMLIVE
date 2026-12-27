@@ -64,6 +64,16 @@ export async function endBreak(name: string, now = Date.now()) {
 
 // ---------- away without asking ----------
 
+// 28 Dec 2026, the admin: "ye off kar do" — no alarm after 5 minutes, no chats moved after 7, no warning and no fine for being away without
+// asking. The start-of-day alarm and the accepted breaks stay. A settings row client_id = away_rule, value = on brings it back (within a minute).
+const r = globalThis as unknown as { __awayRule?: { at: number; on: boolean } };
+export async function awayRule(now = Date.now()): Promise<boolean> {
+  if (r.__awayRule && Math.abs(now - r.__awayRule.at) < MIN) return r.__awayRule.on;
+  const on = await findByColumn(REVENUE_TABLE, "client_id", "away_rule").then(x => String(x?.value || "").trim().toLowerCase() === "on").catch(() => r.__awayRule?.on ?? false);
+  r.__awayRule = { at: now, on };
+  return on;
+}
+
 export async function awaysOf(day: string) { return (await state()).aways.filter(a => a.day === day); }
 export async function recentAways(n = 60) { return (await state()).aways.slice(-n).reverse(); }
 export async function openAway(name: string, from: number, now = Date.now()) {

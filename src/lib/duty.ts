@@ -1,6 +1,7 @@
 import { findByColumn, upsertByClientId } from "@/lib/n8n";
-import { breakOf } from "@/lib/breaks";
+import { awayRule, breakOf } from "@/lib/breaks";
 import { REVENUE_TABLE } from "@/lib/revenue";
+import { seenOf } from "@/lib/seen";
 
 // Ashish Team v6.2 (25 Dec 2026): who works on which day. On such a day the agent's phone rings at the start until he is in the app,
 // and again when the app is away for more than 5 minutes, until the end. Taking him off the day (day off) stops it.
@@ -34,8 +35,18 @@ export async function dropFromDuty(name: string, by: string) {
 export const works = (d: Duty, day: string, name: string) => (d.days[day] || []).some(x => x.toLowerCase() === name.trim().toLowerCase());
 /** What one agent's phone needs: today and tomorrow. */
 export async function dutyFor(name: string, now = Date.now()) {
-  const [d, br] = await Promise.all([getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
-  return { from: d.from, to: d.to, ...(br ? { break: { status: br.status, mins: br.mins, asked: br.asked, until: br.until } } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
+  const [d, br, rule] = await Promise.all([getDuty(), breakOf(name, now), awayRule(now)]), a = dayKey(now), b = dayKey(now + DAY);
+  let brk = br ? { status: br.status as string, mins: br.mins, asked: br.asked, until: br.until } : null;
+  // Rule off: once he was in the app today his phone does not ring again. The phone counts an "ended" break as being there until its time,
+  // so it gets one until the end of the work (no app update needed). Asking for a break and its answer show as before.
+  if (!rule && works(d, a, name)) {
+    const t = shift(d, now), last = (await seenOf()).get(name.trim().toLowerCase())?.last || 0;
+    if (last >= t.start && now < t.end) {
+      if (!brk || brk.status === "ended" || brk.status === "cancelled" || (brk.status === "accepted" && brk.until <= now)) brk = { status: "ended", mins: brk?.mins || 0, asked: brk?.asked || 0, until: t.end };
+      else if (brk.status === "accepted") brk = { ...brk, until: t.end };
+    }
+  }
+  return { from: d.from, to: d.to, ...(brk ? { break: brk } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
 }
 /** Start and end of the work time of that moment's day. */
 export function shift(d: { from: string; to: string }, now: number) {
