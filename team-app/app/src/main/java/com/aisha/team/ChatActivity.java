@@ -59,7 +59,24 @@ public class ChatActivity extends Activity {
     private boolean loading, atEnd;
     private int asked; // answers of an older request are not used after Refresh
     private View turn;
-    private final Runnable tick = new Runnable() { public void run() { load(); Api.MAIN.postDelayed(this, 3000); } };
+    private long loadedAt; // v7.7: with the live line the whole chat is only read again now and then
+    private final Runnable tick = new Runnable() { public void run() { if (live == null || !live.works || System.currentTimeMillis() - loadedAt > 40000) load(); Api.MAIN.postDelayed(this, 3000); } };
+    private Api.Live live;
+    private volatile long newest; // id of the newest message of the server on this screen, 0 = nothing loaded yet
+    private void listen() {
+        if (!BuildConfig.IS_AAROHI) return;
+        live = new Api.Live(this) {
+            String path() { return newest == 0 ? "" : "/api/live?chatId=" + Api.enc(chatId) + "&after=" + newest; }
+            void got(JSONObject j) {
+                if (j.optJSONArray("messages") == null) return;
+                newest = Math.max(newest, top(j));
+                Api.keepChat(ChatActivity.this, chatId, j);
+                Api.MAIN.post(() -> { if (!isFinishing()) applyMsgs(j); });
+            }
+            void refused() { Api.MAIN.post(() -> { if (!isFinishing()) load(); }); }
+        };
+    }
+    private static long top(JSONObject j) { JSONArray a = j.optJSONArray("messages"); long n = 0; for (int i = 0; a != null && i < a.length(); i++) n = Math.max(n, a.optJSONObject(i).optLong("id")); return n; }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -171,8 +188,8 @@ public class ChatActivity extends Activity {
         if (cached != null) { applyMsgs(cached); list.setSelection(Math.max(0, items.size() - 1)); }
     }
 
-    @Override protected void onResume() { super.onResume(); Api.MAIN.removeCallbacks(tick); tick.run(); }
-    @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); }
+    @Override protected void onResume() { super.onResume(); Api.MAIN.removeCallbacks(tick); if (live == null) listen(); loadedAt = 0; tick.run(); if (live != null) live.start(); }
+    @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); if (live != null) live.stop(); }
 
     @Override public void finish() { super.finish(); Fx.out(this); }
 
@@ -427,11 +444,14 @@ public class ChatActivity extends Activity {
         if (loading) return;
         loading = true;
         final int mine = ++asked;
-        Api.open(this, "/api/messages?chatId=" + Api.enc(chatId), new Api.Done<JSONObject>() {
+        // v7.7: nothing on the screen yet: the last known messages come at once, the older ones right after.
+        Api.open(this, "/api/messages?chatId=" + Api.enc(chatId) + (BuildConfig.IS_AAROHI && items.isEmpty() ? "&fast=1" : ""), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 if (mine != asked) return;
                 loading = false;
                 if (turn != null) Fx.stop(turn);
+                if (j.optBoolean("part")) { applyMsgs(j); list.setSelection(Math.max(0, items.size() - 1)); load(); return; }
+                loadedAt = System.currentTimeMillis(); newest = Math.max(1, top(j));
                 Api.keepChat(ChatActivity.this, chatId, j);
                 applyMsgs(j);
                 // The first full answer puts older messages above: stay on the newest one.

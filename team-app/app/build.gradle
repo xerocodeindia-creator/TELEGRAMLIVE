@@ -60,7 +60,8 @@ android {
             // v7.4 (versionCode 39, 27 Dec 2026): black and gold leaderboard screen: podium, Today / Week / Month, team total, own Excel.
             // v7.5 (versionCode 40, 27 Dec 2026): leaderboard is the table on the home page again (medals, 5paisa column), admin chats as cards with the waiting time, 5paisa logo.
             // v7.6 (versionCode 41, 27 Dec 2026): the agents' chat list has the same cards as the admin: waiting time, status per app, app filter.
-            versionCode 41; versionName "7.6"
+            // v7.7 (versionCode 42, 28 Dec 2026): live line: new messages and replies show the moment they come, chats open from the memory of the server.
+            versionCode 42; versionName "7.7"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

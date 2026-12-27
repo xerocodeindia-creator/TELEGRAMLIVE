@@ -7,6 +7,7 @@ import { IS_AISHA } from "@/lib/brand";
 import { openHelp } from "@/lib/pay-help";
 import { msgCmp } from "@/lib/ui";
 import { mapMessage } from "@/lib/mappers";
+import { clientRow, hasHistory, history, lastKnown, upToDate } from "@/lib/tq-live";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,23 @@ export async function GET(req: Request) {
   const lim = Math.min(3000, Math.max(20, Number(new URL(req.url).searchParams.get("limit")) || 150));
   // Ashish Team member: the user's row is read alongside the history (no extra wait) to apply the Done lock.
   const isMember = session.role === "member";
+  if (!IS_AISHA) {
+    // v7.7 (28 Dec 2026): from the live memory. Only the first opening of a chat reads the table; ?fast=1 then gets the last known messages at once.
+    try {
+      await upToDate();
+      const row = isMember ? clientRow(chatId) || await findByColumn(cfg.tables.clients, "client_id", chatId).catch(() => undefined) : undefined;
+      const block = memberBlock(row, session.role, session.name, false);
+      if (block && !(await openHelp(chatId, session.name).catch(() => undefined))) return NextResponse.json({ error: block, locked: true }, { status: 403, headers: privateJsonHeaders });
+      const read = history(chatId, lim);
+      if (new URL(req.url).searchParams.get("fast") === "1" && !hasHistory(chatId, lim)) {
+        const part = lastKnown(chatId);
+        if (part.length) { read.catch(() => undefined); return NextResponse.json({ chatId, messages: part, part: true }, { headers: privateJsonHeaders }); }
+      }
+      const messages = await read, ms = Date.now() - t0;
+      if (ms > 300) console.log(`[messages] ${chatId} ${ms} ms rows=${messages.length}`);
+      return NextResponse.json({ chatId, messages }, { headers: privateJsonHeaders });
+    } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Could not load chat history." }, { status: 502, headers: privateJsonHeaders }); }
+  }
   const rowP = isMember ? findByColumn(cfg.tables.clients, "client_id", chatId).catch(() => undefined) : Promise.resolve(undefined);
   try {
     let rows;

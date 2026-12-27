@@ -5,7 +5,7 @@ import { deletedNames, listAccounts } from "@/lib/accounts";
 import { isTraining } from "@/lib/training-name";
 
 // Ashish Team (Aarohi) team members: name, daily target, last login. n8n data table aarohi_team_members.
-import { TEAM_MEMBERS_TABLE } from "@/lib/brand";
+import { IS_AISHA, TEAM_MEMBERS_TABLE } from "@/lib/brand";
 export const TEAM_TABLE = TEAM_MEMBERS_TABLE;
 export type Member = { name: string; target: number; lastLogin: string };
 
@@ -81,7 +81,8 @@ export async function memberGate(chatId: string): Promise<string> {
   const s = await getSession();
   if (!s || s.role !== "member") return "";
   const { tables } = n8nConfig();
-  const row = await findByColumn(tables.clients, "client_id", chatId).catch(() => undefined);
+  // v7.7 (28 Dec 2026): from the live memory when it is seconds old, so a reply does not wait for the table.
+  const row = (IS_AISHA ? undefined : (await import("@/lib/tq-live")).clientRow(chatId)) || await findByColumn(tables.clients, "client_id", chatId).catch(() => undefined);
   const block = memberBlock(row, s.role, s.name, false);
   if (block) return block;
   if (row && !ownerOf(row)) waitUntil(upsertByClientId(tables.clients, chatId, { assigned_to: s.name }).catch(() => undefined));

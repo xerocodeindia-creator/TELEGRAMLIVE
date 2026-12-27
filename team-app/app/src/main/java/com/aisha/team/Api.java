@@ -282,6 +282,47 @@ public final class Api {
         });
     }
 
+    // ---------- v7.7 (28 Dec 2026): the server says at once when something is new ----------
+
+    /** One question that stays open until the server has something new (at most 15 s). It runs on a thread of its own, only while the screen
+     *  is open. When it does not work (no internet, server just started, practice login) the screen asks every few seconds as before. */
+    abstract static class Live implements Runnable {
+        private volatile boolean on; private volatile HttpURLConnection line; private volatile Thread thread;
+        /** true = changes arrive by themselves, no need to ask. */
+        volatile boolean works;
+        private final Context c;
+        Live(Context c) { this.c = c.getApplicationContext(); }
+        /** What to ask; empty = not yet. Not on the screen thread. */
+        abstract String path();
+        /** The answer, not on the screen thread. */
+        abstract void got(JSONObject j) throws Exception;
+        /** The server refuses (chat taken away, logged out): the screen's own request shows why. */
+        abstract void refused();
+        void start() { if (!BuildConfig.IS_AAROHI || on) return; on = true; works = false; Thread t = new Thread(this, "live"); t.setDaemon(true); thread = t; t.start(); }
+        void stop() { on = false; works = false; Thread t = thread; thread = null; final HttpURLConnection h = line; line = null; if (t != null) t.interrupt(); if (h != null) DISK.execute(() -> { try { h.disconnect(); } catch (Exception ignored) { } }); }
+        private boolean mine() { return on && thread == Thread.currentThread(); }
+        @Override public void run() {
+            while (mine()) {
+                long wait = 0;
+                try {
+                    String p = path();
+                    if (p.isEmpty()) wait = 200;
+                    else {
+                        HttpURLConnection h = open(c, p, "GET"); h.setReadTimeout(25000); line = h;
+                        int code = h.getResponseCode(); answered = System.currentTimeMillis();
+                        String t = new String(readAll(code >= 400 ? h.getErrorStream() : h.getInputStream()), StandardCharsets.UTF_8);
+                        line = null;
+                        if (!mine()) return;
+                        if (code == 200) { got(new JSONObject(t)); works = true; }
+                        else if (code == 400 || code == 404) { works = false; return; } // practice login or an older server
+                        else { works = false; wait = 3000; if (code == 401 || code == 403) refused(); }
+                    }
+                } catch (Exception e) { line = null; works = false; wait = 3000; }
+                if (wait > 0 && mine()) try { Thread.sleep(wait); } catch (InterruptedException e) { return; }
+            }
+        }
+    }
+
     /** Same as get, on the threads kept free for opening a chat. */
     public static void open(Context c, String path, Done<JSONObject> done) {
         OPEN.execute(() -> {

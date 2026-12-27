@@ -571,7 +571,7 @@ public class MoreActivity extends Activity {
             boolean still = s.equals("away");
             old(o.optString("name"), still ? "Since " + Ui.time(o.optLong("from")) : Ui.at("d MMM, h:mm a", o.optLong("from")) + "  ·  " + span(gone(o)), still ? "Away now" : s.equals("warning") ? "Warning" : s.equals("applied") ? "Fine ₹" + o.optInt("amount") : "Forgiven", still || s.equals("applied") ? 0xFFFF9DBB : s.equals("warning") ? 0xFFFFD58A : Glass.INK2);
         }
-        TextView tip = Ui.text(this, "After 5 minutes away the phone rings. After 7 minutes the waiting replies go to an agent who is online. During an accepted break they go at once.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(10), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "During an accepted break the waiting replies go to an agent who is online.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(10), dp(4), 0); list.addView(tip);
     }
     private void old(String name, String what, String end, int color) {
         LinearLayout c = card(); c.setOrientation(LinearLayout.HORIZONTAL); c.setGravity(Gravity.CENTER_VERTICAL);

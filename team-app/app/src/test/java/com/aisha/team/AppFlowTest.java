@@ -111,6 +111,51 @@ public class AppFlowTest {
         Api.setMemberName(ctx, name);
     }
 
+    private static JSONObject line(int id, String text, long t) throws Exception { return new JSONObject().put("id", id).put("direction", "in").put("text", text).put("fileId", "").put("time", FakeServer.iso(t)).put("status", "received"); }
+    private int asked(String start) { int n = 0; synchronized (server.log) { for (String l : server.log) if (l.startsWith(start)) n++; } return n; }
+
+    /** v7.7: a new message shows the moment the server has it, without reading the chat again. */
+    @Test public void live_newMessageShowsAtOnce_andStopsWithTheScreen() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        loginSession("Rahul"); server.liveOn = true; server.partFirst = true;
+        android.content.Intent i = new android.content.Intent(ctx, ChatActivity.class).putExtra("id", "111").putExtra("name", "Ravi");
+        org.robolectric.android.controller.ActivityController<ChatActivity> c = Robolectric.buildActivity(ChatActivity.class, i).setup();
+        ListView lv = findList(c.get().getWindow().getDecorView());
+        waitFor("last known message, then the whole chat", () -> lv.getAdapter().getCount() >= 4);
+        assertEquals(1, server.log.stream().filter(l -> l.contains("fast=1")).count());
+        waitFor("live line open", () -> asked("GET /api/live?chatId=111&after=3") > 0);
+        int reads = asked("GET /api/messages"); long now = System.currentTimeMillis();
+        server.liveChat.add(new JSONObject().put("chatId", "111").put("messages", new org.json.JSONArray().put(line(3, "UPI: ravi@ybl", now - 60000)).put(line(9, "Naya message", now))));
+        long t = System.currentTimeMillis();
+        waitFor("new message", () -> ((ChatActivity.Msg) lv.getAdapter().getItem(lv.getAdapter().getCount() - 1)).text.equals("Naya message"));
+        assertTrue("at once: " + (System.currentTimeMillis() - t), System.currentTimeMillis() - t < 1000);
+        assertEquals("the chat is not read again", reads, asked("GET /api/messages"));
+        waitFor("asks from the new one on", () -> asked("GET /api/live?chatId=111&after=9") > 0);
+        c.pause(); Thread.sleep(1800); int n = asked("GET /api/live"); Thread.sleep(2500); assertEquals("nothing while the screen is closed", n, asked("GET /api/live"));
+        c.resume(); waitFor("again after coming back", () -> asked("GET /api/live") > n);
+        c.pause();
+    }
+
+    /** v7.7: only the changed chats come; a chat given to somebody else goes. */
+    @Test public void live_listChangesAtOnce() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        loginSession("Rahul"); server.liveOn = true;
+        org.robolectric.android.controller.ActivityController<ListActivity> c = Robolectric.buildActivity(ListActivity.class).setup();
+        ListView lv = findList(c.get().getWindow().getDecorView());
+        waitFor("list", () -> rowNames(lv).size() == 3);
+        waitFor("live line open", () -> asked("GET /api/live?since=e.5") > 0);
+        int reads = asked("GET /api/tq"); long now = System.currentTimeMillis();
+        JSONObject anu = new JSONObject().put("id", "222").put("name", "Anu").put("phone", "+9190000222").put("apps", new org.json.JSONArray()).put("bonus", "step2").put("tradeStatus", "").put("unread", 1).put("lastTime", now).put("last", new JSONObject().put("text", "Ho gaya").put("direction", "in").put("time", FakeServer.iso(now)));
+        server.liveList.add(new JSONObject().put("live", "e.7").put("users", new org.json.JSONArray().put(anu)).put("gone", new org.json.JSONArray().put("7581773680").put("999")).put("meSig", "m1").put("me", new JSONObject().put("name", "Rahul").put("target", 7)));
+        waitFor("Anu first, Sofiya gone", () -> rowNames(lv).equals(java.util.Arrays.asList("Anu", "Ravi")));
+        assertEquals("Ho gaya", ((ListActivity.User) lv.getAdapter().getItem(0)).preview);
+        assertEquals("the list is not read again", reads, asked("GET /api/tq"));
+        waitFor("goes on from there", () -> asked("GET /api/live?since=e.7&me=m1") > 0);
+        server.liveList.add(new JSONObject().put("reset", true));
+        waitFor("whole list after a server start", () -> asked("GET /api/tq") > reads && rowNames(lv).size() == 3);
+        c.pause();
+    }
+
     @Test public void login_savesSessionAndName_wrongPasswordShowsError() throws Exception {
         LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get();
         View root = a.getWindow().getDecorView();

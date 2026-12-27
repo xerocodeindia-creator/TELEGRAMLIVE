@@ -1,0 +1,28 @@
+// Fake n8n data tables with the size of the real ones and a delay per request like the real server.
+import http from "node:http"; import crypto from "node:crypto";
+const h=p=>{const s="aa";return s+":"+crypto.scryptSync(p,s,32).toString("hex")};
+const now=Date.now(), iso=t=>new Date(t).toISOString(), LAG=+process.env.LAG||90;
+const T={clients:[],messages:[],controls:[],submissions:[],CHUd2yYZAH2nUYbZ:[{id:1,client_id:"rahul",name:"Rahul",active:"1",pass_hash:h("p1-rahul-x")},{id:2,client_id:"abhay",name:"Abhay",active:"1",pass_hash:h("p2-abhay-x")}],q53thl9awsWn2Z9A:[{id:1,name:"Rahul"},{id:2,name:"Abhay"}]};
+let mid=0; const N=3700;
+for(let i=0;i<N;i++){const id=String(100000+i);T.clients.push({id:i+1,client_id:id,first_name:"User"+i,phone_number:"+91"+(9000000000+i),completed_tasks:'["task_1_angel_one"]',bonus_status:"angel",trade_status:i%7?"":"done",trade_status_by:"",trade_apps:'{"angel":"pending"}',assigned_to:i%2?"Rahul":"Abhay",task_1_completed_at:iso(now-3600000),createdAt:iso(now-9e6-i),updatedAt:iso(now-9e6-i*1000)});}
+for(let i=0;i<23000;i++)T.clients.push({id:N+i+1,client_id:String(900000+i),first_name:"x",completed_tasks:"[]",createdAt:iso(now-9e7),updatedAt:iso(now-9e7-i)});
+for(let k=0;k<14;k++)for(let i=0;i<N;i++)T.messages.push(msg(String(100000+i),k%2?"inbound":"outbound","text "+k,now-9e6+k*60000));
+function msg(c,d,t,at){return{id:++mid,chat_id:c,user_id:c,first_name:"U",direction:d,message_type:"text",text:t,caption:"",file_id:"",telegram_message_id:String(mid),event_time:iso(at),send_status:d==="inbound"?"received":"sent",createdAt:iso(at),updatedAt:iso(at)}}
+const stat={n:0,by:{}};
+const one=(r,x)=>{const v=r[x.columnName];switch(x.condition){case"eq":return String(v??"")===String(x.value);case"isNotEmpty":return v!==null&&v!==undefined&&v!=="";case"gte":return !!v&&String(v)>=String(x.value);case"like":return String(v||"").includes(String(x.value).replace(/%/g,""));}return false};
+const test=(r,f)=>!f||(f.type==="or"?f.filters.some(x=>one(r,x)):f.filters.every(x=>one(r,x)));
+const byChat=new Map();const idx=m=>{const l=byChat.get(m.chat_id)||[];l.push(m);byChat.set(m.chat_id,l)};T.messages.forEach(idx);
+http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d).on("end",()=>{const u=new URL(q.url,"http://x"),J=(x,ms=LAG)=>setTimeout(()=>{r.setHeader("Content-Type","application/json");r.end(JSON.stringify(x))},ms);
+ if(u.pathname==="/stat"){const s={...stat,by:{...stat.by}};stat.n=0;stat.by={};return J(s,0)}
+ if(u.pathname==="/in"){const m=msg(u.searchParams.get("c"),"inbound",u.searchParams.get("t"),Date.now());T.messages.push(m);idx(m);return J({id:m.id},0)}
+ if(u.pathname==="/own"){const c=T.clients.find(x=>x.client_id===u.searchParams.get("c"));c.assigned_to=u.searchParams.get("a");c.updatedAt=iso(Date.now());return J({},0)}
+ if(u.pathname.startsWith("/webhook/telegram-manual"))return J({ok:true,result:{message_id:++mid}},350);
+ const m=/data-tables\/([^/]+)\/rows(\/upsert)?/.exec(u.pathname);if(!m)return J({});
+ stat.n++;stat.by[m[1]+" "+q.method]=(stat.by[m[1]+" "+q.method]||0)+1;
+ const t=(T[m[1]]||=[]);
+ if(q.method==="POST"){const x=JSON.parse(b);if(m[2]){const o=t.find(r=>test(r,x.filter));if(o)Object.assign(o,x.data,{updatedAt:iso(Date.now())});else t.push({id:t.length+1,...x.data,createdAt:iso(Date.now()),updatedAt:iso(Date.now())});return J({})}
+  for(const y of x.data){const z={...y,id:m[1]==="messages"?++mid:t.length+1,createdAt:iso(Date.now()),updatedAt:iso(Date.now())};t.push(z);if(m[1]==="messages")idx(z)}return J({})}
+ const f=u.searchParams.get("filter")?JSON.parse(u.searchParams.get("filter")):null,[k,dir]=(u.searchParams.get("sortBy")||"id:asc").split(":"),lim=+u.searchParams.get("limit")||100,off=+(u.searchParams.get("cursor")||0);
+ let l;if(m[1]==="messages"&&f&&f.filters.every(x=>x.columnName==="chat_id"))l=f.filters.flatMap(x=>byChat.get(x.value)||[]);else if(m[1]==="messages"&&!f&&k==="id")l=T.messages.slice(-(off+lim+1));else l=f?t.filter(r=>test(r,f)):t.slice();
+ l=[...l].sort((a,c)=>{const x=k==="id"?a.id-c.id:String(a[k])<String(c[k])?-1:String(a[k])>String(c[k])?1:a.id-c.id;return dir==="desc"?-x:x});
+ J({data:l.slice(off,off+lim),nextCursor:l.length>off+lim?String(off+lim):null},LAG+(f&&m[1]==="messages"?150:0))})}).listen(+process.env.PORT||7001,()=>console.log("fake up"));

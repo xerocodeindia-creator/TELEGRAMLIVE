@@ -84,6 +84,8 @@ class FakeServer {
         for (int i = 0; i < n.length; i++) if (all[i] > 0) { JSONArray v = new JSONArray(); for (int k = 0; k <= 48; k++) v.put((int) Math.round(all[i] * Math.pow(k / 48.0, 2.1 + i * .3))); l.put(new JSONObject().put("app", n[i]).put("v", v)); }
         return new JSONObject().put("from", a).put("to", Math.max(now, a + 3600000L)).put("apps", l);
     }
+    /** v7.7: answers of the live line; off = 404 as on an older server. */
+    volatile boolean liveOn, partFirst; final java.util.concurrent.BlockingQueue<JSONObject> liveChat = new java.util.concurrent.LinkedBlockingQueue<>(), liveList = new java.util.concurrent.LinkedBlockingQueue<>();
     volatile JSONArray tqUsers; volatile JSONObject tqMe;
     boolean big; JSONObject liveNow; // more agents for the pictures
     JSONObject live() throws Exception {
@@ -133,10 +135,11 @@ class FakeServer {
                     users.put(user("333", "Old", "Choice", "step1", 0, now - 86400000L, "nahi", "in"));
                     if (BuildConfig.TEAM_ADMIN) users.put(user("444", "Plain", "Choice", "", 0, now - 7200000L, "hi", "in")); // TQ without bonus: must be hidden in Ashish Team
                     for (int i = 0; i < users.length(); i++) { JSONObject u = users.getJSONObject(i); if (locked.contains(u.getString("id"))) u.put("locked", true).put("last", JSONObject.NULL).put("unread", 0); }
-                    return send(200, new JSONObject().put("users", users).put("me", meNow != null ? meNow : new JSONObject().put("name", "Rahul").put("target", target)));
+                    return send(200, new JSONObject().put("users", users).put("live", "e.5").put("me", meNow != null ? meNow : new JSONObject().put("name", "Rahul").put("target", target)));
                 }
                 case "/api/messages": {
                     JSONArray m = new JSONArray();
+                    if (partFirst && query.contains("fast=1")) return send(200, new JSONObject().put("chatId", "111").put("part", true).put("messages", m.put(new JSONObject().put("id", 3).put("direction", "in").put("text", "Only the last one").put("fileId", "").put("time", iso(now - 60000)).put("status", "received"))));
                     m.put(new JSONObject().put("id", 1).put("direction", "bot").put("text", "Apka Bonus Ready Hai ‼️").put("fileId", "").put("time", iso(now - 600000)).put("status", "sent"));
                     m.put(new JSONObject().put("id", 2).put("direction", "in").put("text", "").put("fileId", "FILE1").put("time", iso(now - 300000)).put("status", "received"));
                     m.put(new JSONObject().put("id", 3).put("direction", "in").put("text", "UPI: ravi@ybl").put("fileId", "").put("time", iso(now - 60000)).put("status", "received"));
@@ -197,6 +200,13 @@ class FakeServer {
                     return send(200, st);
                 }
                 case "/api/photo": { if (query != null) return new MockResponse().setResponseCode(200).setHeader("Content-Type", "image/jpeg").setBody(new okio.Buffer().write(photo())); if (method.equals("POST")) photoCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("photos", new JSONObject().put("rahul", "1").put("@admin", "2"))); }
+                case "/api/live": {
+                    if (!liveOn) return send(404, new JSONObject().put("error", "not found"));
+                    boolean chat = query.contains("chatId=");
+                    JSONObject j = (chat ? liveChat : liveList).poll(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (j != null) return send(200, j);
+                    return send(200, chat ? new JSONObject().put("same", true) : new JSONObject().put("live", url.queryParameter("since")).put("users", new JSONArray()).put("gone", new JSONArray()).put("meSig", "x"));
+                }
                 case "/api/chats": {
                     chatCalls.add(query);
                     JSONObject c = new JSONObject();

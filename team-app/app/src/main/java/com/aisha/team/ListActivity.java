@@ -77,7 +77,40 @@ public class ListActivity extends Activity {
     /** v7.5 (27 Dec 2026): cards with the waiting time, first only for the admin; v7.6: for every agent too. */
     private boolean cards; private String appKey = ""; private final java.util.Map<String, TextView> appChips = new java.util.LinkedHashMap<>();
     private View filterBox; private TextView what; private LinearLayout infoRow; private long drawn;
-    private final Runnable tick = new Runnable() { public void run() { if (cards && System.currentTimeMillis() - drawn > 20000) { drawn = System.currentTimeMillis(); adapter.notifyDataSetChanged(); } load(); Api.MAIN.postDelayed(this, 4000); } };
+    private final Runnable tick = new Runnable() { public void run() { if (cards && System.currentTimeMillis() - drawn > 20000) { drawn = System.currentTimeMillis(); adapter.notifyDataSetChanged(); } if (live == null || !live.works || System.currentTimeMillis() - loadedAt > 60000) load(); Api.MAIN.postDelayed(this, 4000); } };
+    // v7.7 (28 Dec 2026): only the chats that changed, the moment they change. The whole list is read again once a minute.
+    private long loadedAt; private Api.Live live;
+    private volatile String since = "", meSig = ""; private final Object raw0 = new Object();
+    private List<User> raw = new ArrayList<>(); // the list exactly as the server said it
+    private void listen() {
+        if (!BuildConfig.IS_AAROHI) return;
+        live = new Api.Live(this) {
+            private String from = "";
+            String path() { from = since; return from.isEmpty() ? "" : "/api/live?since=" + Api.enc(from) + "&me=" + meSig + "&bonusOnly=1" + (asMember == null ? "" : "&as=" + android.net.Uri.encode(asMember)); }
+            void got(JSONObject j) {
+                if (j.optBoolean("reset")) { synchronized (raw0) { since = ""; } Api.MAIN.post(() -> { if (!isFinishing()) { loading = false; load(); } }); return; }
+                final List<User> l = parse(j); final java.util.Set<String> out = new java.util.HashSet<>();
+                JSONArray g = j.optJSONArray("gone"); for (int i = 0; g != null && i < g.length(); i++) out.add(g.optString(i));
+                final JSONObject me = j.optJSONObject("me");
+                // The whole list came in between: this answer belongs to the older one, ask again from there.
+                synchronized (raw0) { if (!since.equals(from)) return; since = j.optString("live"); }
+                meSig = j.optString("meSig");
+                Api.MAIN.post(() -> { if (!isFinishing()) change(l, out, me); });
+            }
+            void refused() { Api.MAIN.post(() -> { if (!isFinishing()) load(); }); }
+        };
+    }
+    private void change(List<User> l, java.util.Set<String> out, JSONObject me) {
+        if (me != null) { if (me.has("target")) target = me.optInt("target", 0); paintMine(me); }
+        boolean known = false;
+        if (l.isEmpty()) for (User u : raw) if (out.contains(u.id)) { known = true; break; }
+        if (l.isEmpty() && !known) return; // only other agents' users
+        for (User u : l) out.add(u.id);
+        List<User> next = new ArrayList<>(raw.size() + l.size());
+        next.addAll(l); for (User u : raw) if (!out.contains(u.id)) next.add(u);
+        raw = next; lastText = "";
+        showUsers(new ArrayList<>(next), false);
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -239,9 +272,9 @@ public class ListActivity extends Activity {
             if (sent != null && (Long) sent[0] > u.lastTime) { u.lastTime = (Long) sent[0]; u.preview = "You: " + sent[1]; u.unread = 0; moved = true; }
         }
         if (moved) { java.util.Collections.sort(all, (x, y) -> Long.compare(y.lastTime, x.lastTime)); filter(); }
-        Api.MAIN.removeCallbacks(tick); tick.run();
+        Api.MAIN.removeCallbacks(tick); if (live == null) listen(); loadedAt = 0; tick.run(); if (live != null) live.start();
     }
-    @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(preloadRun); }
+    @Override protected void onPause() { super.onPause(); if (live != null) live.stop(); Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(preloadRun); }
 
     private LinearLayout nameRow() {
         LinearLayout r = new LinearLayout(this);
@@ -335,7 +368,8 @@ public class ListActivity extends Activity {
         Api.work(this, path, j -> {
             JSONObject me = j.optJSONObject("me");
             Loaded l = new Loaded(); l.target = me == null ? -1 : me.optInt("target", 0); l.me = me;
-            j.remove("serverTime"); j.remove("readAt");
+            l.live = j.optString("live");
+            j.remove("serverTime"); j.remove("readAt"); j.remove("live");
             l.text = j.toString();
             if (l.text.equals(before)) return l;
             if (asMember == null) Api.saveList(app, l.text);
@@ -348,7 +382,9 @@ public class ListActivity extends Activity {
                 if (refresh != null) refresh.done(true);
                 if (l.target >= 0) target = l.target;
                 paintMine(l.me);
-                if (l.users == null) { filterStatus(); return; }
+                loadedAt = System.currentTimeMillis();
+                if (l.users == null) { filterStatus(); synchronized (raw0) { if (since.isEmpty()) since = l.live; } return; }
+                synchronized (raw0) { since = l.live; } raw = new ArrayList<>(l.users);
                 lastText = l.text;
                 showUsers(l.users, false);
             }
@@ -361,7 +397,7 @@ public class ListActivity extends Activity {
             }
         });
     }
-    private static class Loaded { String text; List<User> users; int target; JSONObject me; }
+    private static class Loaded { String text, live = ""; List<User> users; int target; JSONObject me; }
     private void filterStatus() { if (status.getText().toString().startsWith("Could not load") || status.getText().toString().startsWith("Load nahi")) filter(); }
 
     private void showUsers(List<User> l, boolean saved) {

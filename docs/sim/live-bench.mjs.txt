@@ -1,0 +1,26 @@
+import crypto from "node:crypto";
+const base=process.env.B, fake=process.env.F, NEW=process.env.NEW==="1", sec="s";
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256",sec).update(p).digest("base64url")};
+const get=async(p,who,o={})=>{const t=Date.now(),r=await fetch(base+p,{...o,headers:{Cookie:"aarohi_admin_session="+who,...(o.headers||{})}});const j=await r.json();return{ms:Date.now()-t,j,s:r.status}};
+const R=tok("member","Rahul"),A=tok("master","Admin"),sleep=ms=>new Promise(r=>setTimeout(r,ms)),med=l=>[...l].sort((a,b)=>a-b)[l.length>>1];
+let c=await get("/api/tq?warm=1","");console.log("cold",c.ms,JSON.stringify(c.j));
+await fetch(fake+"/stat");
+// list
+let l=[];for(let i=0;i<6;i++){l.push((await get("/api/tq?bonusOnly=1",R)).ms);await sleep(4000)}console.log("list ms",l,"median",med(l));
+const full=(await get("/api/tq?bonusOnly=1",R)).j;console.log("users",full.users.length,full.users.every(u=>!u.assignedTo||u.assignedTo==="Rahul"));
+// open chats never opened before
+l=[];let l2=[];for(let i=0;i<10;i++){let n=101+i*60;while(n%7===0)n+=2;const id=100000+n;const a=await get("/api/messages?chatId="+id+(NEW?"&fast=1":""),R);l.push(a.ms);if(!a.j.messages?.length)throw new Error("empty "+JSON.stringify(a.j));l2.push((await get("/api/messages?chatId="+id,R)).ms);if(NEW)l2[l2.length-1]=(await get("/api/messages?chatId="+id,R)).ms}console.log("open first ms",med(l),l,"again",med(l2),l2);
+// receive in the open chat and in the list: phone behaviour of each version
+const id="100061";let got=[],gl=[],stop=false,known=0;
+const chat=async()=>{let j=(await get("/api/messages?chatId="+id,R)).j;known=Math.max(...j.messages.map(m=>m.id));const see=j=>{for(const m of j.messages||[])if(/^T\d+/.test(m.text)&&m.direction==="in"&&!got[+m.text.split(":")[0].slice(1)])got[+m.text.split(":")[0].slice(1)]=Date.now()-Number(m.text.split(":")[1]);if(j.messages)known=Math.max(...j.messages.map(m=>m.id))};
+ while(!stop){if(NEW)see((await get(`/api/live?chatId=${id}&after=${known}`,R)).j);else{await sleep(3000);see((await get("/api/messages?chatId="+id,R)).j)}}};
+const list=async(who,arr)=>{let j=(await get("/api/tq?bonusOnly=1",who)).j,mark=j.live,me="";const see=j=>{const u=(j.users||[]).find(u=>u.id===id);if(u&&/^T\d+/.test(u.last?.text||"")&&u.last.direction==="in"){const k=+u.last.text.split(":")[0].slice(1);arr[k]??=Date.now()-Number(u.last.text.split(":")[1])}};
+ while(!stop){if(NEW){const x=(await get(`/api/live?since=${mark}&me=${me}&bonusOnly=1`,who)).j;if(x.reset){console.log("RESET");j=(await get("/api/tq?bonusOnly=1",who)).j;mark=j.live;continue}mark=x.live;me=x.meSig;see(x)}else{await sleep(4000);see((await get("/api/tq?bonusOnly=1",who)).j)}}};
+let ga=[];const runs=[chat(),list(R,gl),list(A,ga)];await sleep(3000);await fetch(fake+"/stat");const t0=Date.now();
+for(let k=0;k<12;k++){await fetch(`${fake}/in?c=${id}&t=T${k}:${Date.now()}`);await sleep(4300+Math.random()*1500)}
+const st=await(await fetch(fake+"/stat")).json();console.log("receive chat ms median",med(got),got,"\nlist agent",med(gl.filter(x=>x)),gl,"\nlist admin",med(ga.filter(x=>x)),ga);console.log("n8n reads per min",Math.round(st.n/((Date.now()-t0)/60000)),st.by);
+// reply
+l=[];for(let i=0;i<5;i++){const r=await get("/api/manual-reply",R,{method:"POST",body:JSON.stringify({chatId:id,text:"hello "+i}),headers:{"Content-Type":"application/json"}});if(!r.j.sent)throw new Error(JSON.stringify(r.j));l.push(r.ms)}console.log("reply ms",med(l),l);
+// moved to another agent: refused and out of the list
+await fetch(`${fake}/own?c=100065&a=Abhay`);await sleep(NEW?2500:5000);const x=await get("/api/messages?chatId=100065",R);console.log("moved chat",x.s,x.j.error,(await get("/api/tq?bonusOnly=1",R)).j.users.some(u=>u.id==="100065"));
+stop=true;process.exit(0);
