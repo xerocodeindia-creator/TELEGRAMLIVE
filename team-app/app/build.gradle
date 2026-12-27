@@ -57,7 +57,8 @@ android {
             // v7.1 (versionCode 36, 26 Dec 2026): a new member needs only a name; one training ID with one tap.
             // v7.2 (versionCode 37, 26 Dec 2026): OpenAI credit over = alarm on the admin phone that rings until he opens the app.
             // v7.3 (versionCode 38, 27 Dec 2026): home with the App Layers graph, buttons in four groups, small member cards with a live graph (tap = everything), praise, Team IDs: Edit and delete.
-            versionCode 38; versionName "7.3"
+            // v7.4 (versionCode 39, 27 Dec 2026): black and gold leaderboard screen: podium, Today / Week / Month, team total, own Excel.
+            versionCode 39; versionName "7.4"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'
