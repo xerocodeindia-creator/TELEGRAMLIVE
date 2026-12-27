@@ -25,6 +25,12 @@ export async function saveDuty(v: Duty, by: string) {
   await upsertByClientId(REVENUE_TABLE, "duty", { value: JSON.stringify(d), updated_by: by });
   return (g.__duty = d);
 }
+/** v7.3: his ID was deleted, so no day waits for him any more. */
+export async function dropFromDuty(name: string, by: string) {
+  const d = await getDuty(), k = name.trim().toLowerCase();
+  if (!Object.values(d.days).some(l => l.some(x => x.toLowerCase() === k))) return;
+  await saveDuty({ ...d, days: Object.fromEntries(Object.entries(d.days).map(([day, l]) => [day, l.filter(x => x.toLowerCase() !== k)])) }, by);
+}
 export const works = (d: Duty, day: string, name: string) => (d.days[day] || []).some(x => x.toLowerCase() === name.trim().toLowerCase());
 /** What one agent's phone needs: today and tomorrow. */
 export async function dutyFor(name: string, now = Date.now()) {

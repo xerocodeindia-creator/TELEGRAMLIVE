@@ -66,6 +66,7 @@ class FakeServer {
     final java.util.List<JSONObject> photoCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<String> chatCalls = new java.util.concurrent.CopyOnWriteArrayList<>(), compareCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile long creditAt; // v7.2
+    final java.util.List<JSONObject> praiseCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     JSONObject alertSet = new JSONObject();
     volatile JSONObject meNow; final java.util.List<JSONObject> v68 = new java.util.concurrent.CopyOnWriteArrayList<>(); String breakState = "";
     JSONObject duty() throws Exception { long t = System.currentTimeMillis(); JSONObject d = new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(t), true).put(Ui.day(t + 86400000L), false)); if (!breakState.isEmpty()) d.put("break", new JSONObject().put("status", breakState).put("mins", 30).put("asked", 1000L).put("asked", t - 60000).put("until", breakState.equals("accepted") ? t + 1800000L : 0)); return d; }
@@ -76,6 +77,17 @@ class FakeServer {
     private static byte[] photo() {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(0xFFCC7722);
         java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, o); return o.toByteArray();
+    }
+    /** v7.3: accounts of each app added up in 48 steps from midnight till now. */
+    JSONObject graph(String[] n, int[] all) throws Exception {
+        long a = Ui.parse(Ui.day(now) + "T00:00:00Z") - 19800000L; JSONArray l = new JSONArray();
+        for (int i = 0; i < n.length; i++) if (all[i] > 0) { JSONArray v = new JSONArray(); for (int k = 0; k <= 48; k++) v.put((int) Math.round(all[i] * Math.pow(k / 48.0, 2.1 + i * .3))); l.put(new JSONObject().put("app", n[i]).put("v", v)); }
+        return new JSONObject().put("from", a).put("to", Math.max(now, a + 3600000L)).put("apps", l);
+    }
+    boolean big; JSONObject liveNow; // more agents for the pictures
+    JSONObject live() throws Exception {
+        if (liveNow != null) return liveNow;
+        return new JSONObject().put("rahul", o("online", true, "made", 50, "waiting", 7, "reply", 360000L, "wallet", 620, "low", false, "last", now - 720000L, "hour", 4, "hot", true, "eta", now + 1000L, "line", new JSONArray("[0,0,0,1,1,1,2]"))).put("ashu", o("online", false, "made", 0, "waiting", 0, "reply", 1440000L, "wallet", 40, "low", true, "last", now - 6300000L, "hour", 0, "line", new JSONArray("[0,0,1,1,1,1,1]")));
     }
     String base() { return "http://127.0.0.1:" + http.getPort(); }
     void stop() { try { http.shutdown(); } catch (Exception ignored) { } }
@@ -150,7 +162,24 @@ class FakeServer {
                     st.put("daily", days).put("goal", goal).put("leadsWithPhone", 22);
                     st.getJSONArray("members").getJSONObject(0).put("given", 64).put("replied", 41);
                     st.getJSONArray("members").getJSONObject(1).put("given", 46).put("replied", 14);
+                    // v7.3: every campaign by its own name, yesterday till now, online and money of today
+                    java.util.function.BiFunction<String, int[], JSONObject> ap = (k, x) -> { try { return n3.apply(x).put("key", k); } catch (Exception e) { return null; } };
+                    st.getJSONArray("members").getJSONObject(0).put("yesterdayDone", 0).put("apps", new JSONArray().put(ap.apply("angel", new int[]{ 9, 7, 1 })).put(ap.apply("choice", new int[]{ 32, 21, 2 })).put(ap.apply("5paisa", new int[3])));
+                    st.getJSONArray("members").getJSONObject(1).put("yesterdayDone", 3).put("apps", new JSONArray().put(ap.apply("angel", new int[]{ 40, 30, 2 })).put(ap.apply("choice", new int[]{ 26, 20, 4 })).put(ap.apply("5paisa", new int[3])));
                     st.put("leadsOpened", 9).put("msgApps", new JSONObject().put("angel", new JSONObject().put("sent", 78).put("replied", 33).put("notInt", 3)).put("choice", new JSONObject().put("sent", 54).put("replied", 21).put("notInt", 2)).put("5paisa", new JSONObject().put("sent", 20).put("replied", 8).put("notInt", 1)));
+                    st.put("graph", graph(new String[]{ "Choice FinX", "Angel One", "Upstox" }, new int[]{ 12, 5, 0 }));
+                    if (big) {
+                        st.put("leads", 2140).put("leadsWithPhone", 1240).put("leadsOpened", 410);
+                        st.put("accounts", new JSONObject().put("total", 742).put("byApp", new JSONObject().put("Choice FinX", 310).put("Angel One", 230).put("5paisa", 180).put("Upstox", 22)).put("liveApp", "5paisa").put("apps", new JSONArray().put("Angel One").put("Choice FinX").put("5paisa").put("Upstox")));
+                        st.put("graph", graph(new String[]{ "Angel One", "Choice FinX", "5paisa", "Upstox" }, new int[]{ 230, 310, 180, 22 }));
+                        JSONArray ms = new JSONArray(); Object[][] mm = { { "Abhay Thakur", 52, 50, 43, 64, 96, 71, 24, 21, 3, 30, 24, 2, 9, 7, 1 }, { "Rahul", 14, 40, 11, 52, 60, 33, 8, 5, 1, 12, 9, 4, 0, 0, 0 }, { "Prince", 9, 30, 13, 31, 40, 20, 6, 4, 1, 5, 3, 1, 3, 2, 0 }, { "Ansh", 6, 20, 5, 18, 25, 12, 3, 2, 1, 4, 3, 1, 1, 1, 0 }, { "Ashu", 3, 15, 4, 12, 15, 7, 2, 1, 0, 2, 2, 1, 0, 0, 0 } };
+                        liveNow = new JSONObject(); String[] lines = { "[0,1,3,6,9,14,19,25,32,38,44,49,52]", "[0,0,1,1,2,3,4,5,6,8,10,12,14]", "[0,1,2,3,4,5,6,7,8,8,9,9,9]", "[0,0,0,1,1,2,2,3,4,4,5,5,6]", "[0,0,0,0,1,1,1,1,2,2,2,3,3]" };
+                        Object[][] lv = { { 1300, 3, 180000L, 1240, false, 240000L, 2, true }, { 350, 7, 360000L, 620, false, 720000L, 9, true }, { 225, 12, 1440000L, 40, true, 6300000L, 0, false }, { 150, 0, 420000L, 510, false, 1200000L, 1, true }, { 75, 2, 540000L, 300, false, 2280000L, 1, true } };
+                        for (int i = 0; i < mm.length; i++) { Object[] x = mm[i]; String nm = (String) x[0];
+                            ms.put(o("name", nm, "todayDone", x[1], "target", x[2], "yesterdayDone", x[3], "assigned", x[4], "given", x[5], "replied", x[6], "won", (int) x[6] / 2 - i, "apps", new JSONArray().put(o("key", "angel", "payment", x[7], "done", x[8], "notInt", x[9])).put(o("key", "choice", "payment", x[10], "done", x[11], "notInt", x[12])).put(o("key", "5paisa", "payment", x[13], "done", x[14], "notInt", x[15])), "byApp", o("angel", o("payment", x[7], "done", x[8], "notInt", x[9]), "choice", o("payment", x[10], "done", x[11], "notInt", x[12]), "other", o("payment", x[13], "done", x[14], "notInt", x[15]))));
+                            JSONObject y = o("made", lv[i][0], "waiting", lv[i][1], "reply", lv[i][2], "wallet", lv[i][3], "low", lv[i][4], "last", now - (long) lv[i][5], "hour", lv[i][6], "online", lv[i][7], "line", new JSONArray(lines[i])); if (i == 0) y.put("doneAt", now - 3000000L); if (i == 1) y.put("hot", true).put("eta", now + 6000000L); if (i == 2) y.put("only", 16); liveNow.put(nm.toLowerCase(), y); }
+                        st.put("members", ms);
+                    }
                     if (String.valueOf(query).contains("range=all")) {
                         JSONObject all = new JSONObject();
                         String[] ks = { "today", "yesterday", "7d", "month" };
@@ -158,10 +187,10 @@ class FakeServer {
                             JSONObject o = new JSONObject(st.toString());
                             String to = Ui.day(System.currentTimeMillis() - (k.equals("yesterday") ? 86400000L : 0));
                             o.put("range", new JSONObject().put("label", k).put("from", k.equals("7d") ? Ui.day(System.currentTimeMillis() - 6 * 86400000L) : k.equals("month") ? to.substring(0, 8) + "01" : to).put("to", to));
-                            if (k.equals("yesterday")) o.getJSONArray("members").getJSONObject(0).getJSONObject("byApp").getJSONObject("choice").put("done", 93);
+                            if (k.equals("yesterday") && !big) o.getJSONArray("members").getJSONObject(0).getJSONArray("apps").getJSONObject(1).put("done", 93);
                             all.put(k, o);
                         }
-                        return send(200, new JSONObject().put("all", all).put("online", 1).put("goal", goal).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("pace", new JSONObject().put("at", now).put("expected", 790).put("today", new JSONObject().put("accounts", 17)).put("yesterday", new JSONObject().put("accounts", 407))));
+                        return send(200, new JSONObject().put("all", all).put("live", live()).put("online", 1).put("goal", goal).put("photos", new JSONObject().put("rahul", "1").put("@admin", "2")).put("pace", new JSONObject().put("at", now).put("hour", big ? 62 : 6).put("expected", big ? 1120 : 790).put("today", new JSONObject().put("accounts", 17)).put("yesterday", new JSONObject().put("accounts", big ? 690 : 407))));
                     }
                     return send(200, st);
                 }
@@ -220,6 +249,7 @@ class FakeServer {
                     for (int i = 0; i < 3; i++) d.put(new JSONObject().put("day", Ui.day(now - i * 86400000L)).put("accounts", n[i][0]).put("leads", n[i][1]).put("people", n[i][2]).put("full", n[i][3]).put("byApp", new JSONObject().put("Angel One", n[i][0] / 2).put("Choice FinX", n[i][0] / 3)));
                     return send(200, new JSONObject().put("at", (17 * 60 + 5) * 60000L).put("days", d));
                 }
+                case "/api/admin/praise": praiseCalls.add(new JSONObject(body)); return send(200, o("ok", true));
                 case "/api/admin/transfers": return send(200, new JSONObject().put("transfers", new JSONArray().put(new JSONObject().put("at", iso(now - 600000)).put("from", "Rahul").put("to", "Ashu").put("chats", 12).put("names", "Ravi, Anu, Sofiya").put("by", "Ashu")).put(new JSONObject().put("at", iso(now - 86400000L)).put("from", "").put("to", "Rahul").put("chats", 30).put("names", "Mohit").put("by", "Ashu"))));
                 case "/api/admin/bonus": {
                     JSONObject b = new JSONObject(body); bonusCalls.add(b);
@@ -261,7 +291,7 @@ class FakeServer {
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/send-photo": sentPhotos.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/admin/accounts": {
-                    if (method.equals("POST")) { JSONObject b = new JSONObject(body); accountCalls.add(b); if (b.optString("name").equals("Taken")) return send(400, new JSONObject().put("error", "A member with this name already has an ID")); if (b.optString("action").equals("create")) accounts.put(new JSONObject().put("id", b.getString("id").isEmpty() ? b.getString("name").toLowerCase() : b.getString("id")).put("name", b.getString("name")).put("active", true)); }
+                    if (method.equals("POST")) { JSONObject b = new JSONObject(body); accountCalls.add(b); if (b.optString("action").equals("delete")) { if (!b.optString("code").equals("0000")) return send(422, o("error", "Wrong password")); JSONArray left = new JSONArray(); for (int i = 0; i < accounts.length(); i++) if (!accounts.getJSONObject(i).getString("id").equals(b.getString("id"))) left.put(accounts.get(i)); while (accounts.length() > 0) accounts.remove(0); for (int i = 0; i < left.length(); i++) accounts.put(left.get(i)); return send(200, o("ok", true, "moved", 52, "to", b.optString("to"), "accounts", accounts)); } if (b.optString("name").equals("Taken")) return send(400, new JSONObject().put("error", "A member with this name already has an ID")); if (b.optString("action").equals("create")) accounts.put(new JSONObject().put("id", b.getString("id").isEmpty() ? b.getString("name").toLowerCase() : b.getString("id")).put("name", b.getString("name")).put("active", true)); }
                     return send(200, new JSONObject().put("ok", true).put("login", method.equals("POST") ? new JSONObject().put("id", "newid").put("name", "New").put("password", "abcd2345").put("link", "https://x") : null).put("accounts", accounts));
                 }
                 case "/api/admin/trade-messages": {

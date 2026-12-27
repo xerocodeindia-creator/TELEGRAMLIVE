@@ -41,7 +41,7 @@ public class ShotTest {
     private static void idle(int n) throws Exception { for (int i = 0; i < n; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); } }
 
     private static void login(FakeServer server, Context ctx) {
-        Api.BASE = server.base(); Api.clearSession(ctx);
+        Api.BASE = server.base(); Api.clearSession(ctx); MemberCard.forget(); Layers.forget();
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().clear().putString("cookie", FakeServer.TOKEN).putInt("auth_v", 2).putString("role", "master").putString("member", "Ashish").apply();
     }
     private static Intent next(android.app.Activity a) { Intent i = Shadows.shadowOf(a).getNextStartedActivity(); while (i != null && i.getComponent() == null) i = Shadows.shadowOf(a).getNextStartedActivity(); return i; }
@@ -55,9 +55,10 @@ public class ShotTest {
         org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         AdminActivity a = ac.get(); View r = a.getWindow().getDecorView(); idle(30);
         assertEquals("one request brings all four ranges", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
-        for (String t : new String[]{ "Account open", " / 700", "Yesterday till", "407", "Expected till 12 AM", "790", "Today account opening journey", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Quick actions", "Transfer chats", "Messages", "Leaderboard", "Give users", "Open users", "All apps", "Live" }) assertNotNull(t, find(r, t));
+        for (String t : new String[]{ "Account open", " / 700", "Yesterday till now", "407", "Expected by 12 AM", "790", "Last hour", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Chats", "Team", "Time", "Money", "Transfer", "Messages", "Agents", "Team IDs", "Duty", "Breaks", "Wallet", "Earnings", "Leaderboard", "Give users", "●  LIVE", "Open  ⌄", "₹40 low", "Reply 24 min" }) assertNotNull(t, find(r, t));
         assertNull("removed", find(r, "Accounts by task")); assertNull(find(r, "Excel report")); assertNull("only live apps", find(r, "Bajaj"));
-        assertTrue(count(r, "Funds") == 2 && count(r, "Done") == 2);
+        assertNotNull(desc(r, "Graph: 17 accounts, Angel 5, Choice 12")); assertNotNull(desc(r, "7 users wait for Rahul")); assertNotNull(find(r, "\uD83D\uDD25 HOT"));
+        assertEquals("small cards first", 0, count(r, "Funds"));
         idle(40); assertEquals("water and clock do not ask the server", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         // Ashu 30 + 20 = 50 trades is first, Rahul 7 + 21 = 28.
         java.util.List<String> texts = new java.util.ArrayList<>(); for (TextView t : tv(r)) texts.add(t.getText().toString());
@@ -65,17 +66,29 @@ public class ShotTest {
         String out = System.getenv("SHOT_DIR");
         if (out != null) {
             v0(r, 720, 1500, out + "/admin.png");
-            View col = (View) find(r, "Hi, ").getParent().getParent().getParent();
+            View col = (View) find(r, "Ashish").getParent().getParent().getParent();
             col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             v0(r, 720, col.getMeasuredHeight(), out + "/admin_full.png");
         }
-        find(r, "50").performClick();
+        // a tap opens the whole card, the others stay small
+        assertNotNull(desc(r, "Trades of today: 2"));
+        desc(r, "Open Rahul").performClick(); idle(2); assertEquals(1, count(r, "Funds")); assertNotNull(find(r, "By ")); assertNotNull(desc(r, "Reply 6 min")); assertNotNull(desc(r, "Wallet ₹620"));
+        desc(r, "Open Ashu").performClick(); idle(2);
+        assertTrue(count(r, "Funds") == 2 && count(r, "Done") == 2);
+        desc(r, "Praise Rahul").performClick(); idle(12); assertEquals("Rahul", server.praiseCalls.get(0).getString("name"));
+        desc(r, "More for Rahul").performClick(); idle(2); assertNotNull(dialog()); dialog().dismiss();
+        texts.clear(); for (TextView t : tv(r)) texts.add(t.getText().toString());
+        // v7.3 member card: target meter, yesterday, rank, online, money, 5paisa by its own name.
+        for (String t : new String[]{ "40%", "3 to go", "trades", "Given", "Replied" }) assertNotNull(t, find(r, t));
+        assertNotNull(desc(r, "Ashu rank 1")); assertNotNull(desc(r, "Rahul rank 2")); assertNotNull(desc(r, "Rahul is online")); assertNotNull(desc(r, "Ashu is offline"));
+        assertTrue(texts.toString(), texts.contains("2 of 5  ▲2")); assertTrue(texts.contains("1 trade  ▼2"));
+        for (TextView t : tv(r)) if (t.getText().toString().equals("50") && t.hasOnClickListeners()) { t.performClick(); break; }
         Intent li = next(a); assertEquals("member:Ashu:done", li.getStringExtra("key")); assertEquals("range=today", li.getStringExtra("query"));
         // The page dates move everything; a list opened then has the same dates.
         find(r, "Yesterday").performClick(); idle(3);
-        assertNull("only today has a forecast", find(r, "Expected till"));
+        assertNull("only today has a forecast", find(r, "Expected by"));
         find(r, "93").performClick();
-        li = next(a); assertEquals("range=yesterday", li.getStringExtra("query")); assertEquals("member:Rahul:done:choice", li.getStringExtra("key"));
+        li = next(a); assertEquals("range=yesterday", li.getStringExtra("query")); assertEquals("member:Rahul:done:=choice", li.getStringExtra("key"));
         find(r, "78").performClick(); assertEquals("msg:sent:angel", next(a).getStringExtra("key"));
         find(r, "Today").performClick(); idle(3);
         desc(r, "Alerts").performClick(); assertEquals("alerts", next(a).getStringExtra("mode"));
@@ -149,6 +162,46 @@ public class ShotTest {
         assertNull("once is enough", find(r, "Make a training ID"));
         find(r, "+  Add new member").performClick(); idle(3); List<EditText> ef = new ArrayList<>(); edits(dialog().getWindow().getDecorView(), ef); ef.get(0).setText("Taken"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertNotNull(find(dialog().getWindow().getDecorView(), "A member with this name already has an ID")); ef.clear(); edits(dialog().getWindow().getDecorView(), ef); assertEquals("Taken", ef.get(0).getText().toString());
+    }
+
+    private static View sheet() { return org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView(); }
+    private static void code(String c) { for (char x : c.toCharArray()) desc(sheet(), "Digit " + x).performClick(); }
+    /** v7.3: Edit, Delete, who gets the users, the four digits. A wrong code deletes nothing. */
+    @Test public void deleteId() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        FakeServer server = new FakeServer(); login(server, ctx); String out = System.getenv("SHOT_DIR");
+        String[][] l = { { "abhay01", "Abhay Thakur", "64", "1" }, { "rahul01", "Rahul", "52", "1" }, { "prince01", "Prince", "31", "1" }, { "ashu", "Ashu", "0", "0" }, { "training", "Training", "0", "1" } };
+        for (String[] x : l) server.accounts.put(new JSONObject().put("id", x[0]).put("name", x[1]).put("open", Integer.parseInt(x[2])).put("active", x[3].equals("1")));
+        TeamActivity t = Robolectric.buildActivity(TeamActivity.class, new Intent(ctx, TeamActivity.class).putExtra("mode", "ids")).setup().get(); View r = t.getWindow().getDecorView(); idle(25);
+        assertNotNull(find(r, "ID: rahul01  ·  52 open users")); assertNull(desc(r, "Delete Rahul")); if (out != null) v0(r, 720, 1280, out + "/del1.png");
+        find(r, "Edit").performClick(); idle(2); if (out != null) v0(r, 720, 1280, out + "/del2.png");
+        desc(r, "Delete Rahul").performClick(); idle(3);
+        assertNotNull(find(sheet(), "Delete Rahul's ID?")); assertNotNull(find(sheet(), "52 open users go to")); assertNotNull("the one with the fewest, never one that is off", find(sheet(), "Prince  ▾")); if (out != null) v0(sheet(), 720, 860, out + "/del3.png");
+        desc(sheet(), "Who gets the users").performClick(); idle(2); assertEquals("not himself, not Training, not an ID that is off", 2, dialog().getListView().getAdapter().getCount()); dialog().getListView().performItemClick(null, 1, 1); idle(2);
+        View sh = find(sheet(), "Yes, delete") != null ? sheet() : null; if (sh == null) for (android.app.Dialog d : org.robolectric.shadows.ShadowDialog.getShownDialogs()) if (find(d.getWindow().getDecorView(), "Yes, delete") != null) sh = d.getWindow().getDecorView();
+        assertNotNull(find(sh, "Abhay Thakur  ▾")); find(sh, "Yes, delete").performClick(); idle(3);
+        code("123"); if (out != null) v0(sheet(), 720, 900, out + "/del4.png"); code("4"); idle(20);
+        assertNotNull(find(sheet(), "Wrong password. Try again.")); assertEquals(5, server.accounts.length()); if (out != null) v0(sheet(), 720, 900, out + "/del5.png");
+        code("0000"); idle(20);
+        JSONObject c = server.accountCalls.get(server.accountCalls.size() - 1); assertEquals("rahul01", c.getString("id")); assertEquals("Abhay Thakur", c.getString("to")); assertEquals("0000", c.getString("code"));
+        assertNotNull(find(r, "Rahul's ID deleted")); assertNotNull(find(r, "52 open users moved to Abhay Thakur")); assertNull(desc(r, "Delete Rahul")); if (out != null) v0(r, 720, 1280, out + "/del6.png");
+        desc(r, "Delete Training").performClick(); idle(2); assertNull("a training ID has no users", desc(sheet(), "Who gets the users"));
+    }
+
+    /** v7.3: the pictures he looks at, with full numbers, on a usual phone. */
+    @Test @Config(sdk = 34, qualifiers = "w411dp-h914dp-xhdpi") public void newHome() throws Exception {
+        String out = System.getenv("SHOT_DIR"); if (out == null || !BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); login(server, ctx); server.goal = 1000; server.big = true;
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); View r = a.getWindow().getDecorView(); idle(90);
+        v0(r, 822, 1828, out + "/n1.png");
+        View col = (View) find(r, "Hi, ").getParent().getParent().getParent();
+        int[] w = { 822 }; for (int k = 0; k < 2; k++) {
+            if (k == 1) { desc(r, "Open Rahul").performClick(); desc(r, "Open Abhay Thakur").performClick(); idle(3); }
+            col.measure(View.MeasureSpec.makeMeasureSpec(w[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, w[0], col.getMeasuredHeight(), out + (k == 0 ? "/n2.png" : "/n3.png"));
+        }
+        desc(r, "Close Rahul").performClick(); desc(r, "Close Abhay Thakur").performClick();
+        find(r, "Month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
     }
 
     /** v5.0: an open list says which one it is and downloads exactly itself. */
@@ -472,10 +525,10 @@ public class ShotTest {
     @Test public void noConnection() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); login(server, ctx); String base = Api.BASE;
-        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); idle(25); View r = a.getWindow().getDecorView(); assertNotNull(find(r, "Live"));
-        try { Api.BASE = "http://127.0.0.1:1"; desc(r, "Refresh").performClick(); idle(40); assertNotNull(find(r, Api.NO_NET + ". Trying again.\nOld numbers from ")); assertNotNull(find(r, "Offline")); assertNull(find(r, "Live")); String out = System.getenv("SHOT_DIR"); if (out != null) v0(r, 720, 1200, out + "/v71_nonet.png"); }
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); idle(25); View r = a.getWindow().getDecorView(); assertNotNull(find(r, "●  LIVE"));
+        try { Api.BASE = "http://127.0.0.1:1"; desc(r, "Refresh").performClick(); idle(40); assertNotNull(find(r, Api.NO_NET + ". Trying again.\nOld numbers from ")); assertNotNull(find(r, "●  OFFLINE")); assertNull(find(r, "●  LIVE")); String out = System.getenv("SHOT_DIR"); if (out != null) v0(r, 720, 1200, out + "/v71_nonet.png"); }
         finally { Api.BASE = base; }
-        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11)); idle(25); assertNotNull(find(r, "Live")); assertNotNull(find(r, "Updated"));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11)); idle(25); assertNotNull(find(r, "●  LIVE")); assertNotNull(find(r, "Updated"));
     }
 
     /** v7.2: OpenAI credit over: rings for hours, no Stop, silent only when the admin is logged in and in the app. */

@@ -19,6 +19,9 @@ export function sharedUsers(): SharedUser[] {
   return share ? [...share.users.values()].map(u => { const to = movedTo(u.id, share.at); return to === undefined ? u : { ...u, assignedTo: to }; }) : [];
 }
 
+/** The last messages of one chat from the last read (server only). */
+export const recentRows = (id: string): Row[] => g.__chatShare?.byChat.get(id) || [];
+
 /** Same rules as opening the chat: a member gets only his own or not-given users, and no finished (Done) chat. */
 export function recentChats(ids: string[], s: Session) {
   const share = g.__chatShare, out: Record<string, { chatId: string; messages: ReturnType<typeof mapMessage>[]; part: true }> = {};

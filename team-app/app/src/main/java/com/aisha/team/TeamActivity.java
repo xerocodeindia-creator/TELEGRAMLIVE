@@ -69,6 +69,10 @@ public class TeamActivity extends Activity {
         sub = Ui.text(this, "Loading…", 13, Glass.INK2, false);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
+        if (mode.equals("ids") && BuildConfig.IS_AAROHI) { // v7.3: Edit shows Delete next to every ID
+            edit = Ui.text(this, "", 14, 0xFFFFFFFF, true); edit.setGravity(Gravity.CENTER); edit.setPadding(dp(16), dp(9), dp(16), dp(8)); edit.setOnClickListener(v -> { editing = !editing; paintEdit(); showIds(ids); });
+            top.addView(edit); paintEdit();
+        }
         root.addView(top);
         if (AdminActivity.now != null && AdminActivity.now.optJSONArray("members") != null) members = AdminActivity.now.optJSONArray("members");
         if (mode.equals("transfer")) transferShell(); else { scrollShell(); if (mode.equals("give")) giveShell(); }
@@ -140,7 +144,7 @@ public class TeamActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(14), dp(13), dp(14), dp(13));
-        c.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 20));
+        c.setBackground(new MemberCard.Back(this, 0));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10);
         list.addView(c, lp);
         return c;
@@ -152,7 +156,7 @@ public class TeamActivity extends Activity {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         TextView n = Ui.text(this, name, 16, Glass.INK, true); n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END);
-        t.addView(n); t.addView(Ui.text(this, under, 12, Glass.INK2, false));
+        t.addView(n); TextView u = Ui.text(this, under, 12, Glass.INK2, false); u.setSingleLine(true); u.setEllipsize(TextUtils.TruncateAt.END); t.addView(u);
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         return r;
     }
@@ -392,14 +396,19 @@ public class TeamActivity extends Activity {
 
     // ---------- team IDs ----------
 
+    private TextView edit; private boolean editing; private JSONArray ids;
+    private void paintEdit() { edit.setText(editing ? "Done" : "Edit"); edit.setBackground(editing ? Ui.vgrad(this, 0xFF5B92FF, 0xFF2459E8, 0, 15) : Ui.tile(this, 0xFF17244A, 0xFF35509A, 15)); }
+
     private void showIds(JSONArray arr) {
+        ids = arr;
         list.removeAllViews();
         int n = arr == null ? 0 : arr.length(), on = 0;
         for (int i = 0; i < n; i++) if (arr.optJSONObject(i).optBoolean("active")) on++;
         sub.setText(on + " active" + (n > on ? "  ·  " + (n - on) + " off" : ""));
+        if (editing) { deletable(arr, n); return; }
         TextView add = Ui.text(this, "+  Add new member", 15, 0xFFFFFFFF, true);
         add.setGravity(Gravity.CENTER); add.setPadding(dp(14), dp(14), dp(14), dp(13));
-        add.setBackground(Ui.round(Glass.ACCENT, dp(16)));
+        add.setBackground(Ui.vgrad(this, 0xFF5B92FF, 0xFF2459E8, 0, 16));
         add.setOnClickListener(v -> newId());
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.bottomMargin = dp(12);
         list.addView(add, al);
@@ -412,7 +421,7 @@ public class TeamActivity extends Activity {
             JSONObject a = arr.optJSONObject(i);
             boolean live = a.optBoolean("active");
             LinearLayout c = card();
-            LinearLayout r = who(a.optString("name"), "ID: " + a.optString("id"));
+            LinearLayout r = who(a.optString("name"), under(a));
             TextView st = Ui.text(this, live ? "Active" : "Off", 12, live ? 0xFF5BE3A8 : 0xFFFF9DBB, true);
             st.setPadding(dp(11), dp(5), dp(11), dp(4)); st.setBackground(Ui.round(live ? 0x245BE3A8 : 0x24FF9DBB, dp(12)));
             r.addView(st);
@@ -426,6 +435,118 @@ public class TeamActivity extends Activity {
             c.addView(b, bl);
         }
     }
+    private static String under(JSONObject a) { return "ID: " + a.optString("id") + (a.has("open") && !training(a) ? "  ·  " + a.optInt("open") + " open users" : ""); }
+    private static boolean training(JSONObject a) { return a.optString("name").toLowerCase(Locale.US).startsWith("training"); }
+
+    // ---------- deleting an ID (v7.3, 27 Dec 2026) ----------
+    // Edit → Delete → who gets his open users → the 4 digits → gone. The server checks the digits; his old trades and earnings stay.
+
+    private void deletable(JSONArray arr, int n) {
+        TextView tip = Ui.text(this, "Choose the ID you want to delete.", 13, Glass.INK2, false); tip.setPadding(dp(3), dp(2), 0, dp(11)); list.addView(tip);
+        for (int i = 0; i < n; i++) {
+            JSONObject a = arr.optJSONObject(i);
+            LinearLayout r = who(a.optString("name"), under(a).substring(4)), d = new LinearLayout(this);
+            d.setGravity(Gravity.CENTER_VERTICAL); d.setPadding(dp(12), dp(9), dp(14), dp(8)); d.setBackground(Ui.vgrad(this, 0xFFFF5C75, 0xFFDE2A49, 0, 13));
+            d.addView(Glass.icon(this, "trash", 0xFFFFFFFF, 16)); TextView t = Ui.text(this, "Delete", 13, 0xFFFFFFFF, true); t.setPadding(dp(5), 0, 0, 0); d.addView(t);
+            d.setContentDescription("Delete " + a.optString("name")); d.setOnClickListener(v -> sure(a));
+            r.addView(d); card().addView(r);
+        }
+    }
+    /** A sheet from the bottom of the screen. */
+    private android.app.Dialog sheet(LinearLayout b) {
+        android.app.Dialog d = new android.app.Dialog(this); d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ 0xFF1B2856, 0xFF0B1022 });
+        float q = dp(28); g.setCornerRadii(new float[]{ q, q, q, q, 0, 0, 0, 0 }); g.setStroke(dp(1), 0xFF4A67B8); b.setBackground(g);
+        b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER_HORIZONTAL); b.setPadding(dp(20), dp(20), dp(20), dp(24));
+        ScrollView sv = new ScrollView(this); sv.addView(b); d.setContentView(sv);
+        android.view.Window w = d.getWindow(); w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); w.setGravity(Gravity.BOTTOM); w.setLayout(-1, -2); w.setDimAmount(.8f);
+        return d;
+    }
+    private TextView line(LinearLayout b, String s, float size, int color, boolean bold, int below) { TextView t = Ui.text(this, s, size, color, bold); t.setGravity(Gravity.CENTER); t.setPadding(0, 0, 0, dp(below)); b.addView(t, new LinearLayout.LayoutParams(-1, -2)); return t; }
+    private void info(LinearLayout b, String l, View v) {
+        if (b.getChildCount() > 0) { View x = new View(this); x.setBackgroundColor(0x14FFFFFF); b.addView(x, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)))); }
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(dp(14), dp(11), dp(12), dp(11));
+        r.addView(Ui.text(this, l, 13, 0xFFA9B7DA, false), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(v); b.addView(r, new LinearLayout.LayoutParams(-1, -2));
+    }
+    private void sure(JSONObject a) {
+        String name = a.optString("name"); int open = a.optInt("open"); boolean users = !training(a) && (open > 0 || !a.has("open"));
+        List<JSONObject> to = new ArrayList<>();
+        for (int i = 0; ids != null && i < ids.length(); i++) { JSONObject o = ids.optJSONObject(i); if (!o.optString("id").equals(a.optString("id")) && o.optBoolean("active") && !training(o)) to.add(o); }
+        to.sort((x, y) -> x.optInt("open") - y.optInt("open")); // the one with the fewest users is suggested
+        final String[] pick = { to.isEmpty() ? "" : to.get(0).optString("name") };
+        LinearLayout b = new LinearLayout(this); android.app.Dialog d = sheet(b);
+        LinearLayout ic = new LinearLayout(this); ic.setGravity(Gravity.CENTER); ic.setBackground(Ui.tile(this, 0x22FF4D6A, 0x66FF4D6A, 30)); ic.addView(Glass.icon(this, "trash", 0xFFFF7389, 27));
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(60), dp(60)); il.bottomMargin = dp(12); b.addView(ic, il);
+        line(b, "Delete " + name + "'s ID?", 19, 0xFFFFFFFF, true, 4);
+        line(b, name + " will be logged out at once and cannot log in again. This cannot be undone.", 13, 0xFFA9B7DA, false, 14);
+        LinearLayout f = new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setBackground(Ui.tile(this, 0xFF0A1024, 0xFF26355F, 16));
+        info(f, "Login ID", Ui.text(this, a.optString("id"), 14, 0xFFFFFFFF, true));
+        if (users && !to.isEmpty()) {
+            TextView s = Ui.text(this, pick[0] + "  ▾", 13, 0xFFFFFFFF, true); s.setSingleLine(true); s.setPadding(dp(11), dp(6), dp(11), dp(5)); s.setBackground(Ui.tile(this, 0xFF1B2B59, 0xFF3B5AAE, 10)); s.setContentDescription("Who gets the users");
+            String[] n = new String[to.size()]; for (int i = 0; i < n.length; i++) n[i] = to.get(i).optString("name") + (to.get(i).has("open") ? "   (" + to.get(i).optInt("open") + " open)" : "");
+            s.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Who gets the users?").setItems(n, (x, i) -> { pick[0] = to.get(i).optString("name"); s.setText(pick[0] + "  ▾"); }).setNegativeButton("Cancel", null).show());
+            info(f, a.has("open") ? open + " open users go to" : "Open users go to", s);
+        }
+        if (!training(a)) info(f, "Old trades and earnings", Ui.text(this, "Stay saved", 14, 0xFF5BE3A8, true));
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2); fl.bottomMargin = dp(15); b.addView(f, fl);
+        LinearLayout q = new LinearLayout(this);
+        TextView no = Ui.text(this, "Cancel", 15, 0xFFFFFFFF, true), yes = Ui.text(this, "Yes, delete", 15, 0xFFFFFFFF, true);
+        for (TextView t : new TextView[]{ no, yes }) { t.setGravity(Gravity.CENTER); t.setPadding(0, dp(13), 0, dp(12)); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1); if (t == yes) l.leftMargin = dp(10); q.addView(t, l); }
+        no.setBackground(Ui.tile(this, 0xFF16244A, 0xFF2E457F, 16)); yes.setBackground(Ui.vgrad(this, 0xFFFF5C75, 0xFFDE2A49, 0, 16));
+        no.setOnClickListener(v -> d.dismiss()); yes.setOnClickListener(v -> { d.dismiss(); code(a, users ? pick[0] : ""); });
+        b.addView(q, new LinearLayout.LayoutParams(-1, -2)); d.show();
+    }
+    private void code(JSONObject a, String to) {
+        String name = a.optString("name"); LinearLayout b = new LinearLayout(this); android.app.Dialog d = sheet(b);
+        line(b, "Enter delete password", 19, 0xFFFFFFFF, true, 4);
+        TextView say = line(b, "4 digits, to delete " + name + " (" + a.optString("id") + ")", 13, 0xFFA9B7DA, false, 14);
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER); TextView[] box = new TextView[4];
+        for (int i = 0; i < 4; i++) { box[i] = Ui.text(this, "", 22, 0xFFFFFFFF, true); box[i].setGravity(Gravity.CENTER); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(dp(50), dp(54)); l.leftMargin = dp(i > 0 ? 14 : 0); r.addView(box[i], l); }
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.bottomMargin = dp(16); b.addView(r, rl);
+        StringBuilder in = new StringBuilder(); boolean[] wait = { false }, bad = { false };
+        Runnable paint = () -> { for (int i = 0; i < 4; i++) { boolean on = i < in.length(); box[i].setText(on ? "●" : ""); box[i].setTextSize(12); box[i].setBackground(Ui.tile(this, on ? 0xFF16244A : 0xFF0A1024, bad[0] ? 0xFFFF4D6A : on ? 0xFF8DB4FF : 0xFF35509A, 15)); } };
+        paint.run();
+        String[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "Cancel", "0", "⌫" };
+        for (int i = 0; i < 12; i += 3) {
+            LinearLayout k = new LinearLayout(this);
+            for (int x = i; x < i + 3; x++) {
+                String s = keys[x]; boolean digit = s.length() == 1 && Character.isDigit(s.charAt(0));
+                TextView t = Ui.text(this, s, digit ? 21 : s.equals("Cancel") ? 14 : 20, digit ? 0xFFFFFFFF : 0xFFA9B7DA, digit); t.setGravity(Gravity.CENTER); t.setContentDescription(digit ? "Digit " + s : s.equals("Cancel") ? "Cancel" : "Remove digit");
+                if (digit) t.setBackground(Ui.vgrad(this, 0xFF1D2B59, 0xFF141E40, 0xFF33498A, 16));
+                t.setOnClickListener(v -> {
+                    if (wait[0]) return;
+                    if (s.equals("Cancel")) { d.dismiss(); return; }
+                    if (!digit) { if (in.length() > 0) in.setLength(in.length() - 1); bad[0] = false; paint.run(); return; }
+                    if (in.length() >= 4) return;
+                    in.append(s); bad[0] = false; paint.run();
+                    if (in.length() < 4) return;
+                    wait[0] = true; d.setCancelable(false); say.setTextColor(0xFFA9B7DA); say.setText("Deleting " + name + "…");
+                    Api.post(this, "/api/admin/accounts", json("action", "delete", "id", a.optString("id"), "code", in.toString(), "to", to), new Api.Done<JSONObject>() {
+                        public void ok(JSONObject j) {
+                            if (isFinishing()) return; d.dismiss(); Api.needFresh = true; AdminActivity.now = null;
+                            showIds(j.optJSONArray("accounts")); gone(name, j.optInt("moved"), j.optString("to"));
+                        }
+                        public void fail(Exception e) {
+                            if (isFinishing()) return;
+                            if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; }
+                            wait[0] = false; d.setCancelable(true); in.setLength(0); bad[0] = true; paint.run(); say.setTextColor(0xFFFF8FA3); say.setText(String.valueOf(e.getMessage()).startsWith("Wrong password") ? "Wrong password. Try again." : String.valueOf(e.getMessage()));
+                        }
+                    });
+                });
+                LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(52), 1); l.leftMargin = dp(x > i ? 9 : 0); k.addView(t, l);
+            }
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(i > 0 ? 9 : 0); b.addView(k, l);
+        }
+        d.show();
+    }
+    private void gone(String name, int moved, String to) {
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(dp(15), dp(12), dp(15), dp(12)); r.setBackground(Ui.tile(this, 0xFF123B2C, 0xFF2E8E66, 18));
+        TextView k = Ui.text(this, "✓", 15, 0xFF04220F, true); k.setGravity(Gravity.CENTER); k.setIncludeFontPadding(false); k.setBackground(Ui.round(0xFF3DDC84, dp(15))); LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(dp(30), dp(30)); kl.rightMargin = dp(11); r.addView(k, kl);
+        LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, name + "'s ID deleted", 14, 0xFFFFFFFF, true));
+        if (moved > 0) t.addView(Ui.text(this, moved + " open users moved to " + (to.isEmpty() ? "nobody, everyone sees them" : to), 12, 0xFFA8DCC5, false)); r.addView(t);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.bottomMargin = dp(11); list.addView(r, 0, l);
+    }
+
     private TextView small(String s, View.OnClickListener go) {
         TextView t = Ui.text(this, s, 13, Glass.INK, true);
         t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setPadding(dp(6), dp(10), dp(6), dp(9));

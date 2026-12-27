@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import { touchMember } from "@/lib/team";
 import { isTraining } from "@/lib/training-name";
-import { ACCOUNTS_ON, listAccounts, accountLogin } from "@/lib/accounts";
+import { ACCOUNTS_ON, deletedNames, listAccounts, accountLogin } from "@/lib/accounts";
 
 const cookieName = "aarohi_admin_session";
 function b64(s: string) { return Buffer.from(s).toString("base64url"); }
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     if (acc) { role = "member"; who = acc.name; }
     else {
       const ids = await listAccounts().catch(() => []);
-      if (ids.length) return NextResponse.json({ error: "Wrong ID or password. Ask the admin for your ID." }, { status: 401 });
+      if (ids.length || (await deletedNames().catch(() => [])).length) return NextResponse.json({ error: "Wrong ID or password. Ask the admin for your ID." }, { status: 401 });
       if (same(password, given)) role = "member"; // no IDs made yet: old team login still works
     }
   }

@@ -1,7 +1,7 @@
 import { n8nConfig, readRows, findByColumn, upsertByClientId, type Row } from "@/lib/n8n";
 import { getSession } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
-import { listAccounts } from "@/lib/accounts";
+import { deletedNames, listAccounts } from "@/lib/accounts";
 import { isTraining } from "@/lib/training-name";
 
 // Ashish Team (Aarohi) team members: name, daily target, last login. n8n data table aarohi_team_members.
@@ -25,6 +25,7 @@ export async function listMembers(fresh = false): Promise<Member[]> {
   }
   // 24 Dec 2026: a member whose ID was just made shows at once, not only after his first login (Ansh and Sana were missing).
   for (const a of await listAccounts(fresh).catch(() => [])) if (a.active && !isTraining(a.name) && !seen.has(a.name.toLowerCase())) seen.set(a.name.toLowerCase(), { name: a.name, target: 0, lastLogin: "" });
+  for (const n of await deletedNames().catch(() => [])) seen.delete(n.toLowerCase()); // v7.3
   cache = { at: Date.now(), list: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)) };
   return cache.list;
 }

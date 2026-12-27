@@ -15,6 +15,7 @@ import { startCover } from "@/lib/cover";
 import { dutyFor } from "@/lib/duty";
 import { helpFor, upi } from "@/lib/pay-help";
 import { payRates, walletOf } from "@/lib/wallet";
+import { praiseOf } from "@/lib/praise";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
@@ -106,7 +107,7 @@ async function viewFor(body: any, session: Session | null, bonusOnly = false, as
     .map(u => u.tradeStatus === "done" ? { ...u, last: null, unread: 0, locked: true } : u);
   // v6.2: his wallet and today's duty, shown next to his name.
   let more = {};
-  if (!IS_AISHA) try { const [w, d, u, h, r] = await Promise.all([walletOf(me), dutyFor(me), upi(me), helpFor(me), payRates()]); more = { ...(w.active ? { wallet: w.balance, low: Math.max(20, ...Object.values(r)) } : {}), duty: d, upi: u, help: h }; } catch {}
+  if (!IS_AISHA) try { const [w, d, u, h, r, p] = await Promise.all([walletOf(me), dutyFor(me), upi(me), helpFor(me), payRates(), praiseOf(me).catch(() => undefined)]); more = { ...(w.active ? { wallet: w.balance, low: Math.max(20, ...Object.values(r)) } : {}), duty: d, upi: u, help: h, ...(p ? { praise: p } : {}) }; } catch {}
   return { ...body, users, role, me: { name: me, target, ...more } };
 }
 

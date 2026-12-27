@@ -49,6 +49,7 @@ function work(clients: Row[], from: string, now: number) {
   const hourOf = (day: string) => { const a = dayStart(day); return accounts(clients, { from: day, to: day, label: day }).filter(x => x.t >= a + into - 3600000 && x.t < a + into).length; };
   const hours: number[] = [];
   for (let i = 1; i <= 6; i++) { const d = istDay(now - i * DAY); if (d < from) break; past.push(pointAt(clients, d, into)); hours.push(hourOf(d)); }
-  const exp = expected(t.accounts, hourOf(today), past.map((x, i) => ({ at: x.accounts, full: x.full, hour: hours[i] })), (DAY - into) / 3600000);
-  return { at: now, today: t, yesterday: past[0] || null, before: past[1] || null, expected: exp };
+  const lastHour = hourOf(today);
+  const exp = expected(t.accounts, lastHour, past.map((x, i) => ({ at: x.accounts, full: x.full, hour: hours[i] })), (DAY - into) / 3600000);
+  return { at: now, today: t, yesterday: past[0] || null, before: past[1] || null, expected: exp, hour: lastHour };
 }

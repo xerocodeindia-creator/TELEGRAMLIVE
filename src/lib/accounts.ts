@@ -12,17 +12,28 @@ export const ACCOUNTS_TABLE = IS_AISHA ? "5kleY7haHJ4OUUHO" : "CHUd2yYZAH2nUYbZ"
 export const ACCOUNTS_ON = true;
 export type Account = { id: string; name: string; active: boolean; hash: string };
 
-let cache: { at: number; list: Account[] } | null = null;
+let cache: { at: number; list: Account[]; gone: string[]; rows: number } | null = null;
+// v7.3 (27 Dec 2026): a deleted ID keeps its row with active = "deleted" and no password. It is in no list and can never log in; the name is
+// remembered so the agent disappears from the team while his trades and earnings stay. The same ID or name can be made again.
+const GONE = "deleted";
 
 export async function listAccounts(fresh = false): Promise<Account[]> {
   if (!ACCOUNTS_ON) return [];
   if (!fresh && cache && Date.now() - cache.at < 60_000) return cache.list;
   const rows = await readRows(ACCOUNTS_TABLE, { max: 500 });
-  const list = rows.map((r: Row) => ({ id: String(r.client_id || "").toLowerCase(), name: String(r.name || "").trim(), active: String(r.active || "1") !== "0", hash: String(r.pass_hash || "") }))
+  const list = rows.filter((r: Row) => String(r.active) !== GONE).map((r: Row) => ({ id: String(r.client_id || "").toLowerCase(), name: String(r.name || "").trim(), active: String(r.active || "1") !== "0", hash: String(r.pass_hash || "") }))
     .filter(a => a.id && a.name).sort((a, b) => a.name.localeCompare(b.name));
-  cache = { at: Date.now(), list };
+  const gone = [...new Set(rows.filter((r: Row) => String(r.active) === GONE).map((r: Row) => String(r.name || "").trim()))].filter(n => n && !list.some(a => a.name.toLowerCase() === n.toLowerCase()));
+  cache = { at: Date.now(), list, gone, rows: rows.length };
   return list;
 }
+/** Names whose ID was deleted (and not made again). */
+export async function deletedNames(): Promise<string[]> { await listAccounts(); return cache?.gone || []; }
+/** The same from the last read, for code that cannot wait. */
+export const isDeleted = (name: string) => !!cache?.gone.some(n => n.toLowerCase() === name.trim().toLowerCase());
+export async function removeAccount(id: string, by: string) { await upsertByClientId(ACCOUNTS_TABLE, id, { active: GONE, pass_hash: "", updated_by: by }); cache = null; }
+/** The code he chose for deleting an ID (27 Dec 2026). Not a login password. */
+export const DELETE_CODE = process.env.TEAM_DELETE_CODE || "0000";
 
 export const normId = (v: unknown) => String(v ?? "").trim().toLowerCase();
 /** v7.1 (26 Dec 2026): the admin writes only the name. The ID comes from it, the password is made here and shown to him once. */
@@ -61,7 +72,7 @@ export async function memberAllowed(name: string): Promise<boolean> {
   if (!ACCOUNTS_ON) return true;
   try {
     const list = await listAccounts();
-    if (!list.length) return true;
+    if (!list.length && !cache?.rows) return true;
     return list.some(a => a.active && a.name.toLowerCase() === name.trim().toLowerCase());
   } catch { return true; } // n8n down: don't lock the whole team out
 }

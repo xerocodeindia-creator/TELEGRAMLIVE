@@ -67,6 +67,7 @@ final class Mine {
     /** Top of his list, always on the screen. */
     static void panel(Activity a, LinearLayout to, JSONObject now, Runnable again) {
         me = now; news(a);
+        praised(a, now.optJSONObject("praise"));
         to.removeAllViews(); to.setVisibility(View.VISIBLE);
         LinearLayout r = new LinearLayout(a);
         if (now.has("wallet")) {
@@ -145,6 +146,17 @@ final class Mine {
             }
             public void fail(Exception e) { if (!a.isFinishing()) Toast.makeText(a, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
         })).setNegativeButton("Cancel", null).show();
+    }
+
+    /** v7.3: the admin pressed the heart on his card. Shown once. */
+    private static void praised(Activity a, JSONObject p) {
+        if (p == null || a.isFinishing()) return;
+        android.content.SharedPreferences s = a.getSharedPreferences("aisha_team", Context.MODE_PRIVATE); long t = p.optLong("t");
+        if (t <= s.getLong("praise", 0)) return;
+        s.edit().putLong("praise", t).apply();
+        String by = p.optString("by").trim(), text = (by.isEmpty() ? "The admin" : by) + " likes your work today. Keep it up!";
+        Alerts.tell(a, "praise", "Well done! \uD83D\uDC4F", text);
+        new AlertDialog.Builder(a).setTitle("Well done! \uD83D\uDC4F").setMessage(text).setPositiveButton("Thank you", null).show();
     }
 
     // ---------- a sound when something new is there ----------

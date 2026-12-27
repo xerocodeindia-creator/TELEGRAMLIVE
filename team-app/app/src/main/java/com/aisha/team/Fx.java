@@ -7,11 +7,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.Gravity;
 import android.view.View;
@@ -29,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Ashish Team v6.0 (25 Dec 2026): soft movement (water, screen change, numbers), the Refresh button and profile photos. */
+/** Ashish Team v6.0 (25 Dec 2026): soft movement (screen change, numbers), the Refresh button and profile photos. */
 final class Fx {
     private static int anim(Context c, String n) { return c.getResources().getIdentifier(n, "anim", c.getPackageName()); }
     /** Soft slide when a screen opens / closes. */
@@ -74,57 +71,6 @@ final class Fx {
             if (!busy) return; busy = false;
             Fx.stop(icon); label.setText(ok ? "Updated ✓" : "Try again");
             postDelayed(() -> { if (!busy) label.setText("Refresh"); }, 1500);
-        }
-    }
-
-    /** Blue card with slow water in it. The level rises softly to its place; the waves stop when the screen is not visible. */
-    static final class Water extends View {
-        private float level, phase; private final float target; private ValueAnimator wave;
-        private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG), back = new Paint(Paint.ANTI_ALIAS_FLAG), front = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path clip = new Path(), p = new Path();
-        Water(Context c, float from, float to) {
-            super(c); target = Math.max(0, Math.min(1, to)); level = Math.max(0, Math.min(1, from));
-            edge.setStyle(Paint.Style.STROKE); edge.setStrokeWidth(Ui.dp(c, 1)); edge.setColor(0xFF3558B8);
-            if (Math.abs(level - target) > 0.002f) {
-                ValueAnimator a = ValueAnimator.ofFloat(level, target);
-                a.setDuration(1600); a.setInterpolator(new DecelerateInterpolator(1.8f)); a.addUpdateListener(x -> level = (float) x.getAnimatedValue()); a.start();
-            }
-        }
-        private void run(boolean on) {
-            if (wave != null) { wave.cancel(); wave = null; }
-            if (!on) return;
-            wave = ValueAnimator.ofFloat(0, 1);
-            wave.setDuration(7000); wave.setRepeatCount(ValueAnimator.INFINITE); wave.setInterpolator(new LinearInterpolator());
-            wave.addUpdateListener(x -> { phase = (float) x.getAnimatedValue(); invalidate(); });
-            wave.start();
-        }
-        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); run(getWindowVisibility() == VISIBLE); }
-        @Override protected void onDetachedFromWindow() { run(false); super.onDetachedFromWindow(); }
-        @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(v); run(v == VISIBLE); }
-        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            float r = Ui.dp(getContext(), 24);
-            clip.reset(); clip.addRoundRect(new RectF(0, 0, w, h), r, r, Path.Direction.CW);
-            bg.setShader(new LinearGradient(0, 0, 0, h, 0xFF22429F, 0xFF101F57, Shader.TileMode.CLAMP));
-            back.setColor(0xFF2A55C9);
-            front.setShader(new LinearGradient(0, 0, 0, h, 0xFF3472FF, 0xFF143795, Shader.TileMode.CLAMP));
-        }
-        private void wave(Canvas c, float y, float amp, float shift, Paint paint) {
-            float w = getWidth(), h = getHeight(), step = Math.max(8, w / 48f);
-            p.rewind(); p.moveTo(0, h);
-            for (float x = 0; ; x += step) { x = Math.min(x, w); p.lineTo(x, y + amp * (float) Math.sin((x / w * 1.25 + shift) * 2 * Math.PI)); if (x >= w) break; }
-            p.lineTo(w, h); p.close(); c.drawPath(p, paint);
-        }
-        @Override protected void onDraw(Canvas c) {
-            float h = getHeight(), a = Ui.dp(getContext(), 6);
-            c.drawPath(clip, bg);
-            if (level > 0.001f) {
-                c.save(); c.clipPath(clip);
-                float y = level >= 0.999f ? -a * 2 : h * (1 - level);
-                wave(c, y - a * 0.6f, a * 1.2f, 0.45f - phase, back);
-                wave(c, y, a, phase, front);
-                c.restore();
-            }
-            c.drawPath(clip, edge);
         }
     }
 

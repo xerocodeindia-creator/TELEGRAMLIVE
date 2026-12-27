@@ -5,6 +5,7 @@ import { toMillis } from "@/lib/mappers";
 import { rangeFor, accounts, trades, inRange, istDay, type Range } from "@/lib/admin-data";
 import type { Member } from "@/lib/team";
 import { lastReply } from "@/lib/reply-times";
+import { isDeleted } from "@/lib/accounts";
 
 // Ashish Team master admin numbers (1 Dec 2026). Every number follows the chosen date filter, and every number
 // has a list behind it (/api/admin/list?key=…) so the admin can tap it and see exactly those people + phone numbers.
@@ -44,10 +45,10 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   // Trade / funds: one row per user and event (the last time it happened in the range).
   const tr = trades(d.history, r);
   // Both apps (Team Dhruv too since 1 Dec 2026): each user counts once per event.
-  const lastEvent = (ev: string, who?: string, app?: string) => {
+  const lastEvent = (ev: string, who?: string, app?: string, campaign?: string) => {
     const m = new Map<string, (typeof tr)[number]>();
     // Ashish Team (2 Dec 2026): a user can have a trade in more than one app — count once per user AND app.
-    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who)) && (!app || splitApp(x.campaign) === app)) m.set(x.id + "|" + (x.campaign || ""), x); });
+    tr.forEach(x => { if (x.event === ev && (!who || sameName(x.by, who)) && (!app || splitApp(x.campaign) === app) && (!campaign || (x.campaign.trim().toLowerCase() || "others") === campaign)) m.set(x.id + "|" + (x.campaign || ""), x); });
     return [...m.values()].sort((a, b) => a.t - b.t).map(x => ({ id: x.id, name: x.name || String(byId.get(x.id)?.first_name || ""), phone: phoneOf(byId.get(x.id)), info: `${EVENT_NAME[x.event] || x.event}${x.by ? " · " + x.by : ""}${x.campaign ? " · " + x.campaign : ""}`, t: x.t }));
   };
   const trade = { payment: put("payment", lastEvent("payment_sent")), done: put("done", lastEvent("done")), notInt: put("notInt", lastEvent("not_interested")) };
@@ -136,7 +137,14 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
   for (const x of tr) if (x.by && !names.has(x.by.toLowerCase())) names.set(x.by.toLowerCase(), x.by);
   const today = rangeFor("today");
   const todayTr = trades(d.history, today);
-  const perMember = [...names.values()].sort((a, b) => a.localeCompare(b)).map(n => {
+  // v7.3 (27 Dec 2026): the member card shows every running campaign by its own name (5paisa was inside "other"), and today against
+  // yesterday till the same time. Angel, Choice and 5paisa always; any other app as soon as it has a trade in these dates.
+  const campaignOf = (c: string) => c.trim().toLowerCase() || "others";
+  const FIXED = ["angel", "choice", "5paisa"];
+  const running = IS_AISHA ? [] : [...FIXED, ...[...new Set(tr.map(x => campaignOf(x.campaign)))].filter(k => !FIXED.includes(k)).sort()];
+  const yDay = istDay(Date.now() - 86400000), knowsYesterday = !IS_AISHA && (!d.from || d.from <= yDay);
+  const yesterdayTr = knowsYesterday ? trades(d.history, { from: yDay, to: yDay, label: "" }).filter(x => x.event === "done" && x.t <= Date.now() - 86400000) : [];
+  const perMember = [...names.values()].filter(n => IS_AISHA || !isDeleted(n)).sort((a, b) => a.localeCompare(b)).map(n => {
     const k = (f: string) => `member:${n}:${f}`;
     const todayList = todayTr.filter(x => x.event === "done" && sameName(x.by, n));
     const todayDone = new Set(todayList.map(x => x.id)).size;
@@ -146,11 +154,16 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
       // v5.0: everyone given to him who got the message in these dates (also finished ones), and how many answered.
       given: put(k("given"), bonusIn.filter(c => sameName(String(c.assigned_to || ""), n)).map(bRow)),
       replied: put(k("replied"), bonusIn.filter(c => sameName(String(c.assigned_to || ""), n) && replied(c)).map(bRow)),
+      won: bonusIn.filter(c => sameName(String(c.assigned_to || ""), n) && replied(c) && status(c) === "done").length, // v7.3: conversion = traded of those who answered
       payment: put(k("payment"), lastEvent("payment_sent", n)),
       done: put(k("done"), lastEvent("done", n)),
       notInt: put(k("notInt"), lastEvent("not_interested", n)),
       openAll: openAll.filter(c => sameName(String(c.assigned_to || ""), n)).length,
       byApp: perApp(`member:${n}:`, n),
+      ...(IS_AISHA ? {} : {
+        apps: running.map(a => ({ key: a, payment: put(k(`payment:=${a}`), lastEvent("payment_sent", n, undefined, a)), done: put(k(`done:=${a}`), lastEvent("done", n, undefined, a)), notInt: put(k(`notInt:=${a}`), lastEvent("not_interested", n, undefined, a)) })),
+        ...(knowsYesterday ? { yesterdayDone: new Set(yesterdayTr.filter(x => sameName(x.by, n)).map(x => x.id)).size } : {}),
+      }),
       target: members.find(m => sameName(m.name, n))?.target || 0,
       todayDone,
       lastLogin: members.find(m => sameName(m.name, n))?.lastLogin || "",
@@ -162,6 +175,14 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     const c = byId.get(x.id);
     if (c) { x.status = String(c.trade_status || ""); x.statusBy = String(c.trade_status_by || ""); x.statusAt = String(c.trade_status_at || ""); }
   }
-  const body = { range: r, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps, liveApp }, trade, tradeByApp, daily, bonus, msgApps, leadsOpened, members: perMember };
+  // v7.3 (27 Dec 2026): the "App Layers" graph of the home page: accounts of each app added up over the time of the range, in 48 steps.
+  const a0 = Date.parse(r.from + "T00:00:00Z") - 5.5 * 3600000, a1 = Math.min(Date.now(), Date.parse(r.to + "T00:00:00Z") - 5.5 * 3600000 + 86400000), STEPS = 48;
+  const graph = IS_AISHA || a1 <= a0 ? undefined : { from: a0, to: a1, apps: apps.filter(a => byApp[a] > 0).map(app => {
+    const v = new Array(STEPS + 1).fill(0);
+    for (const x of acc) if (x.app === app) v[Math.min(STEPS, Math.max(1, Math.ceil((x.t - a0) / (a1 - a0) * STEPS)))]++;
+    for (let i = 1; i <= STEPS; i++) v[i] += v[i - 1];
+    return { app, v };
+  }) };
+  const body = { range: r, graph, leads: leadRows.length, leadsWithPhone: leadRows.filter(x => x.phone).length, accounts: { total: acc.length, byApp, byTask, apps, liveApp }, trade, tradeByApp, daily, bonus, msgApps, leadsOpened, members: perMember };
   return { body, lists };
 }

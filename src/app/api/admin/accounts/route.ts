@@ -2,19 +2,34 @@ import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders , reqHost } from "@/lib/auth";
 import { forgetMembers } from "@/lib/team";
 import { latestUpdate } from "@/lib/app-update";
-import { ACCOUNTS_ON, listAccounts, saveAccount, hashPassword, normId, validId, freeId, newPassword } from "@/lib/accounts";
+import { adminView } from "@/lib/admin-view";
+import { rangeFor } from "@/lib/admin-data";
+import { IS_AISHA } from "@/lib/brand";
+import { dropFromDuty } from "@/lib/duty";
+import { moveOpen } from "@/lib/member-delete";
+import { isTraining } from "@/lib/training-name";
+import { ACCOUNTS_ON, DELETE_CODE, removeAccount, listAccounts, saveAccount, hashPassword, normId, validId, freeId, newPassword } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
 
 // Ashish Team (2 Dec 2026), master admin only: team member IDs.
 // GET → { accounts: [{ id, name, active }] }   (passwords are never sent)
 // POST { action: "create", id, name, password } | { action: "password", id, password } | { action: "disable"|"enable", id }
+// v7.3 (27 Dec 2026): { action: "delete", id, code, to } → his open users go to `to` (a member with an active ID, "" = to nobody), then the ID is gone.
+const shape = (list: { id: string; name: string; active: boolean }[]) => list.map(a => ({ id: a.id, name: a.name, active: a.active }));
+/** Open users per member, the same number as on the home page. */
+async function withOpen(list: { id: string; name: string; active: boolean }[]) {
+  const l = shape(list);
+  if (IS_AISHA) return l;
+  const m = await Promise.race([adminView(rangeFor("today")).then(v => v.body.members, () => null), new Promise<null>(r => setTimeout(() => r(null), 3000))]); // right after a start the numbers are not ready yet
+  return m ? l.map(a => ({ ...a, open: m.find(x => x.name.toLowerCase() === a.name.toLowerCase())?.openAll || 0 })) : l;
+}
 export async function GET() {
   const s = await getSession();
   if (!s || s.role !== "master") return jsonError("Admin only", 403);
   if (!ACCOUNTS_ON) return jsonError("Not available", 404);
   const list = await listAccounts(true);
-  return NextResponse.json({ accounts: list.map(a => ({ id: a.id, name: a.name, active: a.active })) }, { headers: privateJsonHeaders });
+  return NextResponse.json({ accounts: await withOpen(list) }, { headers: privateJsonHeaders });
 }
 
 export async function POST(req: Request) {
@@ -25,6 +40,7 @@ export async function POST(req: Request) {
   if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);
   const b = await req.json().catch(() => ({}));
   const action = String(b.action || "");
+  if (action === "delete") return remove(b, s.name || "Admin");
   let id = normId(b.id).replace(/\s+/g, ""); // v7.1: "Training 1" becomes training1 instead of an error
   let pw = String(b.password ?? "");
   const name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -55,8 +71,33 @@ export async function POST(req: Request) {
     const fresh = await listAccounts(true);
     // Only the admin who made it sees the password, once; the table has the hash.
     const login = action === "create" || action === "password" ? { id, name: name || existing?.name || id, password: pw, link: await latestUpdate().then(u => u?.drive ? `https://drive.google.com/file/d/${u.drive}/view` : "").catch(() => "") } : undefined;
-    return NextResponse.json({ ok: true, login, accounts: fresh.map(a => ({ id: a.id, name: a.name, active: a.active })) }, { headers: privateJsonHeaders });
+    return NextResponse.json({ ok: true, login, accounts: await withOpen(fresh) }, { headers: privateJsonHeaders });
   } catch (e) {
     return NextResponse.json({ error: "Not saved", detail: e instanceof Error ? e.message : "" }, { status: 502, headers: privateJsonHeaders });
   }
+}
+
+let busy = false;
+async function remove(b: any, by: string) {
+  if (IS_AISHA) return jsonError("Not available", 404);
+  if (String(b.code ?? "") !== DELETE_CODE) return jsonError("Wrong password", 422);
+  if (busy) return jsonError("Another ID is being deleted. Try again in a moment", 409);
+  busy = true;
+  try {
+    const list = await listAccounts(true), a = list.find(x => x.id === normId(b.id)), want = String(b.to || "").trim();
+    if (!a) return jsonError("ID not found", 404);
+    const to = want ? list.find(x => x.id !== a.id && x.active && !isTraining(x.name) && x.name.toLowerCase() === want.toLowerCase()) : undefined;
+    if (want && !to) return jsonError("Choose another agent for the users");
+    if (!isTraining(a.name) && !list.some(x => x.id !== a.id && !isTraining(x.name))) return jsonError("This is the only ID of the team. Make another one first");
+    // Off first: from now on he can answer nobody, so no user is taken in between.
+    if (a.active) await saveAccount(a.id, { active: "0" }, by);
+    const r = isTraining(a.name) ? { moved: 0, failed: 0 } : await moveOpen(a.name, to?.name || "", by);
+    if (r.failed) return jsonError(`${r.failed} users could not be moved. The ID is off, press Delete again`, 502);
+    await dropFromDuty(a.name, by);
+    await removeAccount(a.id, by);
+    forgetMembers();
+    console.log(`[accounts] delete ${a.id} by ${by}, ${r.moved} users to ${to?.name || "(nobody)"}`);
+    return NextResponse.json({ ok: true, moved: r.moved, to: to?.name || "", accounts: await withOpen(await listAccounts(true)) }, { headers: privateJsonHeaders });
+  } catch (e) { return NextResponse.json({ error: "Not deleted. Try again", detail: e instanceof Error ? e.message : "" }, { status: 502, headers: privateJsonHeaders }); }
+  finally { busy = false; }
 }
