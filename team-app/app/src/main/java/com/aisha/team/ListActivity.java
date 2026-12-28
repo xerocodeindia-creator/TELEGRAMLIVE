@@ -411,6 +411,7 @@ public class ListActivity extends Activity {
             }
             all.add(u);
         }
+        if (BuildConfig.IS_AAROHI && asMember == null && !saved) News.tidy(this, all);
         if (asMember == null && !saved) lastUsers = new ArrayList<>(l);
         // Same order as the web dashboard: most recent message first.
         java.util.Collections.sort(all, (x, y) -> Long.compare(y.lastTime, x.lastTime));

@@ -188,7 +188,7 @@ public class ChatActivity extends Activity {
         if (cached != null) { applyMsgs(cached); list.setSelection(Math.max(0, items.size() - 1)); }
     }
 
-    @Override protected void onResume() { super.onResume(); Api.MAIN.removeCallbacks(tick); if (live == null) listen(); loadedAt = 0; tick.run(); if (live != null) live.start(); }
+    @Override protected void onResume() { super.onResume(); if (BuildConfig.IS_AAROHI) News.clear(this, chatId); Api.MAIN.removeCallbacks(tick); if (live == null) listen(); loadedAt = 0; tick.run(); if (live != null) live.start(); }
     @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(tick); if (live != null) live.stop(); }
 
     @Override public void finish() { super.finish(); Fx.out(this); }

@@ -76,10 +76,11 @@ type State = {
   clients: Map<string, Entry>; month: string; fullAt: number; upd: number; full?: Promise<void>;
   byChat: Map<string, Row[]>; maxId: number; ids: Set<number>;
   hist: Map<string, Hist>; changed: Map<string, number>; seq: number; epoch: string;
+  news: { seq: number; id: number; chat: string }[]; nseq: number; base: number; bg: number;
   at: number; from: number; act: number; loop: boolean; run?: Promise<void>; cold?: Promise<void>; ready: boolean; wait: Set<() => void>;
 };
 const g = globalThis as unknown as { __tqLive?: State };
-const S = (): State => (g.__tqLive ||= { clients: new Map(), month: "", fullAt: 0, upd: 0, byChat: new Map(), maxId: 0, ids: new Set(), hist: new Map(), changed: new Map(), seq: 0, epoch: Date.now().toString(36), at: 0, from: 0, act: 0, loop: false, ready: false, wait: new Set() });
+const S = (): State => (g.__tqLive ||= { clients: new Map(), month: "", fullAt: 0, upd: 0, byChat: new Map(), maxId: 0, ids: new Set(), hist: new Map(), changed: new Map(), seq: 0, epoch: Date.now().toString(36), news: [], nseq: 0, base: 0, bg: 0, at: 0, from: 0, act: 0, loop: false, ready: false, wait: new Set() });
 
 async function inBatches<T>(items: T[], size: number, fn: (x: T) => Promise<void>) { for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(fn)); }
 const eq = (columnName: string, value: string) => ({ columnName, condition: "eq", value });
@@ -133,7 +134,7 @@ async function cold(s: State) {
     if (rows && rows.length < 250) return;
     await Promise.all(gr.filter(id => (s.byChat.get(id) || []).length < PER_CHAT).map(async id => { s.byChat.set(id, await lastOf(id).catch(() => [])); }));
   });
-  s.maxId = Number(top?.id) || 0;
+  s.maxId = s.base = Number(top?.id) || 0;
   for (const e of [...s.clients.values()]) put(s, e.row);
   s.ready = true;
   console.log(`[live] cold ${Date.now() - t0} ms clients=${s.clients.size}`);
@@ -152,8 +153,10 @@ async function pollMessages(s: State): Promise<Set<string>> {
     if (list && !list.some(x => Number(x.id) === n)) { s.byChat.set(id, merged(list, [r])); touched.add(id); }
     const h = s.hist.get(id);
     if (h && !h.msgs.some(m => m.id === n)) { const m = mapMessage(r); if (h.load) h.extra.push(m); h.msgs.push(m); h.msgs.sort(msgCmp); touched.add(id); }
+    if (n > s.base && String(r.direction || "") === "inbound") s.news.push({ seq: ++s.nseq, id: n, chat: id }); // v7.8: for the notifications of the agents
     if (n > s.maxId) s.maxId = n;
   }
+  if (s.news.length > 8000) s.news.splice(0, 2000);
   if (s.ids.size > 6000) s.ids = new Set([...s.ids].sort((a, b) => b - a).slice(0, 1000));
   return touched;
 }
@@ -193,17 +196,23 @@ export async function look(after = false): Promise<void> {
 }
 /** Somebody has the app open: look every second until a minute after the last sign of him. */
 export function active() {
-  const s = S(); s.act = Date.now();
+  S().act = Date.now(); startLoop();
+}
+/** v7.8: an agent's phone only waits for notifications (the app is closed): a look every 3 seconds is enough. */
+export function waiting() { S().bg = Date.now(); startLoop(); }
+function startLoop() {
+  const s = S();
   if (s.loop || IS_AISHA) return;
   s.loop = true;
   void (async () => {
     let bad = 0;
     try {
-      while (Date.now() - S().act < 60000) {
+      while (Date.now() - S().act < 60000 || Date.now() - S().bg < 90000) {
         const t = Date.now();
         try { await look(); bad = 0; } catch (e) { if (bad++ % 20 === 0) console.log("[live] " + (e instanceof Error ? e.message : e)); }
         const took = Date.now() - t;
         await new Promise(r => setTimeout(r, bad ? Math.min(10000, 1000 * bad) : Math.max(500, 1000 - took, took / 2)));
+        while (Date.now() - S().act >= 60000 && Date.now() - t < 3000) await new Promise(r => setTimeout(r, 250)); // nobody has the app open; opening it ends the pause
       }
     } finally { S().loop = false; }
   })();
@@ -273,3 +282,30 @@ export const hasHistory = (id: string, lim: number) => (S().hist.get(id)?.lim ||
 export const lastKnown = (id: string): Msg[] => (S().byChat.get(id) || []).map(mapMessage).filter(m => m.chatId === id).sort(msgCmp);
 export const newestId = (l: Msg[]) => l.reduce((n, m) => Math.max(n, m.id), 0);
 export const short = (x: unknown) => crypto.createHash("sha1").update(JSON.stringify(x ?? null)).digest("hex").slice(0, 12);
+
+// ---------- v7.8 (29 Dec 2026): messages for the notifications of an agent ----------
+
+export type News = { id: string; name: string; phone: string; apps: string[]; tradeStatus: string; tradeStatusAt: string; tradeStatusBy: string; tradeCampaign: string; trades?: Record<string, string>; items: { id: number; text: string; time: string }[] };
+/** What his clients in Activate and Payment wrote after `cur` and nobody answered yet. Done and Not interested never come.
+ *  `cur` = "" (new phone): only from now on. After a server start the message id in `cur` is used. */
+export function newsFor(name: string, cur: string): { cur: string; chats: News[] } {
+  const s = S(), now = `${s.epoch}.${s.nseq}.${s.maxId}`, m = /^([a-z0-9]+)\.(\d+)\.(\d+)$/.exec(cur);
+  if (!m || now === cur) return { cur: now, chats: [] };
+  const want = new Map<string, Set<number> | null>(), seq = Number(m[2]), last = Number(m[3]);
+  if (m[1] === s.epoch && (s.news.length === 0 || s.news[0].seq <= seq + 1)) { for (let i = s.news.length - 1; i >= 0 && s.news[i].seq > seq; i--) { const x = s.news[i], l = want.get(x.chat) || new Set<number>(); l.add(x.id); want.set(x.chat, l); } }
+  else for (const [id, l] of s.byChat) if (Number(l[0]?.id) > last) want.set(id, null);
+  const chats: News[] = [], me = name.trim().toLowerCase(), moves = hasMoves(s.from);
+  for (const [id, ids] of want) {
+    const e = s.clients.get(id);
+    if (!e || !e.row.bonus_status || !["", "payment_sent"].includes(e.u.tradeStatus)) continue;
+    const owner = (moves ? movedTo(id, s.from) : undefined) ?? e.u.assignedTo;
+    if (owner && owner.trim().toLowerCase() !== me) continue; // the same clients as in his list
+    const rows = (s.byChat.get(id) || []).map(mapMessage), answered = rows.reduce((n, x) => x.direction !== "in" ? Math.max(n, x.id) : n, 0);
+    const items = rows.filter(x => x.direction === "in" && x.id > answered && (ids ? ids.has(x.id) : x.id > last)).sort((a, b) => a.id - b.id).slice(-6)
+      .map(x => ({ id: x.id, text: (x.text || (x.fileId ? "📷 Photo" : "New message")).slice(0, 400), time: x.time }));
+    if (!items.length) continue;
+    const u = e.u;
+    chats.push({ id, name: u.name, phone: u.phone, apps: u.apps, tradeStatus: u.tradeStatus, tradeStatusAt: u.tradeStatusAt, tradeStatusBy: u.tradeStatusBy, tradeCampaign: u.tradeCampaign, trades: u.trades, items });
+  }
+  return { cur: now, chats: chats.sort((a, b) => a.items[a.items.length - 1].id - b.items[b.items.length - 1].id).slice(-20) };
+}

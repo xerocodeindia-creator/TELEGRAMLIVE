@@ -86,6 +86,7 @@ class FakeServer {
     }
     /** v7.7: answers of the live line; off = 404 as on an older server. */
     volatile boolean liveOn, partFirst; final java.util.concurrent.BlockingQueue<JSONObject> liveChat = new java.util.concurrent.LinkedBlockingQueue<>(), liveList = new java.util.concurrent.LinkedBlockingQueue<>();
+    final java.util.concurrent.BlockingQueue<JSONObject> news = new java.util.concurrent.LinkedBlockingQueue<>(); volatile int newsCode = 200; final java.util.List<String> newsBg = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile JSONArray tqUsers; volatile JSONObject tqMe;
     boolean big; JSONObject liveNow; // more agents for the pictures
     JSONObject live() throws Exception {
@@ -136,6 +137,12 @@ class FakeServer {
                     if (BuildConfig.TEAM_ADMIN) users.put(user("444", "Plain", "Choice", "", 0, now - 7200000L, "hi", "in")); // TQ without bonus: must be hidden in Ashish Team
                     for (int i = 0; i < users.length(); i++) { JSONObject u = users.getJSONObject(i); if (locked.contains(u.getString("id"))) u.put("locked", true).put("last", JSONObject.NULL).put("unread", 0); }
                     return send(200, new JSONObject().put("users", users).put("live", "e.5").put("me", meNow != null ? meNow : new JSONObject().put("name", "Rahul").put("target", target)));
+                }
+                case "/api/news": { // v7.8
+                    newsBg.add(String.valueOf(ex.getHeader("X-Background")));
+                    if (newsCode != 200) return send(newsCode, new JSONObject().put("error", "no"));
+                    JSONObject n = news.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    return send(200, n != null ? n : new JSONObject().put("cur", String.valueOf(url.queryParameter("cur")).isEmpty() ? "e.1.1" : url.queryParameter("cur")).put("chats", new JSONArray()));
                 }
                 case "/api/messages": {
                     JSONArray m = new JSONArray();

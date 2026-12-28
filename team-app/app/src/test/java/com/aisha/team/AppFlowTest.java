@@ -156,6 +156,61 @@ public class AppFlowTest {
         c.pause();
     }
 
+    // ---------- v7.8: messages of clients while the app is closed ----------
+
+    private android.app.NotificationManager nm() { return (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE); }
+    private List<android.app.Notification> popups() { List<android.app.Notification> l = new ArrayList<>(); for (android.service.notification.StatusBarNotification n : nm().getActiveNotifications()) if ("client".equals(n.getTag())) l.add(n.getNotification()); return l; }
+    private static JSONObject said(String cur, String id, String name, String status, Object... idText) throws Exception {
+        org.json.JSONArray it = new org.json.JSONArray(); for (int i = 0; i < idText.length; i += 2) it.put(new JSONObject().put("id", idText[i]).put("text", idText[i + 1]).put("time", FakeServer.iso(System.currentTimeMillis())));
+        return new JSONObject().put("cur", cur).put("chats", new org.json.JSONArray().put(new JSONObject().put("id", id).put("name", name).put("phone", "+919").put("apps", new org.json.JSONArray().put("Choice")).put("tradeStatus", status).put("trades", new JSONObject().put("choice", "pending")).put("items", it)));
+    }
+    private org.robolectric.android.controller.ServiceController<News> newsService() { return Robolectric.buildService(News.class, new Intent(ctx, News.class)).create().startCommand(0, 1); }
+    private void newsOff(org.robolectric.android.controller.ServiceController<News> s) { News.stop(ctx); shadowOf(Looper.getMainLooper()).idle(); assertNull(News.live); }
+
+    @Test public void aarohi_news_popsUpWhileClosed_opensThatChat() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        loginSession("Rahul"); Duty.front = false; nm().cancelAll();
+        org.robolectric.android.controller.ServiceController<News> s = newsService();
+        waitFor("goes on from the mark of the server", () -> asked("GET /api/news?wait=45&cur=e.1.1") > 0);
+        assertEquals("not seen as being in the app", "1", server.newsBg.get(0));
+        assertTrue(popups().isEmpty());
+        server.news.add(said("e.2.5", "111", "Ravi", "", 5, "Trade kaise karna hai?"));
+        waitFor("popup", () -> popups().size() == 1);
+        android.app.Notification n = popups().get(0);
+        assertEquals("Ravi", String.valueOf(n.extras.getCharSequence("android.title"))); assertEquals("Trade kaise karna hai?", String.valueOf(n.extras.getCharSequence("android.text"))); assertEquals("Activate", String.valueOf(n.extras.getCharSequence("android.subText")));
+        assertEquals("comes down from the top", android.app.NotificationManager.IMPORTANCE_HIGH, nm().getNotificationChannel(n.getChannelId()).getImportance());
+        server.news.add(said("e.3.6", "111", "Ravi", "", 6, "Hello?"));
+        waitFor("second message in the same popup", () -> popups().size() == 1 && popups().get(0).extras.getParcelableArray("android.messages").length == 2);
+        server.news.add(said("e.4.7", "222", "Anu", "payment_sent", 7, "Paise aa gaye"));
+        waitFor("another client", () -> popups().size() == 2);
+        android.app.Notification anu = null; for (android.app.Notification x : popups()) if ("Anu".equals(String.valueOf(x.extras.getCharSequence("android.title")))) anu = x;
+        assertEquals("Payment", String.valueOf(anu.extras.getCharSequence("android.subText")));
+        Intent[] go = shadowOf(anu.contentIntent).getSavedIntents();
+        assertEquals(2, go.length); assertEquals(ListActivity.class.getName(), go[0].getComponent().getClassName()); assertEquals(ChatActivity.class.getName(), go[1].getComponent().getClassName());
+        assertEquals("222", go[1].getStringExtra("id")); assertEquals("payment_sent", go[1].getStringExtra("tradeStatus"));
+        ActivityController<ChatActivity> c = Robolectric.buildActivity(ChatActivity.class, go[1]).setup();
+        assertEquals("the opened chat has no popup any more", 1, popups().size()); assertEquals("Ravi", String.valueOf(popups().get(0).extras.getCharSequence("android.title")));
+        c.pause();
+        newsOff(s); assertTrue("logged out: nothing stays", popups().isEmpty());
+    }
+
+    @Test public void aarohi_news_notInTheApp_notForTheAdmin_notForPractice() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        loginSession("Rahul"); nm().cancelAll();
+        Duty.front = true;
+        News.got(ctx, said("e.2.5", "111", "Ravi", "", 5, "Hi")); assertTrue("in the app: no popup", popups().isEmpty());
+        Duty.front = false;
+        News.got(ctx, said("e.2.5", "111", "Ravi", "", 5, "Hi")); assertEquals(1, popups().size());
+        ListActivity.User u = new ListActivity.User(); u.id = "111"; u.tradeStatus = ""; u.unread = 1; News.tidy(ctx, java.util.Arrays.asList(u)); assertEquals("still waiting", 1, popups().size());
+        u.unread = 0; News.tidy(ctx, java.util.Arrays.asList(u)); assertTrue("answered", popups().isEmpty());
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "master").commit();
+        assertFalse("never the admin", News.on(ctx));
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "member").commit();
+        assertTrue(News.on(ctx)); server.newsCode = 400;
+        newsService(); waitFor("practice: refused once and off", () -> !News.on(ctx) && News.live == null);
+        int k = asked("GET /api/news"); Thread.sleep(700); assertEquals(k, asked("GET /api/news"));
+    }
+
     @Test public void login_savesSessionAndName_wrongPasswordShowsError() throws Exception {
         LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get();
         View root = a.getWindow().getDecorView();

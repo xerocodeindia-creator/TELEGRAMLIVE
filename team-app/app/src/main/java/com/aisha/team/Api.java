@@ -57,7 +57,7 @@ public final class Api {
     }
     public static void clearSession(Context c) {
         prefs(c).edit().remove("cookie").remove("role").apply();
-        Unlock.forget(c);
+        Unlock.forget(c); if (BuildConfig.IS_AAROHI) News.stop(c);
         // Logged out: nothing of the chats stays on the phone.
         chatCache.clear(); ListActivity.lastUsers = null;
         final java.io.File files = c.getApplicationContext().getFilesDir();
@@ -208,12 +208,14 @@ public final class Api {
 
     /** v6.2: a check in the background (alarm, alerts). It never counts as being in the app and never logs anybody out. An agent's phone
      *  uses the login of its alarm, so the alarm also works while he is logged out. */
-    static JSONObject quietCall(Context c, String path, JSONObject body, int ms) throws Exception {
+    static JSONObject quietCall(Context c, String path, JSONObject body, int ms) throws Exception { return quietCall(c, path, body, ms, null); }
+    /** `line[0]`: the open connection, so it can be cut when the phone changes its network. */
+    static JSONObject quietCall(Context c, String path, JSONObject body, int ms, HttpURLConnection[] line) throws Exception {
         SharedPreferences p = prefs(c);
         String own = p.getString("duty_cookie", ""), cookie = path.startsWith("/api/duty") && !own.isEmpty() ? own : p.getString("cookie", "");
         if (cookie.isEmpty()) throw new Unauthorized();
         HttpURLConnection h = (HttpURLConnection) new URL(BASE + path).openConnection();
-        h.setConnectTimeout(Math.min(ms, 15000)); h.setReadTimeout(ms);
+        h.setConnectTimeout(Math.min(ms, 15000)); h.setReadTimeout(ms); if (line != null) line[0] = h;
         h.setRequestProperty("Accept", "application/json"); h.setRequestProperty("X-Background", "1"); h.setRequestProperty("Cookie", COOKIE_NAME + "=" + cookie);
         if (body != null) {
             h.setRequestMethod("POST"); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json");

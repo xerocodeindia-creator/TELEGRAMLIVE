@@ -116,7 +116,7 @@ public final class Alerts {
     }
 
     public static final class Job extends JobService {
-        @Override public boolean onStartJob(JobParameters p) { if (Duty.agent(this)) { Duty.refresh(this, () -> jobFinished(p, false)); return true; } check(this, () -> jobFinished(p, false)); return true; }
+        @Override public boolean onStartJob(JobParameters p) { if (Duty.agent(this)) { Duty.refresh(this, () -> News.check(this, () -> jobFinished(p, false))); return true; } check(this, () -> jobFinished(p, false)); return true; }
         @Override public boolean onStopJob(JobParameters p) { return false; }
     }
     public static final class Rx extends BroadcastReceiver {
