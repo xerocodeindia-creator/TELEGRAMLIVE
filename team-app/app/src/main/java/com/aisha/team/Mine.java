@@ -26,6 +26,8 @@ final class Mine {
     static boolean agent(Context c) { return BuildConfig.IS_AAROHI && Api.isMember(c); }
     static boolean low() { return me != null && me.has("wallet") && me.optInt("wallet") < me.optInt("low", 20); }
     static void balance(int n) { if (me != null && me.has("wallet")) try { me.put("wallet", n); } catch (Exception ignored) { } }
+    /** v8.1: a wallet can be below zero. */
+    static String rs(int n) { return (n < 0 ? "−₹" : "₹") + String.format(java.util.Locale.US, "%,d", Math.abs(n)); }
     static JSONObject upi() { return me == null ? null : me.optJSONObject("upi"); }
     static boolean full() { JSONObject u = upi(); return u != null && u.optInt("limit") > 0 && u.optInt("sent") >= u.optInt("limit"); }
     static String upiText(JSONObject u) { return u == null ? "0" : u.optInt("limit") > 0 ? u.optInt("sent") + " / " + u.optInt("limit") : String.valueOf(u.optInt("sent")); }
@@ -71,7 +73,7 @@ final class Mine {
         to.removeAllViews(); to.setVisibility(View.VISIBLE);
         LinearLayout r = new LinearLayout(a);
         if (now.has("wallet")) {
-            LinearLayout w = box(a, low() ? "Wallet is low" : "Wallet", "₹" + String.format(java.util.Locale.US, "%,d", now.optInt("wallet")), low() ? RED : GREEN, low() ? 0xFF4A1626 : 0xFF0F3A35, low() ? 0xFFB03A5C : 0xFF1F6F60);
+            LinearLayout w = box(a, now.optInt("wallet") < 0 ? "Wallet is below zero" : low() ? "Wallet is low" : "Wallet", rs(now.optInt("wallet")), low() ? RED : GREEN, low() ? 0xFF4A1626 : 0xFF0F3A35, low() ? 0xFFB03A5C : 0xFF1F6F60);
             w.setContentDescription("My wallet"); w.setOnClickListener(v -> { a.startActivity(new Intent(a, MoreActivity.class).putExtra("mode", "mywallet")); Fx.in(a); }); r.addView(w, part(a, 0));
         }
         if (now.optJSONObject("upi") != null) {
@@ -101,7 +103,7 @@ final class Mine {
     /** The small line on top of a chat. */
     static void strip(TextView t) {
         if (me == null || (!me.has("wallet") && upi() == null)) { t.setVisibility(View.GONE); return; }
-        String s = me.has("wallet") ? "Wallet ₹" + String.format(java.util.Locale.US, "%,d", me.optInt("wallet")) : "";
+        String s = me.has("wallet") ? "Wallet " + rs(me.optInt("wallet")) : "";
         if (upi() != null) s += (s.isEmpty() ? "" : "    ·    ") + "UPI today " + upiText(upi());
         t.setText(s); t.setTextColor(low() || full() ? RED : GREEN); t.setBackgroundColor(low() || full() ? 0xFF4A1626 : 0xFF0F3A35); t.setVisibility(View.VISIBLE);
     }
@@ -139,7 +141,7 @@ final class Mine {
             public void ok(JSONObject j) {
                 if (a.isFinishing()) return;
                 JSONArray l = j.optJSONArray("agents");
-                if (l == null || l.length() == 0) { new AlertDialog.Builder(a).setTitle("Nobody can pay now").setMessage("No teammate is online with money in the wallet and UPI payments left.").setPositiveButton("OK", null).show(); return; }
+                if (l == null || l.length() == 0) { new AlertDialog.Builder(a).setTitle("Nobody can pay now").setMessage("No teammate is online with UPI payments left.").setPositiveButton("OK", null).show(); return; }
                 String[] who = new String[l.length()]; for (int k = 0; k < who.length; k++) who[k] = l.optJSONObject(k).optString("name") + "   (UPI today " + upiText(l.optJSONObject(k)) + ")";
                 new AlertDialog.Builder(a).setTitle("Who should pay for " + user + "?").setItems(who, (d2, k) -> { String to = l.optJSONObject(k).optString("name");
                     post(a, "/api/pay-help", body("chatId", chatId, "app", apps.optJSONObject(i).optString("key"), "to", to), x -> { Api.needFresh = true; Toast.makeText(a, "Sent to " + to + ". The chat stays with you", Toast.LENGTH_LONG).show(); }); }).setNegativeButton("Cancel", null).show();

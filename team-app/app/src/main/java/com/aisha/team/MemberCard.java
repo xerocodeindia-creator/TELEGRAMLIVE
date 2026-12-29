@@ -210,7 +210,7 @@ final class MemberCard {
             LinearLayout w = new LinearLayout(c); w.setGravity(Gravity.CENTER_VERTICAL); w.setBackground(gold ? Ui.tile(c, 0xFF2A1F0C, 0xFF6B5220, 12) : Ui.tile(c, 0xFF16213F, 0xFF2F4278, 12));
             tell(c, w, "bolt", "Reply", now.has("reply") ? span(now.optLong("reply")) : "–", now.has("reply") ? slow(now.optLong("reply")) : 0xFFFFFFFF, 1, soft);
             tell(c, w, "clock", "Trade", now.has("last") ? ago(now.optLong("last")) : "–", now.has("last") ? late(now.optLong("last")) : 0xFFFFFFFF, 1.35f, soft);
-            tell(c, w, "wallet", "", now.has("wallet") ? "₹" + num(now.optInt("wallet")) : "No wallet", now.optBoolean("low") ? BAD : 0xFFFFFFFF, 0.9f, soft);
+            tell(c, w, "wallet", "", now.has("wallet") ? Mine.rs(now.optInt("wallet")) : "No wallet", now.optBoolean("low") ? BAD : 0xFFFFFFFF, 0.9f, soft);
             card.addView(w, new LinearLayout.LayoutParams(-1, dp(c, 30)));
             JSONArray line = now.optJSONArray("line");
             if (line != null && line.length() > 1 && done > 0) { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, dp(c, 34)); l.topMargin = dp(c, 6); card.addView(new Spark(c, line, gold ? 0xFFFFD35A : 0xFF5BF0B0), l); }

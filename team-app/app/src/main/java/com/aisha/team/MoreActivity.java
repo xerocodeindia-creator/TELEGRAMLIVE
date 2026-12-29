@@ -62,6 +62,7 @@ public class MoreActivity extends Activity {
         super.onCreate(b);
         mode = String.valueOf(getIntent().getStringExtra("mode"));
         if (!Api.hasSession(this) || (!mode.equals("profile") && !mode.equals("mywallet") && !Api.isMaster(this))) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
+        pday = getIntent().getIntExtra("pday", 0); if (getIntent().hasExtra("from")) { xFrom = getIntent().getStringExtra("from"); xTo = getIntent().getStringExtra("to"); }
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Glass.NAVY);
@@ -73,7 +74,7 @@ public class MoreActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
+        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
         sub = Ui.text(this, "", 13, Glass.INK2, false); sub.setVisibility(View.GONE);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
@@ -112,9 +113,11 @@ public class MoreActivity extends Activity {
         if (mode.equals("compare")) Api.get(this, "/api/admin/compare?at=" + at + "&days=" + days, answer(this::showCompare));
         else if (mode.equals("alerts")) { if (list.getChildCount() == 0 && Alerts.last(this).has("set")) showAlerts(Alerts.last(this)); Api.get(this, "/api/admin/alerts", answer(j -> { Alerts.got(this, j); Alerts.read(this); showAlerts(j); })); }
         else if (mode.equals("agents")) Api.get(this, "/api/admin/agents", answer(this::showAgents));
-        else if (mode.equals("wallet")) Api.get(this, "/api/admin/wallet", answer(this::showWallets));
+        else if (mode.equals("wallet")) Api.get(this, "/api/admin/wallet?" + dates(), answer(this::showWallets));
+        else if (mode.equals("walletof")) Api.get(this, "/api/wallet?name=" + Api.enc(getIntent().getStringExtra("name")) + "&" + dates(), answer(this::showWalletOf));
+        else if (mode.equals("earnof")) Api.get(this, "/api/earnings?name=" + Api.enc(getIntent().getStringExtra("name")) + "&" + dates(), answer(this::showEarnOf));
         else if (mode.equals("breaks")) Api.get(this, "/api/admin/breaks", answer(this::showBreaks));
-        else if (mode.equals("earnings")) Api.get(this, "/api/admin/earnings", answer(this::showTeamPay));
+        else if (mode.equals("earnings")) Api.get(this, "/api/admin/earnings?" + dates(), answer(this::showTeamPay));
         else if (mode.equals("mywallet")) Api.get(this, "/api/wallet", answer(this::showMine));
         else if (mode.equals("duty")) Api.get(this, "/api/admin/duty?day=" + dutyDay, answer(this::showDuty));
         else Api.get(this, "/api/admin/transfers", answer(this::showHistory));
@@ -413,8 +416,11 @@ public class MoreActivity extends Activity {
     private void showWallets(JSONObject j) {
         list.removeAllViews();
         JSONArray a = j.optJSONArray("agents"), apps = j.optJSONArray("apps");
-        int left = 0, spent = 0; for (int i = 0; a != null && i < a.length(); i++) { left += a.optJSONObject(i).optInt("balance"); spent += a.optJSONObject(i).optInt("spentToday"); }
-        sub("Balance " + rs(left) + "  ·  spent today " + rs(spent));
+        int left = 0, spent = 0, given = 0, pays = 0;
+        for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.optJSONObject(i), p = o.optJSONObject("p"); left += o.optInt("balance"); if (p != null) { spent += p.optInt("spent"); given += p.optInt("given"); pays += p.optInt("n"); } }
+        sub("Balance now " + rs(left));
+        periods();
+        total("Spent, " + when(), rs(spent), "Given " + rs(given), num(pays) + (pays == 1 ? " payment" : " payments"), () -> Glass.download(this, dates() + "&kind=wallet", "Agent wallet, " + when()));
         LinearLayout rc = card();
         LinearLayout rh = new LinearLayout(this); rh.setGravity(Gravity.CENTER_VERTICAL);
         rh.addView(Ui.text(this, "Amount per payment", 15, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1));
@@ -426,6 +432,12 @@ public class MoreActivity extends Activity {
             if (i % 3 == 0) { chips = new LinearLayout(this); LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(11); rc.addView(chips, cl); }
             chips.addView(fact(o.optString("name"), o.optInt("rs") > 0 ? rs(o.optInt("rs")) : "not fixed", o.optInt("rs") > 0 ? Glass.INK : Glass.INK2), new LinearLayout.LayoutParams(0, -2, 1));
         }
+        final int limit = j.optInt("limit", 500);
+        LinearLayout lr = new LinearLayout(this); lr.setGravity(Gravity.CENTER_VERTICAL); lr.setPadding(0, dp(13), 0, 0);
+        LinearLayout lt = new LinearLayout(this); lt.setOrientation(LinearLayout.VERTICAL); lt.addView(Ui.text(this, "Alarm at " + rs(-limit), 15, Glass.INK, true)); lt.addView(Ui.text(this, "Your phone rings. The agent can still pay", 12, Glass.INK2, false)); lr.addView(lt, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView le = Ui.text(this, "Edit", 14, Glass.SOFT, true); le.setPadding(dp(14), dp(7), dp(14), dp(6)); le.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); le.setContentDescription("Edit alarm limit"); lr.addView(le); rc.addView(lr);
+        le.setOnClickListener(v -> { LinearLayout b = box(); b.addView(Ui.text(this, "Ring when a wallet is this much below zero", 14, Glass.INK2, false)); EditText e = number(b, "Alarm limit ₹", String.valueOf(limit));
+            new AlertDialog.Builder(this).setTitle("Minus alarm").setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> Api.post(this, "/api/admin/wallet?" + dates(), body("limit", value(e)), answer(x -> { toast("Alarm saved ✓"); showWallets(x); }))).show(); });
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); boolean on = o.optBoolean("active"); int bal = o.optInt("balance");
             LinearLayout c = card();
@@ -433,28 +445,29 @@ public class MoreActivity extends Activity {
             r.addView(Fx.avatar(this, name, name, 42));
             LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(11), 0, dp(6), 0);
             TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(nm);
-            t.addView(Ui.text(this, !on ? "Wallet not started" : o.optBoolean("off") ? "ID off" : "Wallet balance", 12, Glass.INK2, false));
+            t.addView(Ui.text(this, !on ? "No money given, no payment yet" : bal < 0 ? "Below zero. Add money" : o.optBoolean("off") ? "ID off" : "Wallet balance now", 12, bal < 0 ? 0xFFFF9DBB : Glass.INK2, false));
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             if (on) r.addView(Ui.text(this, rs(bal), 25, bal < 20 ? 0xFFFF9DBB : 0xFF5BE3A8, true));
             c.addView(r);
             if (on) {
                 LinearLayout f = new LinearLayout(this); LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2); fl.topMargin = dp(12);
-                f.addView(fact("Given today", rs(o.optInt("givenToday")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
-                f.addView(fact("Spent today", rs(o.optInt("spentToday")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
-                f.addView(fact("Total spent", rs(o.optInt("spent")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
+                JSONObject p = o.optJSONObject("p"); if (p == null) p = new JSONObject();
+                f.addView(fact("Given", rs(p.optInt("given")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
+                f.addView(fact("Spent", rs(p.optInt("spent")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
+                f.addView(fact("Payments", num(p.optInt("n")), Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
                 c.addView(f, fl);
             }
             LinearLayout b = new LinearLayout(this); LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(13);
-            TextView add = button(on ? "+ Add" : "+ Add money", Glass.ACCENT, v -> money(name)); add.setContentDescription("Add money " + name); b.addView(add, new LinearLayout.LayoutParams(0, -2, 1.3f));
+            TextView add = button(on ? "+ Add" : "+ Add money", Glass.ACCENT, v -> money(name, bal)); add.setContentDescription("Add money " + name); b.addView(add, new LinearLayout.LayoutParams(0, -2, 1.3f));
             if (on) {
                 LinearLayout.LayoutParams g = new LinearLayout.LayoutParams(0, -2, 1); g.leftMargin = dp(8);
-                TextView hs = button("History", 0, v -> Api.get(this, "/api/wallet?name=" + Api.enc(name), answer(x -> history(name, x)))); hs.setContentDescription("History " + name); b.addView(hs, g);
+                TextView hs = button("Report", 0, v -> one("walletof", name)); hs.setContentDescription("Report " + name); b.addView(hs, g);
                 LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, -2, 1); g2.leftMargin = dp(8);
                 TextView st = button("Set", 0, v -> set(name, bal)); st.setContentDescription("Set balance " + name); b.addView(st, g2);
             }
             c.addView(b, bl);
         }
-        TextView tip = Ui.text(this, "This is only a record. You send the real money as before. Payments of an agent without a wallet are not deducted.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "This is only a record. You send the real money as before. Every payment is counted, also when the wallet is empty: it goes below zero, and money you add later fills that first. It is never taken from the agent's earnings.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
     /** v7.0: the new balance itself, no plus or minus. */
     private void set(String name, int bal) {
@@ -463,12 +476,17 @@ public class MoreActivity extends Activity {
             .setNeutralButton("Make it ₹0", (d, w) -> new AlertDialog.Builder(this).setTitle("Make " + name + "'s wallet ₹0?").setMessage("Now: " + rs(bal)).setNegativeButton("No", null).setPositiveButton("Yes", (d2, w2) -> setTo(name, 0)).show())
             .setPositiveButton("Save", (d, w) -> { if (e.getText().toString().trim().isEmpty()) { toast("Enter the new balance"); return; } setTo(name, value(e)); }).show();
     }
-    private void setTo(String name, int n) { Api.post(this, "/api/admin/wallet", body("name", name, "set", n), answer(x -> { toast(name + "'s wallet is " + rs(n) + " ✓"); showWallets(x); })); }
-    private void money(String name) {
-        LinearLayout b = box(); EditText e = number(b, "₹ amount", "");
+    private void setTo(String name, int n) { Api.post(this, "/api/admin/wallet?" + dates(), body("name", name, "set", n), answer(x -> { toast(name + "'s wallet is " + rs(n) + " ✓"); showWallets(x); })); }
+    private void money(String name, int bal) {
+        LinearLayout b = box(); b.addView(Ui.text(this, "Now: " + rs(bal), 14, bal < 0 ? 0xFFFF9DBB : Glass.INK2, true)); EditText e = number(b, "₹ amount", "");
+        TextView after = Ui.text(this, bal < 0 ? rs(-bal) + " of it fills the minus" : "", 14, 0xFF5BE3A8, true); after.setPadding(0, dp(8), 0, 0); b.addView(after);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int x, int y, int z) { } public void onTextChanged(CharSequence s, int x, int y, int z) { }
+            public void afterTextChanged(android.text.Editable s) { int n = value(e); after.setText(n < 1 ? "" : rs(bal) + "  +  " + rs(n) + "  =  " + rs(bal + n) + " new balance"); }
+        });
         new AlertDialog.Builder(this).setTitle("Add money for " + name).setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
             int n = value(e); if (n < 1) { toast("Enter the amount"); return; }
-            Api.post(this, "/api/admin/wallet", body("name", name, "amount", n, "kind", "add"), answer(x -> { toast("Wallet update ✓"); showWallets(x); }));
+            Api.post(this, "/api/admin/wallet?" + dates(), body("name", name, "amount", n, "kind", "add"), answer(x -> { toast("Wallet update ✓"); showWallets(x); }));
         }).show();
     }
     private void editRates(JSONArray apps) {
@@ -477,7 +495,7 @@ public class MoreActivity extends Activity {
         ScrollView sv = new ScrollView(this); sv.addView(b);
         new AlertDialog.Builder(this).setTitle("Amount per payment (₹)").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> {
             JSONObject r = new JSONObject(); try { for (int i = 0; i < f.size(); i++) r.put(apps.optJSONObject(i).optString("key"), value(f.get(i))); } catch (Exception ignored) { }
-            Api.post(this, "/api/admin/wallet", body("rates", r), answer(x -> { toast("Rates save ✓"); showWallets(x); }));
+            Api.post(this, "/api/admin/wallet?" + dates(), body("rates", r), answer(x -> { toast("Rates save ✓"); showWallets(x); }));
         }).show();
     }
     private void moves(LinearLayout to, JSONArray m) {
@@ -494,10 +512,101 @@ public class MoreActivity extends Activity {
         }
         if (m == null || m.length() == 0) to.addView(Ui.text(this, "Nothing yet.", 14, Glass.INK2, false));
     }
-    private void history(String name, JSONObject j) {
-        LinearLayout b = box(); moves(b, j.optJSONArray("moves"));
-        ScrollView sv = new ScrollView(this); sv.addView(b);
-        new AlertDialog.Builder(this).setTitle(name + "  ·  " + rs(j.optInt("balance")) + " left").setView(sv).setPositiveButton("OK", null).show();
+
+    // ---------- v8.1: any day, month or dates; one agent's report; the salary slip ----------
+
+    private int pday = 0; // 0 today, 1 yesterday, 2 the day before, 3 this month, 4 last month, 5 own dates
+    private String[] fromTo() {
+        long t = System.currentTimeMillis(), d = 86400000L; String now = Ui.day(t);
+        if (pday == 1 || pday == 2) { String x = Ui.day(t - pday * d); return new String[]{ x, x }; }
+        if (pday == 3) return new String[]{ now.substring(0, 8) + "01", now };
+        if (pday == 4) { String x = Ui.day(t - Integer.parseInt(now.substring(8)) * d); return new String[]{ x.substring(0, 8) + "01", x }; }
+        return pday == 5 ? new String[]{ xFrom, xTo } : new String[]{ now, now };
+    }
+    private String dates() { String[] f = fromTo(); return "range=custom&from=" + f[0] + "&to=" + f[1]; }
+    private String when() { String[] f = fromTo(); return pday == 3 || pday == 4 ? month(f[0]) : Glass.span(f[0], f[1]); }
+    private static final String[] MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+    private static String month(String d) { return MONTHS[Integer.parseInt(d.substring(5, 7)) - 1] + " " + d.substring(0, 4); }
+    private void periods() {
+        String before = Glass.span(Ui.day(System.currentTimeMillis() - 2 * 86400000L), Ui.day(System.currentTimeMillis() - 2 * 86400000L));
+        String[] n = { "Today", "Yesterday", before, "This month", "Last month", pday == 5 ? Glass.span(xFrom, xTo) : "Custom date" }; java.util.List<View> v = new java.util.ArrayList<>();
+        for (int i = 0; i < n.length; i++) { final int k = i; TextView c = chip(n[i], pday == i); c.setContentDescription("Show " + (i == 2 ? "day before" : i == 5 ? "Custom date" : n[i])); c.setOnClickListener(x -> { if (k == 5) Glass.pickRange(this, xFrom, xTo, (f, t) -> { xFrom = f; xTo = t; pday = 5; reload(); }); else { pday = k; reload(); } }); v.add(c); }
+        wrap(v);
+    }
+    /** The coloured card with the sum of these dates and the Excel button. */
+    private LinearLayout total(String label, String sum, String a, String b, Runnable excel) {
+        LinearLayout c = card(); c.setBackground(Ui.vgrad(this, 0xFF14939B, 0xFF0B565B, 0, 20));
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL);
+        l.addView(Ui.text(this, label, 13, 0xFFD9F5F6, false)); l.addView(Ui.text(this, sum, 30, 0xFFFFFFFF, true)); r.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout e = new LinearLayout(this); e.setOrientation(LinearLayout.VERTICAL); for (String s : new String[]{ a, b }) { TextView t = Ui.text(this, s, 13, 0xFFD9F5F6, false); t.setGravity(Gravity.END); e.addView(t, new LinearLayout.LayoutParams(-1, -2)); } r.addView(e); c.addView(r);
+        TextView x = Ui.text(this, "Download Excel", 15, 0xFFFFFFFF, true); x.setGravity(Gravity.CENTER); x.setBackground(Ui.round(0xFF1F8A55, dp(15))); x.setOnClickListener(v -> excel.run()); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(48)); p.topMargin = dp(10); c.addView(x, p);
+        return c;
+    }
+    private void one(String m, String name) { Intent i = new Intent(this, MoreActivity.class).putExtra("mode", m).putExtra("name", name).putExtra("pday", pday); if (pday == 5) i.putExtra("from", xFrom).putExtra("to", xTo); startActivity(i); Fx.in(this); }
+    /** A line of a table: the first column to the left, the others to the right. */
+    private void cells(LinearLayout to, int color, boolean bold, String... v) {
+        LinearLayout r = new LinearLayout(this); r.setPadding(0, dp(7), 0, dp(7));
+        for (int i = 0; i < v.length; i++) { TextView t = Ui.text(this, v[i], 14, color, bold); t.setSingleLine(true); if (i > 0) t.setGravity(Gravity.END); r.addView(t, new LinearLayout.LayoutParams(0, -2, i == 0 ? 1.1f : 1)); }
+        to.addView(r);
+    }
+    private void showWalletOf(JSONObject j) {
+        list.removeAllViews(); String name = j.optString("name"); JSONObject p = j.optJSONObject("p"); if (p == null) p = new JSONObject(); JSONArray days = j.optJSONArray("days"), apps = j.optJSONArray("apps");
+        sub("Wallet balance now " + rs(j.optInt("balance"))); periods();
+        total("Spent, " + when(), rs(p.optInt("spent")), "Given " + rs(p.optInt("given")), num(p.optInt("n")) + (p.optInt("n") == 1 ? " payment" : " payments"), () -> Glass.download(this, dates() + "&kind=wallet&member=" + Api.enc(name), name + " wallet, " + when()));
+        LinearLayout c = card(); cells(c, Glass.INK2, false, "Date", "Given", "Payments", "Spent");
+        for (int i = 0; days != null && i < days.length(); i++) { JSONObject d = days.optJSONObject(i); cells(c, Glass.INK, false, Glass.span(d.optString("day"), d.optString("day")), rs(d.optInt("given")), num(d.optInt("n")), rs(d.optInt("spent"))); }
+        cells(c, 0xFF5BE3A8, true, "Total", rs(p.optInt("given")), num(p.optInt("n")), rs(p.optInt("spent")));
+        if (apps != null && apps.length() > 0) { head("By app"); c = card(); for (int i = 0; i < apps.length(); i++) { JSONObject d = apps.optJSONObject(i); cells(c, Glass.INK, false, Ui.appName(d.optString("app")), num(d.optInt("n")) + (d.optInt("n") == 1 ? " payment" : " payments"), rs(d.optInt("rs"))); } }
+        head("Every payment"); moves(card(), j.optJSONArray("moves"));
+    }
+    /** 94 trades × ₹25 = ₹2,350, one line per amount. */
+    private void made(LinearLayout to, JSONObject p, int left, int right, float size) {
+        JSONArray a = p.optJSONArray("parts");
+        for (int i = 0; a != null && i < a.length(); i++) { JSONObject o = a.optJSONObject(i); int n = o.optInt("n"), rs = o.optInt("rs"); pair(to, num(n) + (o.optBoolean("shared") ? " shared × ₹" : Math.abs(n) == 1 ? " trade × ₹" : " trades × ₹") + num(rs), "= " + rs(n * rs), left, right, size); }
+        if (a == null || a.length() == 0) pair(to, "No trades", "₹0", left, right, size);
+        if (p.optInt("cut") != 0) pair(to, "Cut (fine)", rs(-p.optInt("cut")), left, 0xFFE0567F, size);
+    }
+    private void pair(LinearLayout to, String a, String b, int left, int right, float size) { LinearLayout r = new LinearLayout(this); r.setPadding(0, dp(3), 0, dp(3)); r.addView(Ui.text(this, a, size, left, false), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(Ui.text(this, b, size, right, true)); to.addView(r); }
+    private LinearLayout inner(LinearLayout to) { LinearLayout f = new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setPadding(dp(12), dp(7), dp(12), dp(7)); f.setBackground(Ui.round(0xFF16213F, dp(13))); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(10); to.addView(f, l); return f; }
+    private void showEarnOf(JSONObject j) {
+        list.removeAllViews(); String name = j.optString("name"); final JSONObject p = j.optJSONObject("p") == null ? new JSONObject() : j.optJSONObject("p"); JSONArray days = j.optJSONArray("days"); int net = p.optInt("made") - p.optInt("cut");
+        sub("Earnings"); periods();
+        total("To pay, " + when(), rs(net), num(p.optInt("trades")) + (p.optInt("trades") == 1 ? " trade" : " trades"), "Cut " + rs(p.optInt("cut")), () -> Glass.download(this, dates() + "&kind=earnings&member=" + Api.enc(name), name + " earnings, " + when()));
+        TextView sl = button("Salary slip (photo)", Glass.ACCENT, v -> slip(name, p)); LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2); ll.bottomMargin = dp(12); list.addView(sl, ll);
+        LinearLayout c = card(); c.addView(Ui.text(this, "How it is made", 15, Glass.INK, true)); LinearLayout f = inner(c); made(f, p, Glass.INK, Glass.INK, 14); pair(f, "Total to pay", rs(net), 0xFF5BE3A8, 0xFF5BE3A8, 15);
+        c = card(); cells(c, Glass.INK2, false, "Date", "Trades", "Cut", "Earning");
+        for (int i = 0; days != null && i < days.length(); i++) { JSONObject d = days.optJSONObject(i); cells(c, Glass.INK, false, Glass.span(d.optString("day"), d.optString("day")), num(d.optInt("trades")), rs(d.optInt("cut")), rs(d.optInt("made") - d.optInt("cut"))); }
+        cells(c, 0xFF5BE3A8, true, "Total", num(p.optInt("trades")), rs(p.optInt("cut")), rs(net));
+        head("Every trade"); earned(card(), j.optJSONArray("moves"));
+        TextView tip = Ui.text(this, "Shared: one agent sent the payment, another one did the trade. Both get their part. The wallet is separate and is never taken from this.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+    }
+    /** The slip as a picture: light, so it is easy to read in WhatsApp. */
+    Bitmap slipPhoto(String name, JSONObject p) {
+        int ink = 0xFF14203A, soft = 0xFF5A6785; LinearLayout s = new LinearLayout(this); s.setOrientation(LinearLayout.VERTICAL); s.setBackgroundColor(0xFFFFFFFF);
+        LinearLayout h = new LinearLayout(this); h.setOrientation(LinearLayout.VERTICAL); h.setPadding(dp(22), dp(18), dp(22), dp(16)); h.setBackgroundColor(0xFF1F55E0); h.addView(Ui.text(this, BuildConfig.APP_TITLE, 20, 0xFFFFFFFF, true)); h.addView(Ui.text(this, "Salary slip, " + when(), 14, 0xFFDCE7FF, false)); s.addView(h);
+        LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(22), dp(16), dp(22), dp(20)); s.addView(b);
+        b.addView(Ui.text(this, name, 22, ink, true)); TextView t = Ui.text(this, num(p.optInt("trades")) + (p.optInt("trades") == 1 ? " trade" : " trades"), 13, soft, false); t.setPadding(0, 0, 0, dp(10)); b.addView(t);
+        made(b, p, ink, ink, 15); if (p.optInt("cut") == 0) pair(b, "Cut (fine)", "₹0", ink, ink, 15);
+        View line = new View(this); line.setBackgroundColor(0xFFD5DCEB); LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(1)); ll.topMargin = ll.bottomMargin = dp(9); b.addView(line, ll);
+        pair(b, "Total", rs(p.optInt("made") - p.optInt("cut")), ink, 0xFF14804A, 21);
+        TextView d = Ui.text(this, "Made on " + Ui.at("d MMM yyyy, h:mm a", System.currentTimeMillis()), 11, soft, false); d.setPadding(0, dp(8), 0, 0); b.addView(d);
+        int w = dp(340); s.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED); s.layout(0, 0, w, s.getMeasuredHeight());
+        Bitmap m = Bitmap.createBitmap(w, s.getMeasuredHeight(), Bitmap.Config.ARGB_8888); s.draw(new android.graphics.Canvas(m)); return m;
+    }
+    private void slip(String name, JSONObject p) {
+        final Bitmap m = slipPhoto(name, p); android.widget.ImageView v = new android.widget.ImageView(this); v.setImageBitmap(m); v.setAdjustViewBounds(true); v.setPadding(dp(14), dp(10), dp(14), 0); v.setContentDescription("Salary slip of " + name);
+        ScrollView sv = new ScrollView(this); sv.addView(v);
+        new AlertDialog.Builder(this).setView(sv).setNegativeButton("Close", null).setPositiveButton("Share", (d, w) -> {
+            Intent i = new Intent(Intent.ACTION_SEND); boolean photo = false;
+            if (android.os.Build.VERSION.SDK_INT >= 29) try {
+                ContentValues c = new ContentValues(); c.put(MediaStore.Images.Media.DISPLAY_NAME, "salary_" + name.replaceAll("[^A-Za-z0-9]+", "_") + "_" + System.currentTimeMillis() + ".png"); c.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c);
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { photo = m.compress(Bitmap.CompressFormat.PNG, 100, o); }
+                i.setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri("", u));
+            } catch (Exception e) { photo = false; }
+            if (!photo) i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, name + ", " + when() + "\n" + num(p.optInt("trades")) + " trades\nTotal " + rs(p.optInt("made") - p.optInt("cut")));
+            try { startActivity(Intent.createChooser(i, "Send the salary slip")); } catch (Exception e) { toast("Could not open the share screen"); }
+        }).show();
     }
     private void showMine(JSONObject j) {
         list.removeAllViews();
@@ -657,14 +766,21 @@ public class MoreActivity extends Activity {
 
     private void showTeamPay(JSONObject j) {
         list.removeAllViews(); JSONArray a = j.optJSONArray("agents"); int net = 0; for (int i = 0; a != null && i < a.length(); i++) { JSONObject m = a.optJSONObject(i).optJSONObject("month"); net += m.optInt("made") - m.optInt("cut"); }
-        sub("This month to pay: " + rs(net));
+        sub("This month to pay: " + rs(net)); periods();
+        int sum = 0, cut = 0, trades = 0; for (int i = 0; a != null && i < a.length(); i++) { JSONObject p = a.optJSONObject(i).optJSONObject("p"); if (p != null) { sum += p.optInt("made") - p.optInt("cut"); cut += p.optInt("cut"); trades += p.optInt("trades"); } }
+        total("Team earning, " + when(), rs(sum), num(trades) + (trades == 1 ? " trade" : " trades"), "Cut " + rs(cut), () -> Glass.download(this, dates() + "&kind=earnings", "Team earnings, " + when()));
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); LinearLayout c = card();
-            LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, 0, 0, dp(11)); r.addView(Fx.avatar(this, name, name, 38)); TextView n = Ui.text(this, name, 16, Glass.INK, true); n.setPadding(dp(11), 0, 0, 0); r.addView(n); c.addView(r);
-            sums(c, o); c.setContentDescription("Earnings of " + name);
-            c.setOnClickListener(v -> Api.get(this, "/api/earnings?name=" + Api.enc(name), answer(x -> { LinearLayout b = box(); earned(b, x.optJSONArray("moves")); ScrollView sv = new ScrollView(this); sv.addView(b); new AlertDialog.Builder(this).setTitle(name).setView(sv).setPositiveButton("OK", null).show(); })));
+            final JSONObject p = o.optJSONObject("p") == null ? new JSONObject() : o.optJSONObject("p"); JSONObject m = o.optJSONObject("month"); int got = p.optInt("made") - p.optInt("cut");
+            LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.addView(Fx.avatar(this, name, name, 40));
+            LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(11), 0, dp(6), 0); TextView n = Ui.text(this, name, 16, Glass.INK, true); n.setSingleLine(true); n.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(n);
+            t.addView(Ui.text(this, pday == 0 ? "Today's earning" : pday == 1 ? "Yesterday's earning" : "Earning, " + when(), 12, Glass.INK2, false)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            r.addView(Ui.text(this, rs(got), 25, got < 0 ? 0xFFFF9DBB : 0xFF5BE3A8, true)); c.addView(r);
+            made(inner(c), p, 0xFFC7D2E6, Glass.INK, 14);
+            LinearLayout e = new LinearLayout(this); e.setPadding(0, dp(9), 0, 0); e.addView(Ui.text(this, "This month " + rs(m == null ? 0 : m.optInt("made") - m.optInt("cut")), 13, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 1)); e.addView(Ui.text(this, "Details  ›", 13, Glass.SOFT, true)); c.addView(e);
+            c.setContentDescription("Earnings of " + name); c.setOnClickListener(v -> one("earnof", name));
         }
-        TextView tip = Ui.text(this, "Only a record of what each agent made. It is separate from the wallet. Tap a name for every trade.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "Only a record of what each agent made. It is separate from the wallet. Tap a name for every trade and the salary slip.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
 
     // ---------- transfer history ----------

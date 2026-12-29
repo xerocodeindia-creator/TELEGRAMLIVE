@@ -17,7 +17,7 @@ http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d).on("end",()=>{const u=ne
  if(u.pathname==="/in"){const m=msg(u.searchParams.get("c"),"inbound",u.searchParams.get("t"),Date.now());T.messages.push(m);idx(m);return J({id:m.id},0)}
  if(u.pathname==="/out"){const m=msg(u.searchParams.get("c"),"outbound","reply",Date.now());T.messages.push(m);idx(m);return J({id:m.id},0)}
  if(u.pathname==="/own"){const c=T.clients.find(x=>x.client_id===u.searchParams.get("c"));c.assigned_to=u.searchParams.get("a");c.updatedAt=iso(Date.now());return J({},0)}
- if(u.pathname.startsWith("/webhook/telegram-manual"))return J({ok:true,result:{message_id:++mid}},350);
+ if(u.pathname.startsWith("/webhook/telegram"))return J({ok:true,result:{message_id:++mid}},350);
  const m=/data-tables\/([^/]+)\/rows(\/upsert)?/.exec(u.pathname);if(!m)return J({});
  stat.n++;stat.by[m[1]+" "+q.method]=(stat.by[m[1]+" "+q.method]||0)+1;
  const t=(T[m[1]]||=[]);

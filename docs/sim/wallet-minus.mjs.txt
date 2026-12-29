@@ -1,0 +1,27 @@
+// v8.1: a wallet goes below zero, money added later fills it first, dates, Excel files, alarm. live-fake.mjs on 7001 (rows of WALLET_ROWS / EARN_ROWS put in first), server on 3055.
+import crypto from "node:crypto"; import zlib from "node:zlib"; import fs from "node:fs";
+const B="http://127.0.0.1:3055",F="http://127.0.0.1:7001",ok=(n,x)=>{console.log((x?"ok   ":"FAIL ")+n);if(!x)process.exitCode=1},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Ashish"),S=tok("member","Sahanur"),P=tok("member","Abhay");
+const req=async(p,w,b)=>{const r=await fetch(B+p,{method:b?"POST":"GET",body:b?JSON.stringify(b):undefined,headers:{Cookie:"aarohi_admin_session="+w,"Content-Type":"application/json"}});return{s:r.status,...(await r.json().catch(()=>({})))}};
+const put=(t,rows)=>fetch(`${F}/api/v1/data-tables/${t}/rows`,{method:"POST",body:JSON.stringify({data:rows})}),table=async t=>(await(await fetch(`${F}/api/v1/data-tables/${t}/rows?limit=5000`)).json()).data;
+const W="x5sonr3FeS2PLhLO",E="HM8cLFtJ4PcDx3aH",D="range=custom&from=2026-12-29&to=2026-12-29",M="range=custom&from=2026-12-01&to=2026-12-31";
+await put("members",["Abhay Thakur","Ansh","Neon","Rahul","Sahanur"].map(name=>({name,active:"1"})));
+await put(W,JSON.parse(fs.readFileSync(process.env.WALLET_ROWS)));await put(E,JSON.parse(fs.readFileSync(process.env.EARN_ROWS)));
+for(let i=0;i<120;i++){try{if((await req("/api/admin/wallet?"+D,A)).s===200)break}catch{}await sleep(1000)}
+let w=await req("/api/admin/wallet?"+D,A);const a=n=>w.agents.find(x=>x.name===n);console.log(w.agents.map(x=>`${x.name} ${x.balance} ${JSON.stringify(x.p)}`).join("\n"));
+ok("29 Dec as in the preview",a("Abhay Thakur").p.spent===1820&&a("Abhay Thakur").p.n===108&&a("Rahul").p.spent===2170&&a("Ansh").p.given===2100&&w.limit===500);
+ok("Sahanur: old payments show, 1140 - 560",a("Sahanur").balance===580);const m=await req("/api/wallet?name=Sahanur&"+M,A);ok("his month "+JSON.stringify([m.p,m.days,m.apps]),m.p.n===28&&m.p.spent===560);
+let e=await req("/api/admin/earnings?"+D,A);console.log(e.agents.map(x=>`${x.name} ${x.p.made} ${JSON.stringify(x.p.parts)}`).join("\n"));ok("team 29 Dec 7475",e.agents.reduce((s,x)=>s+x.p.made-x.p.cut,0)===7475);
+const ab=await req("/api/earnings?name=Abhay%20Thakur&"+M,A);ok("Abhay month 3187, 130 trades",ab.p.made===3187&&ab.p.trades===130&&ab.p.parts[0].n===121&&ab.p.parts[1].n===9);
+const pay=(who,id,x={})=>req("/api/trade-payment",who,{chatId:String(id),template:"choice",by:"x",imageBase64:"iVBORw0KGgo=",mimeType:"image/png",...x});
+let t=await req("/api/trade-templates",P);ok("an agent without money gets his wallet",t.wallet?.balance===0);
+const got=[];for(let i=0;i<3;i++){const r=await pay(P,100101+i);got.push(r.balance);if(r.s!==200)console.log(r)}ok("no money given: "+got,got.join()==="-20,-40,-60");
+await Promise.all([0,1].map(i=>pay(P,100113+i)));w=await req("/api/admin/wallet",A);ok("two at once -100",a("Abhay").balance===-100&&a("Abhay").active);
+w=await req("/api/admin/wallet",A,{name:"Abhay",amount:150,kind:"add"});ok("add 150 = 50",a("Abhay").balance===50);
+await req("/api/admin/wallet",A,{limit:50});for(let i=0;i<5;i++)await pay(P,100121+i);await sleep(1500);
+const log=JSON.parse((await table("IgtiCjriWFvu4FWc")).find(x=>x.client_id==="alerts_log")?.value||"[]");console.log(log.map(x=>x.title+" | "+x.text+" | loud "+x.loud).join("\n"));ok("alarm at the limit",log.some(x=>x.id.startsWith("wallet-minus:Abhay")&&x.loud));
+ok("agents cannot see the team",(await req("/api/admin/wallet",P)).s===403&&(await req("/api/admin/earnings",P)).s===403);const own=await req("/api/wallet?name=Rahul&"+M,P);ok("an agent sees only his own",own.name==="Abhay");
+ok("limit 5 refused",(await req("/api/admin/wallet",A,{limit:5})).s>=400);ok("5 payments saved, "+(await table(W)).filter(x=>x.member==="Abhay").length,(await table(W)).filter(x=>x.member==="Abhay").length===11);
+for(const [k,x] of [["earnings",""],["earnings","&member=Abhay%20Thakur"],["wallet",""],["wallet","&member=Sahanur"]]){const l=await req(`/api/admin/report-link?${M}&kind=${k}${x}`,A),u=new URL(l.url),f=await fetch(B+u.pathname+u.search);const n=/filename="([^"]+)"/.exec(f.headers.get("content-disposition")||"")?.[1];fs.writeFileSync((process.env.OUT||"/tmp")+"/"+n,Buffer.from(await f.arrayBuffer()));ok("file "+n,f.status===200)}
+process.exit();

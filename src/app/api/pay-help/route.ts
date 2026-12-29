@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     for (const m of members) {
       const x = seen.get(m.name.toLowerCase());
       if (sameName(m.name, s.name) || !x || !isOnline(x, now) || (accounts.length && !accounts.some(a => a.active && sameName(a.name, m.name))) || breaks.some(b => b.status === "accepted" && b.until > now && sameName(b.name, m.name))) continue;
-      const c = await canPay(m.name, rates[app] || 0);
+      const c = await canPay(m.name);
       if (c.ok) agents.push({ name: m.name, sent: c.sent, limit: c.limit });
     }
     agents.sort((a, b) => a.sent - b.sent || a.name.localeCompare(b.name));
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       if (block) return jsonError(block, 403);
       const rs = (await payRates())[t.key] || 0, seen = (await seenOf()).get(to.name.toLowerCase());
       if (!seen || !isOnline(seen)) return jsonError(`${to.name} is offline now. Choose somebody else`, 409);
-      if (!(await canPay(to.name, rs)).ok) return jsonError(`${to.name} cannot pay now. Choose somebody else`, 409);
+      if (!(await canPay(to.name)).ok) return jsonError(`${to.name} cannot pay now. Choose somebody else`, 409);
       await askHelp({ chatId, user: String(row.first_name || "User").slice(0, 60), app: t.key, appName: t.name, rs, from: s.name, to: to.name });
       console.log(`[pay-help] ${chatId} ${t.key} ${s.name} > ${to.name} owner=${ownerOf(row)}`);
     }

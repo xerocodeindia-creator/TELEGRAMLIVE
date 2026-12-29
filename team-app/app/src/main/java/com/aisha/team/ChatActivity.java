@@ -290,7 +290,7 @@ public class ChatActivity extends Activity {
                     String[] items = java.util.Arrays.copyOf(names, names.length + (ask ? 2 : 1));
                     items[names.length] = "✍ Custom message";
                     if (ask) items[names.length + 1] = "👥 Ask a teammate to pay";
-                    new AlertDialog.Builder(ChatActivity.this).setTitle(wl == null ? "💰 Payment for which app?" : "💰 Payment  ·  Wallet ₹" + wl.optInt("balance")).setItems(items, (d, w) -> {
+                    new AlertDialog.Builder(ChatActivity.this).setTitle(wl == null ? "💰 Payment for which app?" : "💰 Payment  ·  Wallet " + Mine.rs(wl.optInt("balance"))).setItems(items, (d, w) -> {
                         if (w < names.length) { pickPaymentScreenshot(arr.optJSONObject(w)); return; }
                         if (w == names.length + 1) { Mine.teammate(ChatActivity.this, chatId, name, arr); return; }
                         new AlertDialog.Builder(ChatActivity.this).setTitle("✍ Custom message — for which app?")
@@ -340,7 +340,7 @@ public class ChatActivity extends Activity {
         final boolean hasWallet = t.has("wallet"); final int fixed = t.optInt("rs"), left = t.optInt("wallet");
         final EditText amount = hasWallet && fixed == 0 ? new EditText(this) : null;
         if (hasWallet) {
-            TextView wt = Ui.text(this, fixed > 0 ? "₹" + fixed + " will be taken from your wallet  ·  balance ₹" + left : "How much are you sending? It is taken from your wallet  ·  balance ₹" + left, 14, 0xFFF2B84B, true);
+            TextView wt = Ui.text(this, fixed > 0 ? "₹" + fixed + " will be taken from your wallet  ·  balance " + Mine.rs(left) : "How much are you sending? It is taken from your wallet  ·  balance " + Mine.rs(left), 14, 0xFFF2B84B, true);
             wt.setPadding(0, Ui.dp(this, 14), 0, 0); box.addView(wt);
             if (amount != null) { amount.setHint("₹ amount"); amount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); amount.setContentDescription("Payment amount"); box.addView(amount, new LinearLayout.LayoutParams(-1, -2)); }
         }
@@ -383,7 +383,7 @@ public class ChatActivity extends Activity {
                     if (wallet != null) Mine.strip(wallet);
                     if (helpFrom != null) { Toast.makeText(ChatActivity.this, "Payment sent ✓ " + helpFrom + " continues with this user", Toast.LENGTH_LONG).show(); finish(); return; }
                     lastSig = -1; load();
-                    if (j.has("balance")) Toast.makeText(ChatActivity.this, "₹" + j.optInt("paid") + " taken, ₹" + j.optInt("balance") + " left in wallet", Toast.LENGTH_LONG).show();
+                    if (j.has("balance")) Toast.makeText(ChatActivity.this, "₹" + j.optInt("paid") + " taken. Wallet " + Mine.rs(j.optInt("balance")), Toast.LENGTH_LONG).show();
                     else Toast.makeText(ChatActivity.this, j.optBoolean("textSent", true) ? Ui.t("Payment sent, user moved to Payment ✓", "Payment bhej diya, user Payment tab mein ✓") : Ui.t("Screenshot sent, but the message failed — send it from the chat", "Screenshot gaya, par message nahi gaya — chat se bhej do"), Toast.LENGTH_LONG).show();
                 }
                 public void fail(Exception e) {
