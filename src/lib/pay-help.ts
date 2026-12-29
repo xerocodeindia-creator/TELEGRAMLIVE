@@ -56,4 +56,5 @@ export async function helpPaid(chatId: string, app: string, by: string, now = Da
   const s = await state();
   if (s.list.some(h => h.chatId === chatId && h.app === app && h.status === "open")) await save(s, s.list.map(h => h.chatId === chatId && h.app === app && h.status === "open" ? { ...h, status: same(h.to, by) ? "paid" as const : "cancelled" as const, at: now } : h), by);
 }
-export async function canPay(name: string, rs: number) { const [w, u] = await Promise.all([walletOf(name), upi(name)]); return { ok: hasRoom(u) && (!w.active || w.balance >= rs), wallet: w.active, balance: w.balance, ...u }; }
+/** v8.1: money in the wallet does not decide any more (it may go below zero), only the UPI payments left. */
+export async function canPay(name: string) { const [w, u] = await Promise.all([walletOf(name), upi(name)]); return { ok: hasRoom(u), wallet: w.active, balance: w.balance, ...u }; }

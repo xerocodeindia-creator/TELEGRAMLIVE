@@ -6,7 +6,7 @@ import { getTemplates } from "@/lib/trade-templates";
 import { waitUntil } from "@vercel/functions";
 import { logTradeEvent } from "@/lib/trade-history";
 import { IS_AISHA } from "@/lib/brand";
-import { hold, payRates, release, settle, walletOf, type Move } from "@/lib/wallet";
+import { hold, minusLimit, payRates, release, settle, walletOf, type Move } from "@/lib/wallet";
 import { raise } from "@/lib/alerts";
 import { helpPaid, openHelp } from "@/lib/pay-help";
 import { TRADE_APPS_ON, parseTrades, tradesJson, type TradeMap } from "@/lib/trade-apps";
@@ -46,18 +46,14 @@ export async function POST(req: Request) {
   const help = isMember && !IS_AISHA ? await openHelp(chatId, session.name).catch(() => undefined) : undefined;
   const extra = isMember && !String(row.assigned_to || "").trim() ? { assigned_to: help ? help.from : session.name } : {};
 
-  // v6.2: the amount leaves the agent's wallet. Not enough there: nothing is sent and the admin's phone rings.
+  // v6.2: the amount leaves the agent's wallet. v8.1: also when it is empty, the wallet goes below zero.
   let move: Move | null = null;
   if (isMember && !IS_AISHA) {
-    let h;
-    try { h = await hold(session.name, template.key, template.name, chatId, String(row.first_name || ""), body.amount); }
-    catch { return jsonError("The wallet could not be checked, try again", 502); }
-    if (!h.ok) {
-      const short = h.short;
-      if (short) waitUntil(raise(`wallet-stop:${session.name}:${short.lastAdd}:${Math.floor(Date.now() / 600000)}`, `${session.name}'s wallet is empty`, `Balance ₹${short.balance}. A ${template.name} payment of ₹${short.rs} was stopped. Add money to the wallet.`).catch(() => undefined));
-      return jsonError(h.error, 409);
-    }
-    move = h.move;
+    try {
+      const h = await hold(session.name, template.key, template.name, chatId, String(row.first_name || ""), body.amount);
+      if (!h.ok) return jsonError(h.error, 409);
+      move = h.move;
+    } catch { return jsonError("The wallet could not be checked, try again", 502); }
   }
 
   let photo: any;
@@ -89,9 +85,10 @@ export async function POST(req: Request) {
   if (!IS_AISHA) bg.push(helpPaid(chatId, template.key, session.name).catch(() => undefined));
   let balance: number | undefined;
   if (move) {
-    const w = await walletOf(session.name), low = Math.max(20, ...Object.values(await payRates()));
+    const w = await walletOf(session.name), limit = await minusLimit(), low = Math.max(20, ...Object.values(await payRates()));
     balance = w.balance;
-    if (w.balance < low) bg.push(raise(`wallet-low:${session.name}:${w.lastAdd}`, `${session.name}'s wallet is almost empty`, `Only ₹${w.balance} left. Add money to the wallet.`).catch(() => undefined));
+    if (w.balance <= -limit) bg.push(raise(`wallet-minus:${session.name}:${w.lastAdd}:${Math.floor(-w.balance / limit)}`, `${session.name}'s wallet is −₹${-w.balance}`, `It is below your limit of −₹${limit}. Payments go on. Add the money you gave.`).catch(() => undefined));
+    else if (w.balance < low) bg.push(raise(`wallet-low:${session.name}:${w.lastAdd}`, `${session.name}'s wallet is ${w.balance < 0 ? "below zero" : "almost empty"}`, `Balance ${w.balance < 0 ? "−" : ""}₹${Math.abs(w.balance)}. Payments go on. Add money to the wallet.`).catch(() => undefined));
   }
   bg.push(pauseAfterHumanReply(chatId).catch(() => undefined));
   waitUntil(Promise.all(bg));

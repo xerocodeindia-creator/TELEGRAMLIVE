@@ -63,8 +63,8 @@ android {
             // v7.7 (versionCode 42, 28 Dec 2026): live line: new messages and replies show the moment they come, chats open from the memory of the server.
             // v7.8 (versionCode 43, 29 Dec 2026): agents: a message of a client in Activate or Payment pops up while the app is closed.
             // v7.9 (versionCode 44, 29 Dec 2026), offered to the admin only: the leaderboard shows a trade a second after the agent saved it.
-            // v8.0 (versionCode 45, 29 Dec 2026), offered to the admin only: big Chats button, team total, reply %, Excel page, Online / Offline page with own messages to agents.
-            versionCode 45; versionName "8.0"
+            // v8.0 (versionCode 46, 29 Dec 2026), offered to the admin only: big Chats button, team total, reply %, Excel page, Online / Offline page with own messages to agents.
+            versionCode 46; versionName "8.1"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

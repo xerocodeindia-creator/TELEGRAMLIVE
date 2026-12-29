@@ -85,3 +85,23 @@ export function totals(list: Earn[], now = Date.now()) {
   return { today: t, month: m };
 }
 export async function earningsOf(name: string, n = 200) { const l = (await rows()).filter(x => same(x.member, name)); return { ...totals(l), moves: l.slice(-n).reverse() }; }
+
+// ---------- v8.1: any day, month or dates, and how the sum is made ----------
+export type EarnPart = { rs: number; n: number; shared: boolean };
+export type EarnSum = { made: number; cut: number; trades: number; parts: EarnPart[] };
+/** 94 trades x 25 + 1 shared x 7. A reopened trade takes its own amount away again. */
+export function earnSum(list: Earn[]): EarnSum {
+  const o: EarnSum = { made: 0, cut: 0, trades: 0, parts: [] }, by = new Map<number, EarnPart>();
+  for (const x of list) {
+    if (x.kind === "fine") { o.cut -= x.amount; continue; }
+    const n = x.kind === "undo" ? -1 : 1, rs = Math.abs(x.amount), p = by.get(rs) || { rs, n: 0, shared: false };
+    o.made += x.amount; o.trades += n; p.n += n; if (x.note.startsWith("Payment by")) p.shared = true; by.set(rs, p);
+  }
+  o.parts = [...by.values()].filter(p => p.n).sort((a, b) => Number(a.shared) - Number(b.shared) || b.rs - a.rs);
+  return o;
+}
+export async function earnedIn(name: string, r: { from: string; to: string }) {
+  const l = (await rows()).filter(x => { const d = dayOf(x.t); return same(x.member, name) && d >= r.from && d <= r.to; }), days = new Map<string, Earn[]>();
+  for (const x of l) { const d = dayOf(x.t); days.set(d, [...(days.get(d) || []), x]); }
+  return { p: earnSum(l), days: [...days].map(([day, m]) => ({ day, ...earnSum(m) })).sort((a, b) => a.day < b.day ? 1 : -1), list: l.slice().reverse() };
+}

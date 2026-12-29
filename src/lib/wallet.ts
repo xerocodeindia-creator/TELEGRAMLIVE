@@ -9,17 +9,21 @@ const TABLE = "x5sonr3FeS2PLhLO";
 const IST = 5.5 * 3600 * 1000;
 const dayOf = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
 export type Move = { t: number; member: string; kind: "add" | "fix" | "pay"; amount: number; app: string; chatId: string; user: string; note: string; by: string };
-type State = { rows: Move[]; rates: Record<string, number> };
+type State = { rows: Move[]; rates: Record<string, number>; limit: number };
 const g = globalThis as unknown as { __wallet?: State; __walletLoad?: Promise<State> };
 export const PAY_RATES: Record<string, number> = { angel: 10, choice: 20 }; // the others have no fixed amount until the admin sets one
 
+/** v8.1: a wallet may go below zero. At this much minus the admin's phone rings (and again at every further step of it). */
+export const MINUS_ALARM = 500;
+const goodLimit = (v: unknown) => { const n = Math.round(Number(v)); return n >= 20 && n <= 100000 ? n : 0; };
+
 async function state(): Promise<State> {
   if (g.__wallet) return g.__wallet;
-  return (g.__walletLoad ||= Promise.all([readRows(TABLE, { max: 50000, pageSize: 250 }), findByColumn(REVENUE_TABLE, "client_id", "pay_rates")]).then(([rows, r]) => {
+  return (g.__walletLoad ||= Promise.all([readRows(TABLE, { max: 50000, pageSize: 250 }), findByColumn(REVENUE_TABLE, "client_id", "pay_rates"), findByColumn(REVENUE_TABLE, "client_id", "wallet_limit")]).then(([rows, r, l]) => {
     let rates = PAY_RATES;
     try { if (r) rates = cleanPayRates(JSON.parse(String(r.value))); } catch {}
     const list = rows.map(x => ({ t: Date.parse(String(x.at)) || 0, member: String(x.member || ""), kind: String(x.kind) as Move["kind"], amount: Number(x.amount) || 0, app: String(x.app || ""), chatId: String(x.chat_id || ""), user: String(x.user_name || ""), note: String(x.note || ""), by: String(x.by_name || "") }));
-    return (g.__wallet = { rows: list.sort((a, b) => a.t - b.t), rates });
+    return (g.__wallet = { rows: list.sort((a, b) => a.t - b.t), rates, limit: goodLimit(l?.value) || MINUS_ALARM });
   }).finally(() => { g.__walletLoad = undefined; }));
 }
 export function cleanPayRates(v: any): Record<string, number> {
@@ -33,9 +37,9 @@ export type Wallet = { active: boolean; balance: number; givenToday: number; spe
 export function sumUp(rows: Move[], now = Date.now()): Wallet {
   const day = dayOf(now), w: Wallet = { active: false, balance: 0, givenToday: 0, spentToday: 0, given: 0, spent: 0, lastAdd: 0 };
   for (const x of rows) {
-    w.balance += x.amount;
+    w.active = true; w.balance += x.amount; // v8.1: payments count from the first one, also when he was never given money in the app
     if (x.kind === "pay") { w.spent -= x.amount; if (dayOf(x.t) === day) w.spentToday -= x.amount; continue; }
-    w.active = true; w.given += x.amount; if (dayOf(x.t) === day) w.givenToday += x.amount;
+    w.given += x.amount; if (dayOf(x.t) === day) w.givenToday += x.amount;
     if (x.amount > 0) w.lastAdd = Math.max(w.lastAdd, x.t);
   }
   return w;
@@ -47,6 +51,27 @@ export async function savePayRates(v: unknown, by: string) {
   const s = await state(), rates = cleanPayRates(v);
   await upsertByClientId(REVENUE_TABLE, "pay_rates", { value: JSON.stringify(rates), updated_by: by });
   s.rates = rates; return rates;
+}
+
+export async function minusLimit() { return (await state()).limit; }
+export async function saveMinusLimit(v: unknown, by: string) {
+  const s = await state(), n = goodLimit(v); if (!n) return 0;
+  await upsertByClientId(REVENUE_TABLE, "wallet_limit", { value: String(n), updated_by: by }); return (s.limit = n);
+}
+
+// ---------- v8.1: any day, month or dates ----------
+export type Days = { from: string; to: string };
+export type Part = { given: number; spent: number; n: number };
+const inside = (rows: Move[], r: Days) => rows.filter(x => { const d = dayOf(x.t); return d >= r.from && d <= r.to; });
+const part = (rows: Move[]): Part => { const p = { given: 0, spent: 0, n: 0 }; for (const x of rows) if (x.kind === "pay") { p.spent -= x.amount; p.n++; } else p.given += x.amount; return p; };
+/** One agent in these dates: the sums, every day (newest first), every app, every movement (newest first). */
+export async function walletIn(member: string, r: Days) {
+  const l = inside(mine(await state(), member), r), days = new Map<string, Move[]>(), apps = new Map<string, { app: string; n: number; rs: number }>();
+  for (const x of l) {
+    const d = dayOf(x.t); days.set(d, [...(days.get(d) || []), x]);
+    if (x.kind === "pay") { const a = apps.get(x.app) || { app: x.app, n: 0, rs: 0 }; a.n++; a.rs -= x.amount; apps.set(x.app, a); }
+  }
+  return { p: part(l), days: [...days].map(([day, m]) => ({ day, ...part(m) })).sort((a, b) => a.day < b.day ? 1 : -1), apps: [...apps.values()].sort((a, b) => b.rs - a.rs), list: l.slice().reverse() };
 }
 
 const row = (m: Move) => ({ at: new Date(m.t).toISOString(), member: m.member, kind: m.kind, amount: m.amount, app: m.app, chat_id: m.chatId, user_name: m.user.slice(0, 80), note: m.note.slice(0, 200), by_name: m.by.slice(0, 40) });
@@ -64,15 +89,12 @@ export async function setBalance(member: string, to: number, by: string) {
   return to === now.balance ? now : addMoney(member, to - now.balance, "fix", `Balance set to ${to}`, by);
 }
 
-export type Hold = { ok: true; move: Move | null } | { ok: false; error: string; short?: { rs: number; balance: number; lastAdd: number } };
-/** Before a payment goes: the amount is put aside at once, so two payments at the same moment can never spend the same money.
- *  An agent who never got a wallet pays as before (nothing is counted). */
+export type Hold = { ok: true; move: Move } | { ok: false; error: string };
+/** Before a payment goes: the amount is taken off at once. v8.1: never stopped for money. An empty wallet goes below zero, and what the
+ *  admin adds later fills the minus first (the balance is the sum of all rows). Counted for every agent, with or without money given. */
 export async function hold(member: string, app: string, appName: string, chatId: string, user: string, asked: unknown): Promise<Hold> {
-  const s = await state(), w = sumUp(mine(s, member));
-  if (!w.active) return { ok: true, move: null };
-  const own = Math.round(Number(asked)), rs = s.rates[app] || (own > 0 && own <= 5000 ? own : 0);
-  if (!rs) return { ok: false, error: `${appName} has no fixed amount. Enter the amount in the new app` };
-  if (w.balance < rs) return { ok: false, error: `Not enough money in your wallet. Balance ₹${w.balance}, ${appName} needs ₹${rs}. The admin has been informed`, short: { rs, balance: w.balance, lastAdd: w.lastAdd } };
+  const s = await state(), own = Math.round(Number(asked)), rs = s.rates[app] || (own > 0 && own <= 5000 ? own : 0);
+  if (!rs) return { ok: false, error: `${appName} has no fixed amount. Enter the amount` };
   const move: Move = { t: Date.now(), member, kind: "pay", amount: -rs, app, chatId, user, note: "", by: member };
   s.rows.push(move);
   return { ok: true, move };

@@ -1,0 +1,47 @@
+import { deletedNames } from "@/lib/accounts";
+import type { Range } from "@/lib/admin-data";
+import { earnedIn } from "@/lib/earn";
+import { listMembers } from "@/lib/team";
+import { TRADE_TEMPLATES } from "@/lib/trade-templates";
+import { walletIn, walletOf } from "@/lib/wallet";
+import { xlsx, type Cell, type Sheet } from "@/lib/xlsx";
+
+// Ashish Team v8.1 (30 Dec 2026): Excel files of the agent wallets and of the team's earnings, for any dates, for everybody or one agent.
+// The same functions as the app's screens, so both always show the same numbers. The wallet is never taken off the earnings.
+const IST = 5.5 * 3600 * 1000;
+const at = (t: number) => new Date(t + IST).toISOString();
+const time = (t: number) => { const s = at(t), h = +s.slice(11, 13); return `${h % 12 || 12}:${s.slice(14, 16)} ${h < 12 ? "AM" : "PM"}`; };
+const span = (r: Range) => r.from === r.to ? r.from : `${r.from} to ${r.to}`;
+const appName = (k: string) => TRADE_TEMPLATES.find(t => t.key === k)?.name || k;
+async function names(one: string) { return one ? [one.replace(/ \(deleted\)$/, "")] : [...new Set([...(await listMembers()).map(m => m.name), ...await deletedNames().catch(() => [])])]; }
+const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+
+export async function earningsWorkbook(r: Range, one: string) {
+  const all = (await Promise.all((await names(one)).map(async name => ({ name, ...await earnedIn(name, r) })))).filter(x => one || x.list.length).sort((a, b) => (b.p.made - b.p.cut) - (a.p.made - a.p.cut));
+  const of = (x: { p: { parts: { rs: number; n: number; shared: boolean }[] } }, shared: boolean) => sum(x.p.parts.filter(p => p.shared === shared).map(p => p.rs * p.n));
+  const how = (x: { p: { parts: { rs: number; n: number; shared: boolean }[] } }) => x.p.parts.map(p => `${p.n} ${p.shared ? "shared " : ""}x Rs ${p.rs}`).join(" + ");
+  const total: Sheet = { name: "Total", widths: [24, 10, 34, 16, 14, 12, 18], head: [3], total: [all.length + 4], rows: [[`${one || "Team"} earnings — ${span(r)}`], [],
+    ["Agent", "Trades", "How it is made", "Full trades Rs", "Shared Rs", "Cut Rs", "Total to pay Rs"],
+    ...all.map(x => [x.name, x.p.trades, how(x), of(x, false), of(x, true), x.p.cut, x.p.made - x.p.cut] as Cell[]),
+    ["TOTAL TO PAY", sum(all.map(x => x.p.trades)), "", sum(all.map(x => of(x, false))), sum(all.map(x => of(x, true))), sum(all.map(x => x.p.cut)), sum(all.map(x => x.p.made - x.p.cut))]] };
+  const days = [...new Set(all.flatMap(x => x.days.map(d => d.day)))].sort(), net = (x: typeof all[number], d: string) => { const y = x.days.find(z => z.day === d); return y ? y.made - y.cut : 0; };
+  const daily: Sheet = one
+    ? { name: "Date wise", widths: [14, 10, 14, 12, 16], head: [1], total: [days.length + 2], rows: [["Date", "Trades", "Earned Rs", "Cut Rs", "To pay Rs"], ...days.map(d => { const y = all[0].days.find(z => z.day === d)!; return [d, y.trades, y.made, y.cut, y.made - y.cut] as Cell[]; }), ["TOTAL", all[0].p.trades, all[0].p.made, all[0].p.cut, all[0].p.made - all[0].p.cut]] }
+    : { name: "Date wise", widths: [14, ...all.map(() => 16), 14], head: [1], total: [days.length + 2], rows: [["Date", ...all.map(x => x.name), "Total Rs"], ...days.map(d => [d, ...all.map(x => net(x, d)), sum(all.map(x => net(x, d)))] as Cell[]), ["TOTAL", ...all.map(x => x.p.made - x.p.cut), sum(all.map(x => x.p.made - x.p.cut))]] };
+  const list = all.flatMap(x => x.list.map(m => ({ who: x.name, m }))).sort((a, b) => a.m.t - b.m.t);
+  const each: Sheet = { name: "Every trade", widths: [13, 11, 20, 26, 12, 12, 40], head: [1], total: [list.length + 2], rows: [["Date", "Time", "Agent", "Client", "App", "Rs", "Note"],
+    ...list.map(({ who, m }) => [at(m.t).slice(0, 10), time(m.t), who, m.kind === "fine" ? "Fine" : m.user || m.chatId, m.app ? appName(m.app) : "", m.amount, m.note] as Cell[]), ["TOTAL", "", "", "", "", sum(list.map(x => x.m.amount)), ""]] };
+  return xlsx([total, daily, each]);
+}
+
+export async function walletWorkbook(r: Range, one: string) {
+  const all = (await Promise.all((await names(one)).map(async name => ({ name, w: await walletOf(name), ...await walletIn(name, r) })))).filter(x => one || x.w.active);
+  const total: Sheet = { name: "Total", widths: [24, 14, 12, 14, 18], head: [3], total: [all.length + 4], rows: [[`${one || "Agent"} wallet — ${span(r)}`], [], ["Agent", "Given Rs", "Payments", "Spent Rs", "Balance now Rs"],
+    ...all.map(x => [x.name, x.p.given, x.p.n, x.p.spent, x.w.balance] as Cell[]), ["TOTAL", sum(all.map(x => x.p.given)), sum(all.map(x => x.p.n)), sum(all.map(x => x.p.spent)), sum(all.map(x => x.w.balance))]] };
+  const days = all.flatMap(x => x.days.map(d => ({ who: x.name, ...d }))).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.who.localeCompare(b.who));
+  const daily: Sheet = { name: "Date wise", widths: [14, 24, 14, 12, 14], head: [1], total: [days.length + 2], rows: [["Date", "Agent", "Given Rs", "Payments", "Spent Rs"], ...days.map(d => [d.day, d.who, d.given, d.n, d.spent] as Cell[]), ["TOTAL", "", sum(days.map(d => d.given)), sum(days.map(d => d.n)), sum(days.map(d => d.spent))]] };
+  const list = all.flatMap(x => x.list.map(m => ({ who: x.name, m }))).sort((a, b) => a.m.t - b.m.t);
+  const each: Sheet = { name: "Every payment", widths: [13, 11, 20, 26, 12, 12, 30], head: [1], rows: [["Date", "Time", "Agent", "Client", "App", "Rs", "Note"],
+    ...list.map(({ who, m }) => [at(m.t).slice(0, 10), time(m.t), who, m.kind === "pay" ? m.user || m.chatId : m.kind === "fix" ? "Balance corrected" : "Added by admin", m.app ? appName(m.app) : "", m.amount, m.note] as Cell[])] };
+  return xlsx([total, daily, each]);
+}

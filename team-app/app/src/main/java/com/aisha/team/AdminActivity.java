@@ -336,12 +336,8 @@ public class AdminActivity extends Activity {
         bell.setLayoutParams(new LinearLayout.LayoutParams(dp(41), dp(41)));
         head(top, bell, "Alerts", () -> more("alerts"));
         head(top, Glass.circle(this, "rupee", Glass.RAISED, Glass.INK, 41), "Revenue", () -> { startActivity(new Intent(this, RevenueActivity.class)); Fx.in(this); });
+        head(top, Glass.circle(this, "chat", Glass.ACCENT, 0xFFFFFFFF, 41), "Chats", () -> { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)); Fx.in(this); }); // v8.1: small again, as he wants it
         col.addView(top);
-        LinearLayout ch = new LinearLayout(this); ch.setGravity(Gravity.CENTER_VERTICAL); ch.setPadding(dp(18), 0, dp(16), 0); ch.setBackground(Ui.vgrad(this, 0xFF4A85FF, 0xFF2459E8, 0, 20)); // v8.0: big, so he does not miss it
-        ch.addView(Glass.icon(this, "chat", 0xFFFFFFFF, 27)); TextView ct = Ui.text(this, "Chats", 20, 0xFFFFFFFF, true); ct.setPadding(dp(12), 0, 0, 0); ch.addView(ct, new LinearLayout.LayoutParams(0, -2, 1));
-        ch.addView(Ui.text(this, "Open all chats  ›", 13, 0xFFE4EDFF, true)); ch.setContentDescription("Chats");
-        ch.setOnClickListener(v -> { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)); Fx.in(this); });
-        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, dp(66)); hl.topMargin = dp(13); col.addView(ch, hl);
         ask = new LinearLayout(this); ask.setOrientation(LinearLayout.VERTICAL); col.addView(ask, new LinearLayout.LayoutParams(-1, -2)); // v6.8: breaks and fines that wait for him
 
         // All five in one line, no side scrolling.

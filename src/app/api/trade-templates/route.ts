@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   if (!IS_AISHA && s.role === "member") {
     // v6.2: what this payment takes from his wallet (rs 0 = not fixed, the app asks him).
     const [w, rates, list] = await Promise.all([walletOf(s.name).catch(() => null), payRates().catch(() => ({} as Record<string, number>)), getTemplates()]);
-    if (w?.active) return NextResponse.json({ templates: list.map(t => ({ ...t, rs: rates[t.key] || 0 })), wallet: { active: true, balance: w.balance } }, { headers: privateJsonHeaders });
+    if (w) return NextResponse.json({ templates: list.map(t => ({ ...t, rs: rates[t.key] || 0 })), wallet: { active: true, balance: w.balance } }, { headers: privateJsonHeaders });
   }
   return NextResponse.json({ templates: await getTemplates() }, { headers: privateJsonHeaders });
 }
