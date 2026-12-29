@@ -1,5 +1,5 @@
 import { n8nConfig, readRows, type Row } from "@/lib/n8n";
-import { TRADE_HISTORY_TABLE } from "@/lib/trade-history";
+import { TRADE_HISTORY_TABLE, onTrade, type TradeNote } from "@/lib/trade-history";
 import { toMillis } from "@/lib/mappers";
 import { TEAM_APPS, OLD_TASK3_APP, IS_AISHA } from "@/lib/brand";
 
@@ -116,9 +116,27 @@ async function readAll(from: string): Promise<Data> {
 const coverFrom = () => { const m = rangeFor("month").from, w = rangeFor("7d").from; return m < w ? m : w; };
 
 function refresh(from: string) {
-  if (!loadingP) loadingP = readAll(from).then(d => { data = d; return d; }).finally(() => { loadingP = null; });
+  // Steps saved while (or just before) the tables were read are laid over it, so a number never jumps back.
+  const t0 = Date.now();
+  if (!loadingP) loadingP = readAll(from).then(d => { for (const x of recent) if (x.saved > t0 - 30000) lay(d, x); data = d; return d; }).finally(() => { loadingP = null; });
   return loadingP;
 }
+
+/** v7.9 (29 Dec 2026): a trade step counts at once, not with the next read of the tables (that took 2 to 4 minutes on the leaderboard). */
+const recent: TradeNote[] = [];
+function lay(d: Data, x: TradeNote) {
+  const h = x.history, same = (r: Row) => String(r.client_id) === h.client_id && r.event === h.event && String(r.campaign || "") === h.campaign && toMillis(r.at) === toMillis(h.at);
+  if (!d.history.some(same)) d.history.push({ ...h } as unknown as Row);
+  const c = d.clients.find(r => String(r.client_id ?? "") === h.client_id);
+  if (c) Object.assign(c, x.row);
+}
+const tradeListeners: (() => void)[] = [];
+export const onTradeLaid = (f: () => void) => { tradeListeners.push(f); };
+onTrade(x => {
+  recent.push(x); while (recent.length > 500 || (recent.length && recent[0].saved < Date.now() - 15 * 60000)) recent.shift();
+  if (data) lay(data, x);
+  tradeListeners.forEach(f => f());
+});
 
 /** After the admin gives users to members: change the kept copy too, so the dashboard shows it at once. */
 const assignedListeners: (() => void)[] = [];

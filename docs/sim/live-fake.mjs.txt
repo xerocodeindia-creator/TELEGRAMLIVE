@@ -2,7 +2,7 @@
 import http from "node:http"; import crypto from "node:crypto";
 const h=p=>{const s="aa";return s+":"+crypto.scryptSync(p,s,32).toString("hex")};
 const now=Date.now(), iso=t=>new Date(t).toISOString(), LAG=+process.env.LAG||90;
-const T={clients:[],messages:[],controls:[],submissions:[],CHUd2yYZAH2nUYbZ:[{id:1,client_id:"rahul",name:"Rahul",active:"1",pass_hash:h("p1-rahul-x")},{id:2,client_id:"abhay",name:"Abhay",active:"1",pass_hash:h("p2-abhay-x")}],q53thl9awsWn2Z9A:[{id:1,name:"Rahul"},{id:2,name:"Abhay"}]};
+const T={clients:[],messages:[],controls:[],submissions:[],CHUd2yYZAH2nUYbZ:[{id:1,client_id:"rahul",name:"Rahul",active:"1",pass_hash:h("p1-rahul-x")},{id:2,client_id:"abhay",name:"Abhay",active:"1",pass_hash:h("p2-abhay-x")}],IgtiCjriWFvu4FWc:[[43],[44,"admin"]].map(([c,o],i)=>({id:i+1,client_id:"app_update",value:JSON.stringify({code:c,name:"x",drive:"a".repeat(33),sha:"0".repeat(64),size:9,only:o}),createdAt:iso(now+i)})),q53thl9awsWn2Z9A:[{id:1,name:"Rahul"},{id:2,name:"Abhay"}]};
 let mid=0; const N=3700;
 for(let i=0;i<N;i++){const id=String(100000+i);T.clients.push({id:i+1,client_id:id,first_name:"User"+i,phone_number:"+91"+(9000000000+i),completed_tasks:'["task_1_angel_one"]',bonus_status:"angel",trade_status:({3:"not_interested",5:"payment_sent"})[i]||(i%7?"":"done"),trade_status_by:"",trade_apps:'{"angel":"pending"}',assigned_to:i%2?"Rahul":"Abhay",task_1_completed_at:iso(now-3600000),createdAt:iso(now-9e6-i),updatedAt:iso(now-9e6-i*1000)});}
 for(let i=0;i<23000;i++)T.clients.push({id:N+i+1,client_id:String(900000+i),first_name:"x",completed_tasks:"[]",createdAt:iso(now-9e7),updatedAt:iso(now-9e7-i)});

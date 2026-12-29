@@ -211,6 +211,21 @@ public class AppFlowTest {
         int k = asked("GET /api/news"); Thread.sleep(700); assertEquals(k, asked("GET /api/news"));
     }
 
+    /** v7.9: an agent's trade is in the admin's leaderboard at once, not with the next minute. */
+    @Test public void aarohi_admin_leaderboardMovesAtOnce() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("cookie", FakeServer.TOKEN).putInt("auth_v", 2).putString("role", "master").commit(); Api.setMemberName(ctx, "Admin");
+        ActivityController<AdminActivity> c = Robolectric.buildActivity(AdminActivity.class).setup(); View r = c.get().getWindow().getDecorView();
+        waitFor("page", () -> dump(r).contains("Leaderboard") && !dump(r).contains("777"));
+        waitFor("waits for trades", () -> asked("GET /api/admin/live?since=m1") > 0);
+        int whole = asked("GET /api/admin/stats?range=all"); long t = System.currentTimeMillis(); server.tradeN = 2;
+        waitFor("the new number", () -> dump(r).contains("777"));
+        assertTrue("fast: " + (System.currentTimeMillis() - t), System.currentTimeMillis() - t < 2500);
+        assertEquals("only the dates on the screen", whole, asked("GET /api/admin/stats?range=all")); assertEquals(1, asked("GET /api/admin/stats?range=today"));
+        waitFor("goes on from there", () -> asked("GET /api/admin/live?since=m2") > 0);
+        c.pause(); Thread.sleep(1700); int n = asked("GET /api/admin/live"); Thread.sleep(2000); assertEquals("nothing while the page is closed", n, asked("GET /api/admin/live"));
+    }
+
     @Test public void login_savesSessionAndName_wrongPasswordShowsError() throws Exception {
         LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get();
         View root = a.getWindow().getDecorView();

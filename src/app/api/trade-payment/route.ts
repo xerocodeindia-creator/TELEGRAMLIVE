@@ -80,11 +80,12 @@ export async function POST(req: Request) {
   let trades: TradeMap | null = null;
   const appCol: Record<string, string> = {};
   if (TRADE_APPS_ON) { trades = { ...parseTrades(row.trade_apps), [template.key]: "payment_sent" }; appCol.trade_apps = tradesJson(trades); }
+  const now = { trade_status: "payment_sent", trade_status_at: at, trade_status_by: by, trade_campaign: template.key, ...extra, ...appCol } as Record<string, string>;
   try {
-    await upsertByClientId(cfg.tables.clients, chatId, { trade_status: "payment_sent", trade_status_at: at, trade_status_by: by, trade_campaign: template.key, ...extra, ...appCol });
+    await upsertByClientId(cfg.tables.clients, chatId, now);
     saved = true;
   } catch {}
-  if (saved) bg.push(logTradeEvent(chatId, String(row.first_name || ""), "payment_sent", template.key, by, at));
+  if (saved) bg.push(logTradeEvent(chatId, String(row.first_name || ""), "payment_sent", template.key, by, at, now));
   if (!IS_AISHA) bg.push(helpPaid(chatId, template.key, session.name).catch(() => undefined));
   let balance: number | undefined;
   if (move) {

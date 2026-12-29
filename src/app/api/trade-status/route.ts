@@ -55,9 +55,10 @@ export async function POST(req: Request) {
       if (status === "done") extra.trade_campaign = campaign; else if (status === "") extra.trade_campaign = "";
     }
     const at = finalStatus || status === "done" ? new Date().toISOString() : "";
-    await upsertByClientId(cfg.tables.clients, chatId, { trade_status: finalStatus, trade_status_at: at, trade_status_by: finalStatus || status ? by : "", ...extra });
+    const now = { trade_status: finalStatus, trade_status_at: at, trade_status_by: finalStatus || status ? by : "", ...extra };
+    await upsertByClientId(cfg.tables.clients, chatId, now);
     // 27 Nov 2026: history row is written after the response (the app waited for it).
-    waitUntil(logTradeEvent(chatId, String(row.first_name || ""), status || "back_to_tq", status ? (app || campaign) : app, by, at || new Date().toISOString()));
+    waitUntil(logTradeEvent(chatId, String(row.first_name || ""), status || "back_to_tq", status ? (app || campaign) : app, by, at || new Date().toISOString(), now));
     // v6.8 (Aarohi): the agent's pay for each app that became Done now; put back = taken back.
     if (!IS_AISHA && trades) {
       const name = String(row.first_name || ""), done = Object.keys(trades).filter(k => trades![k] === "done" && before[k] !== "done"), back = Object.keys(before).filter(k => before[k] === "done" && trades![k] !== "done");

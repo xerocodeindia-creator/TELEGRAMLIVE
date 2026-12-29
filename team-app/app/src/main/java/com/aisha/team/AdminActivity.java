@@ -131,9 +131,9 @@ public class AdminActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); front = true; if (BuildConfig.IS_AAROHI) Ui.use(this); Api.MAIN.removeCallbacks(tick); tick.run();
         if (face == null) return;
-        Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this); Api.MAIN.removeCallbacks(asks); asks.run();
+        Api.MAIN.removeCallbacks(second); second.run(); paintFace(); Alerts.start(this); Api.MAIN.removeCallbacks(asks); asks.run(); listen();
     }
-    @Override protected void onPause() { super.onPause(); front = false; Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(second); Api.MAIN.removeCallbacks(asks); }
+    @Override protected void onPause() { super.onPause(); front = false; Api.MAIN.removeCallbacks(tick); Api.MAIN.removeCallbacks(second); Api.MAIN.removeCallbacks(asks); if (trades != null) trades.stop(); }
 
     private boolean front; // answers that come while a chat is open are only kept, not drawn (the chat has its own colours)
     private int dp(float v) { return Ui.dp(this, v); }
@@ -453,6 +453,35 @@ public class AdminActivity extends Activity {
         return j;
     }
 
+    // v7.9 (29 Dec 2026): a trade of an agent shows in the leaderboard a second after he saved it, without waiting for the next minute.
+    private Api.Live trades; private volatile String mark = ""; private boolean moreTrades;
+    private void listen() {
+        if (!BuildConfig.IS_AAROHI) return;
+        if (trades == null) trades = new Api.Live(this) {
+            String path() { return "/api/admin/live?since=" + mark; }
+            void got(JSONObject j) { String m = j.optString("mark"); boolean other = !mark.isEmpty() && !m.equals(mark); mark = m; if (other) Api.MAIN.post(() -> loadTrades()); }
+            void refused() { }
+        };
+        trades.start();
+    }
+    /** Only the dates on the screen; the other buttons follow with the next minute. */
+    private void loadTrades() {
+        if (!front || isFinishing() || range.equals("yesterday")) return;
+        if (loading) { moreTrades = true; return; }
+        loading = true; moreTrades = false;
+        final String query = rangeQuery(), key = range;
+        Api.get(this, "/api/admin/stats?" + query, new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) {
+                loading = false;
+                if (j.optJSONObject("live") != null) agentsNow = j.optJSONObject("live");
+                if (!key.equals("custom")) { kept.put(key, j); if (key.equals("today")) now = j; }
+                if (front && query.equals(rangeQuery())) { loadedAt = System.currentTimeMillis(); render(j); }
+                if (moreTrades) loadTrades();
+            }
+            public void fail(Exception e) { loading = false; } // the page asks again by itself every minute
+        });
+    }
+
     private void loadGlass() {
         if (loading) return;
         loading = true;
@@ -472,6 +501,7 @@ public class AdminActivity extends Activity {
                 JSONObject show = own ? j : all == null ? j : all.optJSONObject(range);
                 loadedAt = System.currentTimeMillis();
                 if (show != null && front) render(show);
+                if (moreTrades) loadTrades();
             }
             public void fail(Exception e) {
                 loading = false;

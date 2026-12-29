@@ -1,0 +1,18 @@
+// v7.9: a trade in the admin's leaderboard at once; the update of the admin is not offered to agents. live-fake.mjs on 7001, server on PORT.
+import crypto from "node:crypto";
+const B="http://127.0.0.1:"+(process.env.PORT||3055),F="http://127.0.0.1:7001",ok=(n,x)=>{console.log((x?"ok   ":"FAIL ")+n);if(!x)process.exitCode=1};
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Admin"),R=tok("member","Rahul"),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const get=async(p,w,o={})=>{const r=await fetch(B+p,{...o,headers:{Cookie:"aarohi_admin_session="+w,"Content-Type":"application/json"}});return{s:r.status,...(await r.json())}};
+const done=j=>{const m=j.members.find(x=>x.name==="Rahul");return m.apps.find(a=>a.key==="angel")};
+let j=await get("/api/admin/stats?range=today",A);const d0=done(j).done,t00=j.trade.done;
+let m=(await get("/api/admin/live?since=",A)).mark;
+const step=async(id,status)=>{const t=Date.now(),w=get("/api/admin/live?since="+m,A);await sleep(100);const p=get("/api/trade-status",R,{method:"POST",body:JSON.stringify({chatId:id,status,by:"Rahul",app:"angel"})});const x=await w;m=x.mark;const s=await get("/api/admin/stats?range=today",A);const r=await p;return{ms:Date.now()-t-100,s,r}};
+let x=await step("100001","done");ok("done +1 in "+x.ms+" ms "+JSON.stringify(x.r).slice(0,90),done(x.s).done===d0+1&&x.s.trade.done===t00+1);
+x=await step("100009","not_interested");ok("not interested +1 in "+x.ms+" ms",done(x.s).notInt===1);
+const lb=await get("/api/admin/leaderboard",A);ok("leaderboard file too",lb.today.members.find(y=>y.name==="Rahul").angel===d0+1);
+j=await get("/api/admin/stats?range=today&fresh=1",A);ok("the same after reading the tables again (not twice)",done(j).done===d0+1);
+const t=Date.now();const w=await get("/api/admin/live?since="+m,A);ok("quiet: answers after 15 s "+(Date.now()-t),Date.now()-t>14000&&w.mark===m);
+ok("agents may not",(await get("/api/admin/live?since=",R)).s===403);
+const ua=await get("/api/app-update",A),ur=await get("/api/app-update",R);ok("update: admin "+ua.code+", agent "+ur.code,ua.code===44&&ur.code===43);
+process.exit();

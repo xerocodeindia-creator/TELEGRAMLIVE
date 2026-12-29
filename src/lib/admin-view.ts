@@ -1,4 +1,4 @@
-import { loadData, onAssigned, rangeFor, type Range } from "@/lib/admin-data";
+import { loadData, onAssigned, onTradeLaid, rangeFor, type Range } from "@/lib/admin-data";
 import { buildAdmin } from "@/lib/admin-stats";
 import { listMembers } from "@/lib/team";
 
@@ -8,6 +8,8 @@ type View = ReturnType<typeof buildAdmin>;
 const kept = new Map<string, { at: number; data: object; members: object; view: View }>();
 const KEEP_MS = 20000;
 onAssigned(() => kept.clear());
+// A trade step only changes the ranges that reach today.
+onTradeLaid(() => { const t = rangeFor("today").to; for (const k of [...kept.keys()]) if (k.split("|")[1] >= t) kept.delete(k); });
 
 export async function adminView(r: Range, fresh = false): Promise<View> {
   const [d, members] = await Promise.all([loadData(r, fresh), listMembers()]);

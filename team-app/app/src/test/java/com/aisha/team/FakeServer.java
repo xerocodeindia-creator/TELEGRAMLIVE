@@ -86,7 +86,7 @@ class FakeServer {
     }
     /** v7.7: answers of the live line; off = 404 as on an older server. */
     volatile boolean liveOn, partFirst; final java.util.concurrent.BlockingQueue<JSONObject> liveChat = new java.util.concurrent.LinkedBlockingQueue<>(), liveList = new java.util.concurrent.LinkedBlockingQueue<>();
-    final java.util.concurrent.BlockingQueue<JSONObject> news = new java.util.concurrent.LinkedBlockingQueue<>(); volatile int newsCode = 200; final java.util.List<String> newsBg = new java.util.concurrent.CopyOnWriteArrayList<>();
+    final java.util.concurrent.BlockingQueue<JSONObject> news = new java.util.concurrent.LinkedBlockingQueue<>(); volatile int newsCode = 200, tradeN = 1; final java.util.List<String> newsBg = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile JSONArray tqUsers; volatile JSONObject tqMe;
     boolean big; JSONObject liveNow; // more agents for the pictures
     JSONObject live() throws Exception {
@@ -138,6 +138,10 @@ class FakeServer {
                     for (int i = 0; i < users.length(); i++) { JSONObject u = users.getJSONObject(i); if (locked.contains(u.getString("id"))) u.put("locked", true).put("last", JSONObject.NULL).put("unread", 0); }
                     return send(200, new JSONObject().put("users", users).put("live", "e.5").put("me", meNow != null ? meNow : new JSONObject().put("name", "Rahul").put("target", target)));
                 }
+                case "/api/admin/live": { // v7.9
+                    long end = System.currentTimeMillis() + 1500; while (("m" + tradeN).equals(url.queryParameter("since")) && System.currentTimeMillis() < end) Thread.sleep(20);
+                    return send(200, new JSONObject().put("mark", "m" + tradeN));
+                }
                 case "/api/news": { // v7.8
                     newsBg.add(String.valueOf(ex.getHeader("X-Background")));
                     if (newsCode != 200) return send(newsCode, new JSONObject().put("error", "no"));
@@ -176,7 +180,7 @@ class FakeServer {
                     st.getJSONArray("members").getJSONObject(1).put("given", 46).put("replied", 14);
                     // v7.3: every campaign by its own name, yesterday till now, online and money of today
                     java.util.function.BiFunction<String, int[], JSONObject> ap = (k, x) -> { try { return n3.apply(x).put("key", k); } catch (Exception e) { return null; } };
-                    st.getJSONArray("members").getJSONObject(0).put("yesterdayDone", 0).put("apps", new JSONArray().put(ap.apply("angel", new int[]{ 9, 7, 1 })).put(ap.apply("choice", new int[]{ 32, 21, 2 })).put(ap.apply("5paisa", new int[3])));
+                    st.getJSONArray("members").getJSONObject(0).put("yesterdayDone", 0).put("apps", new JSONArray().put(ap.apply("angel", new int[]{ 9, 7, 1 })).put(ap.apply("choice", new int[]{ 32, tradeN > 1 ? 777 : 21, 2 })).put(ap.apply("5paisa", new int[3])));
                     st.getJSONArray("members").getJSONObject(1).put("yesterdayDone", 3).put("apps", new JSONArray().put(ap.apply("angel", new int[]{ 40, 30, 2 })).put(ap.apply("choice", new int[]{ 26, 20, 4 })).put(ap.apply("5paisa", new int[3])));
                     st.put("leadsOpened", 9).put("msgApps", new JSONObject().put("angel", new JSONObject().put("sent", 78).put("replied", 33).put("notInt", 3)).put("choice", new JSONObject().put("sent", 54).put("replied", 21).put("notInt", 2)).put("5paisa", new JSONObject().put("sent", 20).put("replied", 8).put("notInt", 1)));
                     st.put("graph", graph(new String[]{ "Choice FinX", "Angel One", "Upstox" }, new int[]{ 12, 5, 0 }));
