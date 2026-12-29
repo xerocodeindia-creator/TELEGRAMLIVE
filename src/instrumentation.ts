@@ -3,6 +3,9 @@
 // through the n8n API, so the secret never has to be copied by hand. Vercel (env already set) is unaffected.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // v8.0 (30 Dec 2026), Aarohi: the server reads the chats by itself right after a start, so the first person who opens the app does not wait for it.
+  if ((process.env.NEXT_PUBLIC_BOT_NAME || "Aarohi").toLowerCase() !== "aisha" && process.env.N8N_API_KEY && !process.env.VERCEL)
+    setTimeout(() => { fetch(`http://127.0.0.1:${process.env.PORT || 3000}/api/tq?warm=1`, { cache: "no-store" }).then(r => console.log("[startup] first read " + r.status)).catch(e => console.log("[startup] first read: " + (e instanceof Error ? e.message : e))); }, 4000);
   if (process.env.N8N_TELEGRAM_IMAGE_PROXY_SECRET) return;
   const base = (process.env.N8N_BASE_URL || "").replace(/\/+$/, "");
   const key = process.env.N8N_API_KEY || "";

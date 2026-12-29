@@ -27,8 +27,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** ASHISH TEAM v7.3 (27 Dec 2026), the design he chose: one member on the admin home. Small at first, five on a screen, with the graph
- *  of his trades of today; a tap opens the whole card: target meter in the colours of the apps, funds / done / not interested of every running
+/** ASHISH TEAM v7.3 (27 Dec 2026), the design he chose: one member on the admin home. v8.0: always open, nothing to tap open or closed:
+ *  the graph of his trades of today, target meter in the colours of the apps, funds / done / not interested of every running
  *  campaign, his users, and how he works today. Gold = target reached, the flame = most trades of the last hour. */
 final class MemberCard {
     interface List3 { void open(String key, String title, int n); }
@@ -62,9 +62,6 @@ final class MemberCard {
         return l;
     }
 
-    private static final java.util.Set<String> OPEN = new java.util.HashSet<>(); // cards he opened, until the app is closed
-    static void toggle(String name) { String k = Fx.key(name); if (!OPEN.remove(k)) OPEN.add(k); }
-    static void forget() { OPEN.clear(); }
     static final int WARN = 0xFFFFB47A, BAD = 0xFFFF8FA3, GOLD = 0xFFFFD98A;
 
     /** @param rank 1 = most trades, 0 = none yet · @param today the numbers are of today, so target and yesterday mean something · @param now what changes by the minute, null = not known */
@@ -74,7 +71,7 @@ final class MemberCard {
         final List<JSONObject> apps = apps(m);
         int[] sum = new int[3];
         for (JSONObject o : apps) { sum[0] += o.optInt("payment"); sum[1] += o.optInt("done"); sum[2] += o.optInt("notInt"); }
-        final boolean open = OPEN.contains(Fx.key(name)), goal = today && target > 0, gold = goal && done >= target, hot = today && now != null && now.optBoolean("hot");
+        final boolean goal = today && target > 0, gold = goal && done >= target, hot = today && now != null && now.optBoolean("hot");
         final int soft = gold ? 0xFFD2BE90 : Glass.INK2, fill = gold ? 0xFF1A1207 : 0xFF121B38;
         final boolean wide = c.getResources().getConfiguration().screenWidthDp >= 390;
 
@@ -82,8 +79,7 @@ final class MemberCard {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(c, 12), dp(c, 11), dp(c, 12), dp(c, 9));
         card.setBackground(new Back(c, gold ? 1 : hot ? 2 : 0));
-        card.setContentDescription((open ? "Close " : "Open ") + name);
-        card.setOnClickListener(v -> act.go("toggle"));
+        card.setContentDescription("Card of " + name);
 
         // photo, name, buttons
         LinearLayout top = new LinearLayout(c); top.setGravity(Gravity.CENTER_VERTICAL);
@@ -139,7 +135,7 @@ final class MemberCard {
         }
         top.addView(bf);
         card.addView(top);
-        if (open) full(c, card, m, name, apps, sum, today, goal, gold, now, soft, money, made, list, act); else small(c, card, name, apps, sum, today, goal, gold, done, target, now, soft);
+        full(c, card, m, name, apps, sum, today, goal, gold, now, soft, money, made, list, act); // v8.0: always open
 
         if (!hot) return card;
         FrameLayout f = new FrameLayout(c); // the little flag stands on the upper edge
@@ -164,42 +160,6 @@ final class MemberCard {
     }
     private static int late(long t) { long x = System.currentTimeMillis() - t; return x < 3600000L ? DONE : x < 2 * 3600000L ? WARN : BAD; }
     private static int slow(long ms) { return ms <= 10 * 60000L ? DONE : ms <= 30 * 60000L ? WARN : BAD; }
-
-    /** The small card: progress, the apps, what needs attention, and the graph of today. */
-    private static void small(Context c, LinearLayout card, String name, List<JSONObject> apps, int[] sum, boolean today, boolean goal, boolean gold, int done, int target, JSONObject now, int soft) {
-        LinearLayout r = new LinearLayout(c); r.setGravity(Gravity.CENTER_VERTICAL);
-        if (goal) {
-            r.addView(new Glass.Bar(c, done / (float) target, gold ? 0xFFF3C64F : 0xFF4FA8F0, 0x1AFFFFFF), new LinearLayout.LayoutParams(0, dp(c, 7), 1));
-            TextView p = one(Ui.text(c, Math.round(done * 100f / target) + "%", 13, 0xFFFFFFFF, true)); p.setPadding(dp(c, 8), 0, 0, 0); r.addView(p);
-        } else r.addView(one(Ui.text(c, sum[0] + " funds sent", 12, soft, false)), new LinearLayout.LayoutParams(0, -2, 1));
-        List<JSONObject> show = new ArrayList<>(apps); if (show.size() > 3) { show.sort((a, b) -> b.optInt("done") - a.optInt("done")); show = show.subList(0, 3); }
-        for (JSONObject o : show) {
-            String k = o.optString("key"); View b = Glass.badge(c, k, title(k), 18); LinearLayout.LayoutParams l = (LinearLayout.LayoutParams) b.getLayoutParams(); l.leftMargin = dp(c, 9); l.rightMargin = dp(c, 4); r.addView(b);
-            r.addView(one(Ui.text(c, num(o.optInt("done")), 13.5f, o.optInt("done") == 0 ? 0xFF7D8BAC : 0xFFFFFFFF, true)));
-        }
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(c, 24)); rl.topMargin = dp(c, 5); card.addView(r, rl);
-
-        // at most two notes, the worst first
-        List<Object[]> notes = new ArrayList<>();
-        if (today && now != null) {
-            if (now.optBoolean("low")) notes.add(new Object[]{ "wallet", "₹" + num(now.optInt("wallet")) + " low", BAD });
-            if (now.has("reply") && slow(now.optLong("reply")) != DONE) notes.add(new Object[]{ "bolt", "Reply " + span(now.optLong("reply")), slow(now.optLong("reply")) });
-            Object[] a = aim(now, goal, gold, target, false); if (a != null) notes.add(new Object[]{ "target", a[0], a[1] });
-            if (now.has("last")) notes.add(new Object[]{ "clock", "Trade " + ago(now.optLong("last")), late(now.optLong("last")) });
-        }
-        LinearLayout q = new LinearLayout(c); q.setGravity(Gravity.CENTER_VERTICAL);
-        int chars = 0;
-        for (int i = 0; i < Math.min(2, notes.size()); i++) { Object[] n = notes.get(i); String t = (String) n[1]; if (i > 0 && chars + t.length() > 21) break; chars += t.length(); View v = note(c, (String) n[0], t, (int) n[2]); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, dp(c, 23)); l.rightMargin = dp(c, 6); q.addView(v, l); }
-        JSONArray line = today && now != null ? now.optJSONArray("line") : null;
-        if (line != null && line.length() > 1) { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(c, 28), 1); l.leftMargin = dp(c, 4); q.addView(new Spark(c, line, gold ? 0xFFFFD35A : done == 0 ? 0xFF5E77B5 : late(now.optLong("last")) == DONE ? 0xFF5BF0B0 : 0xFF6FA8FF), l); }
-        else q.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
-        TextView o = one(Ui.text(c, "Open  ⌄", 11, gold ? GOLD : Glass.SOFT, true)); o.setPadding(dp(c, 8), 0, 0, 0); q.addView(o);
-        LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-1, dp(c, 30)); ql.topMargin = dp(c, 3); card.addView(q, ql);
-    }
-    private static View note(Context c, String icon, String text, int color) {
-        LinearLayout n = new LinearLayout(c); n.setGravity(Gravity.CENTER_VERTICAL); n.setPadding(dp(c, 7), 0, dp(c, 8), 0); n.setBackground(Ui.round(0x14FFFFFF, dp(c, 9)));
-        n.addView(Glass.icon(c, icon, color, 12)); TextView t = one(Ui.text(c, text, 11, color, true)); t.setPadding(dp(c, 4), 0, 0, 0); n.addView(t); return n;
-    }
 
     /** Everything: target ring, funds / done / not interested of every campaign, his users, and how he works today. */
     private static void full(Context c, LinearLayout card, JSONObject m, String name, List<JSONObject> apps, int[] sum, boolean today, boolean goal, boolean gold, JSONObject now, int soft, String money, int made, List3 list, Act act) {
@@ -257,8 +217,7 @@ final class MemberCard {
         }
         LinearLayout e = new LinearLayout(c); e.setGravity(Gravity.CENTER_VERTICAL);
         TextView st = one(Ui.text(c, "Target and more  ›", 12, gold ? GOLD : Glass.SOFT, true)); st.setPadding(dp(c, 2), dp(c, 7), dp(c, 10), dp(c, 5)); st.setContentDescription("More for " + name); st.setOnClickListener(v -> act.go("menu")); e.addView(st);
-        TextView mo = one(Ui.text(c, made != 0 && today ? "Earned " + money : "", 11.5f, soft, false)); mo.setGravity(Gravity.CENTER); e.addView(mo, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView cl = one(Ui.text(c, "Close  ⌃", 12, gold ? GOLD : Glass.SOFT, true)); cl.setPadding(dp(c, 10), dp(c, 7), dp(c, 2), dp(c, 5)); cl.setOnClickListener(v -> act.go("toggle")); e.addView(cl);
+        TextView mo = one(Ui.text(c, made != 0 && today ? "Earned " + money : "", 11.5f, soft, false)); mo.setGravity(Gravity.END); e.addView(mo, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(e);
     }
     private static LinearLayout pair(Context c, String label, String v, int color, int soft) {

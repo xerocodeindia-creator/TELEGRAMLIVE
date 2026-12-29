@@ -9,7 +9,7 @@ for(let i=0;i<23000;i++)T.clients.push({id:N+i+1,client_id:String(900000+i),firs
 for(let k=0;k<14;k++)for(let i=0;i<N;i++)T.messages.push(msg(String(100000+i),k%2?"inbound":"outbound","text "+k,now-9e6+k*60000));
 function msg(c,d,t,at){return{id:++mid,chat_id:c,user_id:c,first_name:"U",direction:d,message_type:"text",text:t,caption:"",file_id:"",telegram_message_id:String(mid),event_time:iso(at),send_status:d==="inbound"?"received":"sent",createdAt:iso(at),updatedAt:iso(at)}}
 const stat={n:0,by:{}};
-const one=(r,x)=>{const v=r[x.columnName];switch(x.condition){case"eq":return String(v??"")===String(x.value);case"isNotEmpty":return v!==null&&v!==undefined&&v!=="";case"gte":return !!v&&String(v)>=String(x.value);case"like":return String(v||"").includes(String(x.value).replace(/%/g,""));}return false};
+const one=(r,x)=>{const v=r[x.columnName];switch(x.condition){case"eq":return String(v??"")===String(x.value);case"isNotEmpty":return v!==null&&v!==undefined&&v!=="";case"gte":return !!v&&String(v)>=String(x.value);case"lt":return !!v&&String(v)<String(x.value);case"like":return String(v||"").includes(String(x.value).replace(/%/g,""));}return false};
 const test=(r,f)=>!f||(f.type==="or"?f.filters.some(x=>one(r,x)):f.filters.every(x=>one(r,x)));
 const byChat=new Map();const idx=m=>{const l=byChat.get(m.chat_id)||[];l.push(m);byChat.set(m.chat_id,l)};T.messages.forEach(idx);
 http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d).on("end",()=>{const u=new URL(q.url,"http://x"),J=(x,ms=LAG)=>setTimeout(()=>{r.setHeader("Content-Type","application/json");r.end(JSON.stringify(x))},ms);

@@ -1,0 +1,22 @@
+// v8.0: the admin's numbers from "only what changed" must be those of a full read. live-fake.mjs on 7001, server A on 3055, server B (started later) on 3056.
+import crypto from "node:crypto"; import {spawn} from "node:child_process";
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Ashish"),R=tok("member","Rahul"),H=tok("member","Abhay"),sleep=ms=>new Promise(r=>setTimeout(r,ms)),F="http://127.0.0.1:7001";
+const get=async(port,p,w,b)=>{const t=Date.now(),r=await fetch("http://127.0.0.1:"+port+p,{method:b?"POST":"GET",body:b?JSON.stringify(b):undefined,headers:{Cookie:"aarohi_admin_session="+w,"Content-Type":"application/json"}});const j=await r.json().catch(()=>({}));return{s:r.status,ms:Date.now()-t,j}};
+const up=async port=>{for(let i=0;i<300;i++){try{const r=await get(port,"/api/admin/stats?range=all",A);if(r.s===200)return r}catch{}await sleep(1000)}throw new Error("not up")};
+const numbers=j=>JSON.stringify(Object.fromEntries(Object.entries(j.all).map(([k,v])=>[k,{accounts:v.accounts,trade:v.trade,leads:v.leads,members:v.members,msgApps:v.msgApps,bonus:v.bonus}])));
+const put=(t,rows)=>fetch(`${F}/api/v1/data-tables/${t}/rows`,{method:"POST",body:JSON.stringify({data:rows})}),iso=()=>new Date().toISOString();
+await put("xxKDoB65wPW6JiEM",[{client_id:"100050",name:"User50",event:"done",campaign:"choice",by:"Rahul",at:iso(),month:iso().slice(0,7)}]);
+await put("messages",[{chat_id:"100050",user_id:"100050",direction:"outbound",message_type:"text",text:"Bonus Ready Choice",task_id:"bonus_campaign",send_status:"sent",event_time:iso()}]);
+const x=await up(3055);console.log("first",x.ms,"ms");await sleep(1000);await fetch(F+"/stat");
+const st=async n=>{const s=await(await fetch(F+"/stat")).json();console.log(n,"reads",s.n)};
+for(const [id,app,w,by] of [["100001","angel",R,"Rahul"],["100009","choice",R,"Rahul"],["100010","angel",H,"Abhay"],["100012","angel",H,"Abhay"]]){const r=await get(3055,"/api/trade-status",w,{chatId:id,status:id==="100012"?"not_interested":"done",by,app});if(r.s!==200)console.log(id,r.s,r.j)}
+await fetch(F+"/own?c=100021&a=Abhay");await fetch(F+"/own?c=100023&a=Abhay");
+// written by n8n itself: an agent's step, a trade message, a new client, an account opened
+await put("xxKDoB65wPW6JiEM",[{client_id:"100030",name:"User30",event:"done",campaign:"angel",by:"Abhay",at:iso(),month:iso().slice(0,7)}]);
+await put("messages",[{chat_id:"100040",user_id:"100040",direction:"outbound",message_type:"text",text:"Bonus Ready Angel One",task_id:"bonus_campaign",send_status:"sent",event_time:iso()}]);
+await put("clients",[{client_id:"777001",first_name:"New",completed_tasks:"[]"},{client_id:"777002",first_name:"New2",completed_tasks:'["task_2_choice_finx"]',task_2_completed_at:iso()}]);
+await fetch(F+"/stat");await sleep(32000);await get(3055,"/api/admin/stats?range=all",A);await sleep(3000);await st("changes only:");
+const a=await get(3055,"/api/admin/stats?range=all",A);console.log("answer",a.ms,"ms");
+const b=await up(3056),na=numbers(a.j),nb=numbers(b.j);console.log(na===nb?"ok   same numbers as a full read":"FAIL different");if(na!==nb){for(let i=0;i<na.length;i++)if(na[i]!==nb[i]){console.log(na.slice(Math.max(0,i-200),i+120),"\n---\n",nb.slice(Math.max(0,i-200),i+120));break}process.exitCode=1}
+const t=a.j.all.today;console.log("today",JSON.stringify(t.trade),"leads",t.leads,t.members.map(m=>m.name+":"+m.done));process.exit();
