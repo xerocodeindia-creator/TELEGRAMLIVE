@@ -80,6 +80,7 @@ export async function memberGate(chatId: string): Promise<string> {
   // Team Dhruv too since v2.4 (6 Dec 2026).
   const s = await getSession();
   if (!s || s.role !== "member") return "";
+  if (!IS_AISHA && chatId === "1") return "This is a message from the admin. You cannot answer here."; // v8.0, NOTE_CHAT
   const { tables } = n8nConfig();
   // v7.7 (28 Dec 2026): from the live memory when it is seconds old, so a reply does not wait for the table.
   const row = (IS_AISHA ? undefined : (await import("@/lib/tq-live")).clientRow(chatId)) || await findByColumn(tables.clients, "client_id", chatId).catch(() => undefined);

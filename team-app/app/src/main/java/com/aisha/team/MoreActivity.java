@@ -73,11 +73,11 @@ public class MoreActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "All agents" : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
+        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
         sub = Ui.text(this, "", 13, Glass.INK2, false); sub.setVisibility(View.GONE);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
-        if (!mode.equals("profile")) {
+        if (!mode.equals("profile") && !mode.equals("excel")) {
             LinearLayout rf = Glass.circle(this, "refresh", Glass.RAISED, Glass.INK, 44);
             rf.setContentDescription("Refresh"); turn = rf.getChildAt(0);
             rf.setOnClickListener(v -> reload());
@@ -92,7 +92,7 @@ public class MoreActivity extends Activity {
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        if (mode.equals("profile")) { profile(); if (Mine.agent(this)) loadPay(); } else reload();
+        if (mode.equals("profile")) { profile(); if (Mine.agent(this)) loadPay(); } else if (mode.equals("excel")) excelPage(); else reload();
     }
 
     private void sub(String s) { sub.setText(s); sub.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); }
@@ -277,7 +277,6 @@ public class MoreActivity extends Activity {
 
     // ---------- all agents ----------
 
-    private final java.util.Set<String> opened = new java.util.HashSet<>();
 
     static String ago(long last, long now) {
         long m = Math.max(1, (now - last) / 60000);
@@ -289,45 +288,110 @@ public class MoreActivity extends Activity {
     }
     static String span(int min) { return min < 60 ? min + " min" : min / 60 + "h " + (min % 60) + "m"; }
 
+    private String tab = "all"; private JSONObject agents;
+    /** v8.0: online / offline, the message button, and today's times always open. The dashboard says offline only after 2 minutes away. */
     private void showAgents(JSONObject j) {
+        agents = j;
         if (j.optJSONObject("photos") != null) Fx.versions(this, j.optJSONObject("photos"));
         JSONArray a = j.optJSONArray("agents"); long now = j.optLong("now", System.currentTimeMillis());
         int n = a == null ? 0 : a.length(), on = 0;
         for (int i = 0; i < n; i++) if (a.optJSONObject(i).optBoolean("online")) on++;
-        sub(on + " online  ·  " + n + " agents");
+        sub("Offline shows after 2 minutes away");
         list.removeAllViews();
+        row(tabButton("all", "All " + n), tabButton("on", "Online " + on), tabButton("off", "Offline " + (n - on)));
         for (int i = 0; i < n; i++) {
             JSONObject o = a.optJSONObject(i);
-            String name = o.optString("name"); boolean live = o.optBoolean("online"); long last = o.optLong("last");
-            LinearLayout c = card();
+            String name = o.optString("name"); boolean live = o.optBoolean("online"), off = o.optBoolean("off"); long last = o.optLong("last");
+            if (tab.equals("on") && !live || tab.equals("off") && live) continue;
+            LinearLayout c = card(); if (!live && !off) c.setBackground(Ui.tile(this, Glass.CARD, 0xFF6B2A44, 20));
             LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL);
             FrameLayout f = Fx.avatar(this, name, name, 48);
-            View d = new View(this); android.graphics.drawable.GradientDrawable g = Ui.round(live ? 0xFF3DDC84 : 0xFF5E6C8A, dp(8)); g.setStroke(dp(2.5f), Glass.CARD); d.setBackground(g);
+            View d = new View(this); android.graphics.drawable.GradientDrawable g = Ui.round(live ? 0xFF3DDC84 : off ? 0xFF5E6C8A : 0xFFFF6B7F, dp(8)); g.setStroke(dp(2.5f), Glass.CARD); d.setBackground(g);
             f.addView(d, new FrameLayout.LayoutParams(dp(15), dp(15), Gravity.END | Gravity.BOTTOM));
             r.addView(f);
             LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(12), 0, dp(6), 0);
             TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(nm);
-            t.addView(Ui.text(this, live ? "Online" : last > 0 ? "Offline  ·  " + ago(last, now) : o.optLong("login") > 0 ? "Last login " + Ui.at("d MMM, h:mm a", o.optLong("login")) : "Not logged in yet", 13, live ? 0xFF5BE3A8 : Glass.INK2, live));
+            t.addView(Ui.text(this, off ? "ID off" : live ? "Online now" : last > 0 ? away(last, now) : o.optLong("login") > 0 ? "Last login " + Ui.at("d MMM, h:mm a", o.optLong("login")) : "Not logged in yet", 13, live ? 0xFF5BE3A8 : off ? Glass.INK2 : 0xFFFF9DBB, true));
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-            LinearLayout w = new LinearLayout(this); w.setOrientation(LinearLayout.VERTICAL); w.setGravity(Gravity.END);
-            if (o.optBoolean("off")) w.addView(Ui.text(this, "ID off", 13, 0xFFFF9DBB, true));
-            else { w.addView(Ui.text(this, "Today", 12, Glass.INK2, false)); w.addView(Ui.text(this, span(o.optInt("minutes")), 16, Glass.INK, true)); }
-            r.addView(w);
-            c.addView(r);
-            JSONArray times = o.optJSONArray("times");
-            if (times == null || times.length() == 0) continue;
-            LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setPadding(dp(60), dp(10), 0, 0);
-            for (int k = times.length() - 1; k >= 0; k--) {
-                JSONArray x = times.optJSONArray(k); long s = x.optLong(0), e = x.optLong(1); boolean still = live && k == times.length() - 1;
-                all.addView(Ui.text(this, Ui.time(s) + "  –  " + (still ? "now" : Ui.time(e)), 13, still ? 0xFF5BE3A8 : Glass.INK, false));
+            if (!off) {
+                TextView b = Ui.text(this, live ? "Praise" : "Notify", 14, live ? 0xFFFFE0A0 : 0xFFFFFFFF, true); b.setGravity(Gravity.CENTER); b.setBackground(live ? Ui.tile(this, 0xFF2F230D, 0xFF7A5C22, 15) : Ui.round(0xFFC73A60, dp(15)));
+                b.setContentDescription((live ? "Praise " : "Notify ") + name); b.setOnClickListener(v -> Tell.open(this, name, live)); r.addView(b, new LinearLayout.LayoutParams(dp(96), dp(46)));
             }
-            all.setVisibility(opened.contains(name) ? View.VISIBLE : View.GONE);
-            c.addView(all);
-            c.setContentDescription("Times of " + name);
-            c.setOnClickListener(v -> { if (!opened.remove(name)) opened.add(name); all.setVisibility(opened.contains(name) ? View.VISIBLE : View.GONE); });
+            c.addView(r);
+            JSONArray times = o.optJSONArray("times"); int k = times == null ? 0 : times.length();
+            if (k == 0) { if (!off) { TextView x = Ui.text(this, "Not online today", 12, Glass.INK2, false); x.setPadding(0, dp(10), 0, 0); c.addView(x); } continue; }
+            StringBuilder s = new StringBuilder();
+            for (int q = 0; q < k; q++) { JSONArray x = times.optJSONArray(q); if (q > 0) s.append(",  "); s.append(Ui.time(x.optLong(0))).append(" to ").append(live && q == k - 1 ? "now" : Ui.time(x.optLong(1))); }
+            LinearLayout w = new LinearLayout(this); w.setPadding(0, dp(11), 0, 0);
+            w.addView(Ui.text(this, s.toString(), 12, 0xFFB5C1DB, false), new LinearLayout.LayoutParams(0, -2, 1));
+            TextView sum = Ui.text(this, span(o.optInt("minutes")) + " today", 12, Glass.INK, true); sum.setPadding(dp(12), 0, 0, 0); w.addView(sum);
+            w.setContentDescription("Times of " + name); c.addView(w);
         }
-        TextView tip = Ui.text(this, "Tap a name to see when they were online today.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), 0, 0);
-        list.addView(tip);
+    }
+    /** "Offline for 14 min" today, else the day and time. */
+    static String away(long last, long now) { long m = Math.max(0, now - last) / 60000; return Ui.day(last).equals(Ui.day(now)) ? "Offline for " + span((int) m) : "Offline  ·  " + ago(last, now); }
+    private TextView tabButton(String id, String s) {
+        TextView t = chip(s, tab.equals(id)); t.setMinHeight(dp(48)); t.setPadding(dp(4), 0, dp(4), 0);
+        t.setOnClickListener(v -> { tab = id; if (agents != null) showAgents(agents); }); return t;
+    }
+    private TextView chip(String s, boolean on) {
+        TextView t = Ui.text(this, s, 14, Glass.INK, true); t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setMinHeight(dp(44)); t.setPadding(dp(16), 0, dp(16), 0);
+        t.setBackground(Ui.tile(this, on ? 0xFF1B3575 : Glass.CARD, on ? 0xFF5B92FF : 0xFF26365F, 22)); t.setSelected(on); return t;
+    }
+
+    // ---------- Excel (v8.0) ----------
+
+    private static final String[][] KINDS = { { "angel", "All Angel trades", "Only Angel in the file", "Angel trades" }, { "choice", "All Choice trades", "Only Choice in the file", "Choice trades" }, { "split", "Angel and Choice, separate", "1 file, 2 sheets, each with its own total", "Angel + Choice, 2 sheets" }, { "all", "Everything together", "1 sheet, all apps, line by line", "All trades" } };
+    private static final String[] DAYS = { "Today", "Yesterday", "Last 7 days", "This month", "Choose dates" };
+    private String kind = "angel", who = null, xFrom = "", xTo = "", counted = ""; private int day = 0;
+    private String query() {
+        long t = System.currentTimeMillis(); String now = Ui.day(t), a = now, b = now;
+        if (day == 1) a = b = Ui.day(t - 86400000L); else if (day == 2) a = Ui.day(t - 6 * 86400000L); else if (day == 3) a = now.substring(0, 8) + "01"; else if (day == 4) { a = xFrom; b = xTo; }
+        return "range=custom&from=" + a + "&to=" + b + "&key=trades:" + kind + (who.isEmpty() ? "" : "&member=" + Api.enc(who));
+    }
+    private void excelPage() {
+        if (who == null) { who = getIntent().getStringExtra("member"); if (who == null) who = ""; }
+        list.removeAllViews();
+        head("1. Which trades?");
+        for (String[] k : KINDS) {
+            boolean on = k[0].equals(kind);
+            LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setMinimumHeight(dp(60)); r.setPadding(dp(14), dp(8), dp(14), dp(8)); r.setBackground(Ui.tile(this, on ? 0xFF1B3575 : Glass.CARD, on ? 0xFF5B92FF : 0xFF26365F, 16));
+            View d = new View(this); android.graphics.drawable.GradientDrawable g = Ui.round(on ? 0xFFFFFFFF : 0, dp(11)); g.setStroke(dp(on ? 6 : 2), on ? Glass.SOFT : 0xFF6E7FA8); d.setBackground(g); LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(22), dp(22)); dl.rightMargin = dp(12); r.addView(d, dl);
+            LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, k[1], 15, Glass.INK, true)); t.addView(Ui.text(this, k[2], 12, 0xFFB5C1DB, false)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            r.setContentDescription(k[1]); r.setSelected(on); r.setOnClickListener(v -> { kind = k[0]; excelPage(); });
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.bottomMargin = dp(8); list.addView(r, l);
+        }
+        head("2. Whose trades?");
+        java.util.List<View> v = new java.util.ArrayList<>();
+        java.util.List<String> names = new java.util.ArrayList<>(); names.add(""); java.util.List<String> in = getIntent().getStringArrayListExtra("names"); if (in != null) names.addAll(in);
+        for (String n : names) { TextView c = chip(n.isEmpty() ? "Everyone" : n, n.equals(who)); c.setContentDescription(n.isEmpty() ? "Everyone" : "Only " + n); c.setOnClickListener(x -> { who = n; excelPage(); }); v.add(c); }
+        wrap(v);
+        head("3. Which day?");
+        v.clear();
+        for (int i = 0; i < DAYS.length; i++) { final int k = i; TextView c = chip(i == 4 && day == 4 ? Glass.span(xFrom, xTo) : DAYS[i], day == i); c.setContentDescription(DAYS[i]); c.setOnClickListener(x -> { if (k == 4) Glass.pickRange(this, xFrom, xTo, (f, t) -> { xFrom = f; xTo = t; day = 4; excelPage(); }); else { day = k; excelPage(); } }); v.add(c); }
+        wrap(v);
+        String[] kd = KINDS[0]; for (String[] k : KINDS) if (k[0].equals(kind)) kd = k;
+        String title = (day == 4 ? Glass.span(xFrom, xTo) : DAYS[day]) + ", " + (who.isEmpty() ? "Everyone" : who) + ", " + kd[3];
+        View gap = new View(this); list.addView(gap, new LinearLayout.LayoutParams(-1, dp(14)));
+        LinearLayout c = card();
+        c.addView(Ui.text(this, "Your file", 12, 0xFFB5C1DB, false)); c.addView(Ui.text(this, title, 17, Glass.INK, true));
+        TextView n = Ui.text(this, "Counting…", 13, 0xFF5BE3A8, true); n.setPadding(0, dp(4), 0, dp(13)); c.addView(n);
+        final String q = query();
+        TextView go = Ui.text(this, "Download Excel", 16, 0xFFFFFFFF, true); go.setGravity(Gravity.CENTER); go.setBackground(Ui.round(0xFF1F8A55, dp(17))); go.setOnClickListener(x -> Glass.download(this, q + "&title=" + Api.enc(title), title)); c.addView(go, new LinearLayout.LayoutParams(-1, dp(54)));
+        counted = q;
+        Api.get(this, "/api/admin/report-link?" + q + "&count=1", new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (isFinishing() || !q.equals(counted)) return; int all = j.optInt("n"); n.setText(kind.equals("split") ? "Angel " + num(j.optInt("angel")) + "  +  Choice " + num(j.optInt("choice")) + "  =  " + num(all) + " trades" : num(all) + (all == 1 ? " trade" : " trades")); }
+            public void fail(Exception e) { if (isFinishing() || !q.equals(counted)) return; n.setText("Count not loaded. The file still works."); n.setTextColor(Glass.INK2); }
+        });
+    }
+    /** Buttons side by side, as many in a line as fit. */
+    private void wrap(java.util.List<View> v) {
+        int max = getResources().getDisplayMetrics().widthPixels - dp(32), used = 0; LinearLayout r = null;
+        for (View x : v) {
+            x.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); int w = Math.min(max, x.getMeasuredWidth());
+            if (r == null || used + w > max) { r = new LinearLayout(this); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.bottomMargin = dp(8); list.addView(r, l); used = 0; }
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(w, dp(44)); l.rightMargin = dp(8); r.addView(x, l); used += w + dp(8);
+        }
     }
 
     // ---------- wallet ----------

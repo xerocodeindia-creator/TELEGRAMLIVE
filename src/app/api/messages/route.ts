@@ -7,7 +7,7 @@ import { IS_AISHA } from "@/lib/brand";
 import { openHelp } from "@/lib/pay-help";
 import { msgCmp } from "@/lib/ui";
 import { mapMessage } from "@/lib/mappers";
-import { clientRow, hasHistory, history, lastKnown, upToDate } from "@/lib/tq-live";
+import { NOTE_CHAT, notesOf, clientRow, hasHistory, history, lastKnown, upToDate } from "@/lib/tq-live";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +24,8 @@ export async function GET(req: Request) {
   const lim = Math.min(3000, Math.max(20, Number(new URL(req.url).searchParams.get("limit")) || 150));
   // Ashish Team member: the user's row is read alongside the history (no extra wait) to apply the Done lock.
   const isMember = session.role === "member";
+  // v8.0: the admin's own message to this agent, opened from the notification.
+  if (!IS_AISHA && isMember && chatId === NOTE_CHAT) return NextResponse.json({ chatId, messages: notesOf(session.name).map(n => mapMessage({ id: n.t, chat_id: NOTE_CHAT, user_id: NOTE_CHAT, first_name: n.by, direction: "inbound", message_type: "text", text: n.text, event_time: new Date(n.t).toISOString(), send_status: "received" })) }, { headers: privateJsonHeaders });
   if (!IS_AISHA) {
     // v7.7 (28 Dec 2026): from the live memory. Only the first opening of a chat reads the table; ?fast=1 then gets the last known messages at once.
     try {

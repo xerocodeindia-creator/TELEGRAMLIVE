@@ -67,7 +67,7 @@ final class Mine {
     /** Top of his list, always on the screen. */
     static void panel(Activity a, LinearLayout to, JSONObject now, Runnable again) {
         me = now; news(a);
-        praised(a, now.optJSONObject("praise"));
+        praised(a, now.optJSONObject("praise")); noted(a, now.optJSONObject("notify"));
         to.removeAllViews(); to.setVisibility(View.VISIBLE);
         LinearLayout r = new LinearLayout(a);
         if (now.has("wallet")) {
@@ -154,9 +154,18 @@ final class Mine {
         android.content.SharedPreferences s = a.getSharedPreferences("aisha_team", Context.MODE_PRIVATE); long t = p.optLong("t");
         if (t <= s.getLong("praise", 0)) return;
         s.edit().putLong("praise", t).apply();
-        String by = p.optString("by").trim(), text = (by.isEmpty() ? "The admin" : by) + " likes your work today. Keep it up!";
+        String by = p.optString("by").trim(), own = p.optString("text").trim(), text = !own.isEmpty() ? own : (by.isEmpty() ? "The admin" : by) + " likes your work today. Keep it up!";
         Alerts.tell(a, "praise", "Well done! \uD83D\uDC4F", text);
         new AlertDialog.Builder(a).setTitle("Well done! \uD83D\uDC4F").setMessage(text).setPositiveButton("Thank you", null).show();
+    }
+
+    /** v8.0: "come online" from the admin. Shown once, when he is back in the app. */
+    private static void noted(Activity a, JSONObject p) {
+        if (p == null || a.isFinishing()) return;
+        android.content.SharedPreferences s = a.getSharedPreferences("aisha_team", Context.MODE_PRIVATE); long t = p.optLong("t");
+        if (t <= s.getLong("notify", 0)) return;
+        s.edit().putLong("notify", t).apply();
+        new AlertDialog.Builder(a).setTitle("Message from " + (p.optString("by").trim().isEmpty() ? "the admin" : p.optString("by").trim())).setMessage(p.optString("text")).setPositiveButton("OK", null).show();
     }
 
     // ---------- a sound when something new is there ----------

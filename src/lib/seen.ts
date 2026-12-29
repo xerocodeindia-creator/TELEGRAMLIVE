@@ -75,5 +75,8 @@ export function leave(name: string) {
 export function setPhone(name: string, phone: string) { const s = all().get(name.toLowerCase()); if (s) s.phone = phone; }
 
 export const isOnline = (s: { last: number; left?: number }, now = Date.now()) => !s.left && now - s.last < ONLINE;
-export function onlineCount() { load(); let n = 0; for (const s of all().values()) if (isOnline(s)) n++; return n; }
+/** v8.0 (29 Dec 2026), what the admin sees: back within 2 minutes = still online. Alarm, cover and payment help keep the exact rule above. */
+export const NEAR = 2 * 60000;
+export const isNear = (s: { last: number; left?: number }, now = Date.now()) => now - Math.max(s.last, s.left || 0) <= NEAR;
+export function onlineCount() { load(); let n = 0; for (const s of all().values()) if (isNear(s)) n++; return n; }
 export async function seenOf(): Promise<Map<string, Seen>> { await load(); return all(); }

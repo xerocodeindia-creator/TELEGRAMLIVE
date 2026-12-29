@@ -4,7 +4,7 @@ import { recentRows, sharedUsers, type SharedUser } from "@/lib/chat-share";
 import { getDuty, shift } from "@/lib/duty";
 import { earningsOf } from "@/lib/earn";
 import { mapMessage, toMillis } from "@/lib/mappers";
-import { isOnline, seenOf } from "@/lib/seen";
+import { isNear, seenOf } from "@/lib/seen";
 import { listMembers } from "@/lib/team";
 import { walletOf } from "@/lib/wallet";
 
@@ -61,7 +61,7 @@ export async function memberLive(now = Date.now()): Promise<Live | undefined> {
       const [e, w] = await Promise.all([earningsOf(m.name, 0).catch(() => null), walletOf(m.name).catch(() => null)]);
       const t = doneTimes(today, m.name), people = new Set(today.filter(x => x.event === "done" && same(x.by, m.name)).map(x => x.id)).size;
       out[k] = {
-        online: !!s && isOnline(s, now), made: e ? e.today.made - e.today.cut : 0,
+        online: !!s && isNear(s, now), made: e ? e.today.made - e.today.cut : 0,
         line: lineOf(t, start, now), hour: t.filter(x => x > now - HOUR).length, ...(t.length ? { last: t[t.length - 1] } : {}),
         ...goalOf(t, people, m.target, start, end, now),
         ...(w?.active ? { wallet: w.balance, low: w.balance < 50 } : {}),

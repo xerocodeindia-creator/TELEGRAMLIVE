@@ -66,6 +66,7 @@ class FakeServer {
     final java.util.List<JSONObject> photoCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<String> chatCalls = new java.util.concurrent.CopyOnWriteArrayList<>(), compareCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile long creditAt; // v7.2
+    final java.util.List<String> countCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<JSONObject> praiseCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     JSONObject alertSet = new JSONObject();
     volatile JSONObject meNow; final java.util.List<JSONObject> v68 = new java.util.concurrent.CopyOnWriteArrayList<>(); String breakState = "";
@@ -295,7 +296,7 @@ class FakeServer {
                     return new MockResponse().setResponseCode(200).setBody(new okio.Buffer().write(updateFile));
                 }
                 case "/api/admin/goal": { goal = new JSONObject(body).optInt("goal"); return send(200, new JSONObject().put("ok", true).put("goal", goal)); }
-                case "/api/admin/report-link": { reportCalls.add(query == null ? "" : query); return send(200, new JSONObject().put("url", "https://dash.example/report?t=x")); }
+                case "/api/admin/report-link": { if (query != null && query.contains("count=1")) { countCalls.add(query); return send(200, new JSONObject().put("n", 270).put("angel", 56).put("choice", 214)); } reportCalls.add(query == null ? "" : query); return send(200, new JSONObject().put("url", "https://dash.example/report?t=x")); }
                 case "/api/admin/revenue": {
                     if (method.equals("POST")) {
                         JSONObject b = new JSONObject(body); revenueCalls.add(b);

@@ -4,7 +4,7 @@ import { adminView } from "@/lib/admin-view";
 import { boardWorkbook } from "@/lib/board";
 import { sameName } from "@/lib/auth";
 import { computeRevenue, countByDay, loadSettings } from "@/lib/revenue";
-import { listWorkbook, memberWorkbook, revenueWorkbook, teamWorkbook } from "@/lib/report-xlsx";
+import { listWorkbook, memberWorkbook, revenueWorkbook, teamWorkbook, TRADE_FILES, tradesWorkbook } from "@/lib/report-xlsx";
 import { rangeFor, loadData, accounts, trades, leads, istDay } from "@/lib/admin-data";
 
 // Name on the report file. 23 Dec 2026: Aarohi shows as XeroCode; the Aisha dashboard output is left as it was.
@@ -36,6 +36,11 @@ export async function GET(req: Request) {
         "Content-Disposition": `attachment; filename="${name.replace(/[^A-Za-z0-9_-]+/g, "_")}_${r.from}${r.from === r.to ? "" : "_to_" + r.to}.xlsx"` } });
       if (tok.kind === "revenue") { const set = await loadSettings(r); return file(revenueWorkbook(r, computeRevenue(r, countByDay(clients, r), set.rates, set.fixes)), "Revenue"); }
       const { body, lists } = await adminView(r);
+      if (tok.key?.startsWith("trades:")) { // v8.0: the Excel page
+        const what = tok.key.slice(7), one = tok.member ? body.members.find(x => sameName(x.name, tok.member!)) : undefined;
+        if (!TRADE_FILES.includes(what) || (tok.member && !one)) return new Response("List not found", { status: 404 });
+        return file(await tradesWorkbook(what, r, lists, one ? [one.name] : body.members.map(x => x.name), one?.name || ""), `${one?.name || "Everyone"}_${{ angel: "Angel", choice: "Choice", split: "Angel_and_Choice", all: "All_trades" }[what]}`);
+      }
       // v5.0: the file holds exactly the list it was asked from ("accounts", "app:Upstox", "member:Rahul:done:angel" …).
       if (tok.key) return tok.key in lists ? file(await listWorkbook(tok.title || tok.key, tok.key, r, lists[tok.key]), tok.title || "List") : new Response("List not found", { status: 404 });
       if (tok.member) {

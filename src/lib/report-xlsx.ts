@@ -81,3 +81,20 @@ export function revenueWorkbook(r: Range, v: RevenueView) {
     { name: "Day by day", widths: [16, 18, 18], head: [1], total: [v.days.length + 2], rows: [["Date", "Accounts opened", "Expected Rs"], ...v.days.map(d => [d.d, d.opened, rs(d.rs)] as Cell[]), ["Total", v.opened, rs(v.total)]] },
   ]);
 }
+
+/** v8.0 (29 Dec 2026), the Excel page of the app: one line per trade, oldest first. what = angel | choice | split (Angel and Choice, each on
+ *  its own sheet) | all (every app on one sheet). Everyone = the lists of all members together, so the totals are those of the leaderboard. */
+export const TRADE_FILES = ["angel", "choice", "split", "all"];
+export function tradeRows(what: string, lists: Lists, names: string[]): { x: ListRow; by: string; app: string }[] {
+  const keys = what === "angel" || what === "choice" ? [":" + what] : what === "split" ? [":angel", ":choice"] : [""];
+  const app = (x: ListRow) => { const a = (x.info.split(" · ")[2] || "").trim(); return !a || a.toLowerCase() === "others" ? "Other" : a.charAt(0).toUpperCase() + a.slice(1); };
+  return names.flatMap(n => keys.flatMap(k => (lists[`member:${n}:done${k}`] || []).map(x => ({ x, by: n, app: app(x) })))).sort((a, b) => a.x.t - b.x.t);
+}
+export async function tradesWorkbook(what: string, r: Range, lists: Lists, names: string[], who: string) {
+  const parts = what === "split" ? ["angel", "choice"] : [what];
+  const made = parts.map(p => ({ title: p === "all" ? "All trades" : APPS.find(([k]) => k === p)![1], rows: tradeRows(p, lists, names).map(y => ({ ...y, x: { ...y.x } })) }));
+  await fillPhones(made.map(m => m.rows.map(y => y.x)));
+  return xlsx(made.map(({ title, rows }): Sheet => ({ name: title, widths: [6, 28, 16, 13, 12, 12, 18], head: [3], total: [rows.length + 4],
+    rows: [[`${title} — ${who || "Everyone"} — ${span(r)}`], [], ["No.", "Name", "Number", "App", "Date", "Time", "Agent"],
+      ...rows.map((y, i) => [i + 1, y.x.name, y.x.phone, y.app, istDay(y.x.t), time(y.x.t), y.by] as Cell[]), ["", "Total", rows.length]] })));
+}

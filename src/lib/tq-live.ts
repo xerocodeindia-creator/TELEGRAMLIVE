@@ -70,13 +70,16 @@ export function userOf(r: Row, rows: Row[], quick = false): TqUser {
 }
 export const tqSort = (a: TqUser, b: TqUser) => (b.unread > 0 ? 1 : 0) - (a.unread > 0 ? 1 : 0) || b.lastTime - a.lastTime;
 
+/** v8.0: a message of the admin to one agent. It travels like a client's message, so the phones with v7.8 show it too. */
+type Note = { seq: number; t: number; name: string; by: string; text: string };
+export const NOTE_CHAT = "1";
 type Entry = { row: Row; u: TqUser; json: string };
 type Hist = { msgs: Msg[]; lim: number; at: number; load?: Promise<void>; extra: Msg[] };
 type State = {
   clients: Map<string, Entry>; month: string; fullAt: number; upd: number; full?: Promise<void>;
   byChat: Map<string, Row[]>; maxId: number; ids: Set<number>;
   hist: Map<string, Hist>; changed: Map<string, number>; seq: number; epoch: string;
-  news: { seq: number; id: number; chat: string }[]; nseq: number; base: number; bg: number;
+  news: { seq: number; id: number; chat: string }[]; nseq: number; base: number; bg: number; notes?: Note[];
   at: number; from: number; act: number; loop: boolean; run?: Promise<void>; cold?: Promise<void>; ready: boolean; wait: Set<() => void>;
 };
 const g = globalThis as unknown as { __tqLive?: State };
@@ -286,6 +289,13 @@ export const short = (x: unknown) => crypto.createHash("sha1").update(JSON.strin
 // ---------- v7.8 (29 Dec 2026): messages for the notifications of an agent ----------
 
 export type News = { id: string; name: string; phone: string; apps: string[]; tradeStatus: string; tradeStatusAt: string; tradeStatusBy: string; tradeCampaign: string; trades?: Record<string, string>; items: { id: number; text: string; time: string }[] };
+const nameKey = (n: string) => n.replace(/\s+/g, " ").trim().toLowerCase();
+export function addNote(name: string, by: string, text: string) {
+  const s = S(), day = Date.now() - 86400000;
+  s.notes = [...(s.notes || []).filter(n => n.t > day).slice(-200), { seq: ++s.nseq, t: Date.now(), name: nameKey(name), by, text }];
+  wake(s);
+}
+export const notesOf = (name: string) => (S().notes || []).filter(n => n.name === nameKey(name));
 /** What his clients in Activate and Payment wrote after `cur` and nobody answered yet. Done and Not interested never come.
  *  `cur` = "" (new phone): only from now on. After a server start the message id in `cur` is used. */
 export function newsFor(name: string, cur: string): { cur: string; chats: News[] } {
@@ -307,5 +317,8 @@ export function newsFor(name: string, cur: string): { cur: string; chats: News[]
     const u = e.u;
     chats.push({ id, name: u.name, phone: u.phone, apps: u.apps, tradeStatus: u.tradeStatus, tradeStatusAt: u.tradeStatusAt, tradeStatusBy: u.tradeStatusBy, tradeCampaign: u.tradeCampaign, trades: u.trades, items });
   }
-  return { cur: now, chats: chats.sort((a, b) => a.items[a.items.length - 1].id - b.items[b.items.length - 1].id).slice(-20) };
+  const out = chats.sort((a, b) => a.items[a.items.length - 1].id - b.items[b.items.length - 1].id).slice(-20);
+  const notes = m[1] === s.epoch ? notesOf(name).filter(n => n.seq > seq) : [];
+  if (notes.length) out.push({ id: NOTE_CHAT, name: notes[notes.length - 1].by, phone: "", apps: [], tradeStatus: "", tradeStatusAt: "", tradeStatusBy: "", tradeCampaign: "", items: notes.slice(-6).map(n => ({ id: n.t, text: n.text, time: new Date(n.t).toISOString() })) });
+  return { cur: now, chats: out };
 }
