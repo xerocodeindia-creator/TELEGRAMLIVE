@@ -1,0 +1,35 @@
+// v8.0: message to an agent (notification + chat + panel), 2 minute rule, count and Excel of the trades page. live-fake.mjs on 7001, server on PORT.
+import crypto from "node:crypto"; import zlib from "node:zlib";
+const B="http://127.0.0.1:"+(process.env.PORT||3055),ok=(n,x)=>{console.log((x?"ok   ":"FAIL ")+n);if(!x)process.exitCode=1};
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Ashish"),R=tok("member","Rahul"),H=tok("member","Abhay"),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const get=async(p,w,o={})=>{const r=await fetch(B+p,{...o,headers:{Cookie:"aarohi_admin_session="+w,"Content-Type":"application/json",...(o.bg?{"X-Background":"1"}:{})}});return{s:r.status,...(await r.json().catch(()=>({})))}};
+const post=(p,w,b)=>get(p,w,{method:"POST",body:JSON.stringify(b)});
+let r;for(let i=0;i<200;i++){r=await get("/api/news?wait=0&cur=",R,{bg:1});if(r.s===200)break;await sleep(1000)}
+const a0=await get("/api/news?wait=0&cur=",H,{bg:1});
+const w=get("/api/news?wait=20&cur="+r.cur,R,{bg:1});await sleep(300);const t=Date.now();
+let p=await post("/api/admin/praise",A,{name:"Rahul",kind:"notify",text:"  Bhai online   aa jao "});ok("sent",p.ok===true);
+let g=await w;ok("phone has it after "+(Date.now()-t)+" ms: "+JSON.stringify(g.chats),g.chats.length===1&&g.chats[0].id==="1"&&g.chats[0].name==="Ashish"&&g.chats[0].items[0].text==="Bhai online aa jao");
+ok("only once",(await get("/api/news?wait=0&cur="+g.cur,R,{bg:1})).chats.length===0);
+ok("not to another agent",(await get("/api/news?wait=0&cur="+a0.cur,H,{bg:1})).chats.length===0);
+let m=await get("/api/messages?chatId=1",R);ok("tap opens the text",m.messages.length===1&&m.messages[0].text==="Bhai online aa jao"&&m.messages[0].direction==="in");
+ok("another agent sees nothing there",(await get("/api/messages?chatId=1",H)).messages.length===0);
+let n=await post("/api/manual-reply",R,{chatId:"1",text:"hi"});ok("no answer to Telegram from it: "+n.s+" "+n.error,n.s>=400);
+n=await post("/api/trade-status",R,{chatId:"1",status:"done",by:"Rahul",app:"angel"});ok("cannot be marked done: "+n.s,n.s===404);
+ok("old button still works",(await post("/api/admin/praise",A,{name:"Rahul"})).ok===true);
+let q=await get("/api/tq?as=",R);ok("panel: praise without text, notify with text: "+JSON.stringify([q.me?.praise,q.me?.notify]),q.me?.praise&&!q.me.praise.text&&q.me?.notify?.text==="Bhai online aa jao");
+await Promise.all(["Rahul","Abhay"].map(x=>post("/api/admin/praise",A,{name:x,kind:"praise",text:"Shabash "+x})));
+q=await get("/api/tq?as=",R);const h=await get("/api/tq?as=",H);ok("two at once, none lost",q.me.praise.text==="Shabash Rahul"&&h.me.praise.text==="Shabash Abhay");
+ok("agents cannot send",(await post("/api/admin/praise",R,{name:"Abhay",kind:"notify",text:"x"})).s===403);ok("empty notify refused",(await post("/api/admin/praise",A,{name:"Rahul",kind:"notify",text:" "})).s>=400);
+let ag=await get("/api/admin/agents",A);const on=x=>ag.agents.find(y=>y.name===x).online;ok("Rahul online",on("Rahul"));
+await post("/api/admin/praise",A,{name:"Rahul"});
+if(process.env.SLOW){await sleep(75000);ag=await get("/api/admin/agents",A);ok("75 s away: still online",on("Rahul"));await sleep(50000);ag=await get("/api/admin/agents",A);ok("over 2 minutes: offline",!on("Rahul"));}
+for(const [id,app,who,wn] of [["100001","angel",R,"Rahul"],["100009","choice",R,"Rahul"],["100010","angel",H,"Abhay"]]){const x=await post("/api/trade-status",who,{chatId:id,status:"done",by:wn,app});if(x.s!==200)console.log("status",id,x.s,x.error)}
+await sleep(500);const c=(k,e="")=>get("/api/admin/report-link?count=1&range=today&key=trades:"+k+e,A);
+const [x1,x2,x3,x4]=[await c("angel"),await c("choice"),await c("split"),await c("split","&member=Rahul")];
+ok("counts "+JSON.stringify([x1,x2,x3,x4]),x1.n===2&&x2.n===1&&x3.n===3&&x3.angel===2&&x4.n===2&&x4.angel===1);
+const st=await get("/api/admin/stats?range=today",A);ok("same as the leaderboard",st.members.reduce((s,y)=>s+y.done,0)===(await c("all")).n);
+const file=async k=>{const l=await get("/api/admin/report-link?range=today&key="+k,A);const u=new URL(l.url);const f=await fetch(B+u.pathname+u.search);const b=Buffer.from(await f.arrayBuffer());const o={};let i=0;while(b.readUInt32LE(i)===0x04034b50){const z=b.readUInt32LE(i+18),nl=b.readUInt16LE(i+26),nm=b.subarray(i+30,i+30+nl).toString();o[nm]=zlib.inflateRawSync(b.subarray(i+30+nl,i+30+nl+z)).toString();i+=30+nl+z}return{o,name:f.headers.get("content-disposition")}};
+let f=await file("trades:split");const sheets=f.o["xl/workbook.xml"].match(/sheet name="[^"]+"/g);ok("split file: "+sheets+" "+f.name,sheets.length===2&&/Angel/.test(sheets[0])&&/Choice/.test(sheets[1]));
+f=await file("trades:all&member=Rahul");console.log(Object.entries(f.o).filter(([k])=>/sheet1|shared/.test(k)).map(([,v])=>v.replace(/<[^>]+>/g," ").replace(/\s+/g," ").slice(0,420)).join("\n"),f.name);
+process.exit();

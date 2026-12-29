@@ -87,7 +87,7 @@ public class ShotTest {
         // The page dates move everything; a list opened then has the same dates.
         find(r, "Yesterday").performClick(); idle(3);
         assertNull("only today has a forecast", find(r, "Expected by"));
-        find(r, "93").performClick();
+        desc(r, "Rahul: 93 Choice trades").performClick();
         li = next(a); assertEquals("range=yesterday", li.getStringExtra("query")); assertEquals("member:Rahul:done:=choice", li.getStringExtra("key"));
         find(r, "78").performClick(); assertEquals("msg:sent:angel", next(a).getStringExtra("key"));
         find(r, "Today").performClick(); idle(3);
