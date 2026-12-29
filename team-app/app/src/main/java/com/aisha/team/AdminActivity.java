@@ -944,7 +944,7 @@ public class AdminActivity extends Activity {
 
     // ---------- members ----------
 
-    /** v7.3: drawn in MemberCard. Small at first; a tap opens the whole card, one more tap makes it small again. */
+    /** Drawn in MemberCard, always the whole card (v8.0). */
     private void memberCard(JSONObject m, int rank) { body.addView(member(m, rank), below(9)); }
     private LinearLayout.LayoutParams below(int gap) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(gap); return lp; }
     private View member(JSONObject m, int rank) {
@@ -954,7 +954,6 @@ public class AdminActivity extends Activity {
             else if (what.equals("Transfer")) team("transfer", name);
             else if (what.equals("Excel")) excelPage(now, name);
             else if (what.equals("Praise")) praise(name);
-            else if (what.equals("toggle")) { MemberCard.toggle(name); int at = body.indexOfChild(me[0]); if (at < 0) return; body.removeViewAt(at); body.addView(member(m, rank), at, below(9)); }
             else memberDialog(m);
         });
         return me[0];

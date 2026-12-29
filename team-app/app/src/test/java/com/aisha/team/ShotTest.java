@@ -41,7 +41,7 @@ public class ShotTest {
     private static void idle(int n) throws Exception { for (int i = 0; i < n; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); } }
 
     private static void login(FakeServer server, Context ctx) {
-        Api.BASE = server.base(); Api.clearSession(ctx); MemberCard.forget(); Layers.forget();
+        Api.BASE = server.base(); Api.clearSession(ctx); Layers.forget();
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().clear().putString("cookie", FakeServer.TOKEN).putInt("auth_v", 2).putString("role", "master").putString("member", "Ashish").apply();
     }
     private static Intent next(android.app.Activity a) { Intent i = Shadows.shadowOf(a).getNextStartedActivity(); while (i != null && i.getComponent() == null) i = Shadows.shadowOf(a).getNextStartedActivity(); return i; }
@@ -55,11 +55,11 @@ public class ShotTest {
         org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         AdminActivity a = ac.get(); View r = a.getWindow().getDecorView(); idle(30);
         assertEquals("one request brings all four ranges", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
-        for (String t : new String[]{ "Account open", " / 700", "Yesterday till now", "407", "Expected by 12 AM", "790", "Last hour", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Chats", "Team", "Time", "Money", "Transfer", "Messages", "Online / Offline", "Team IDs", "Duty", "Breaks", "Wallet", "Earnings", "Leaderboard", "Give users", "●  LIVE", "Team total", "All Angel", "All Choice", "Angel + Choice", "33 (42%)", "21 (39%)", "8 (40%)", "Open  ⌄", "₹40 low", "Reply 24 min" }) assertNotNull(t, find(r, t));
+        for (String t : new String[]{ "Account open", " / 700", "Yesterday till now", "407", "Expected by 12 AM", "790", "Last hour", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Chats", "Team", "Time", "Money", "Transfer", "Messages", "Online / Offline", "Team IDs", "Duty", "Breaks", "Wallet", "Earnings", "Leaderboard", "Give users", "●  LIVE", "Team total", "All Angel", "All Choice", "Angel + Choice", "33 (42%)", "21 (39%)", "8 (40%)" }) assertNotNull(t, find(r, t));
         assertNull("removed", find(r, "Accounts by task")); assertNull(find(r, "Excel report")); assertNull("only live apps", find(r, "Bajaj"));
         assertNotNull(desc(r, "Graph: 17 accounts, Angel 5, Choice 12")); assertNotNull(desc(r, "7 users wait for Rahul"));
-        assertNotNull(find(r, "\uD83D\uDD25 HOT")); assertEquals("small cards first", 0, count(r, "Funds"));
-        for (String t : new String[]{ "Other", "Agents" }) assertNull("v8.0 removed: " + t, find(r, t));
+        assertNotNull(find(r, "\uD83D\uDD25 HOT")); assertEquals("every card is open", 2, count(r, "Funds"));
+        for (String t : new String[]{ "Other", "Agents", "Open  ⌄", "Close  ⌃" }) assertNull("v8.0 removed: " + t, find(r, t));
         idle(40); assertEquals("water and clock do not ask the server", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         // Ashu 30 + 20 = 50 trades is first, Rahul 7 + 21 = 28.
         java.util.List<String> texts = new java.util.ArrayList<>(); for (TextView t : tv(r)) texts.add(t.getText().toString());
@@ -71,14 +71,12 @@ public class ShotTest {
             col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             v0(r, 720, col.getMeasuredHeight(), out + "/admin_full.png");
         }
-        // a tap opens the whole card, the others stay small
         assertNotNull(desc(r, "Trades of today: 2"));
         // v8.0: everybody together under the leaderboard
         assertNotNull(desc(r, "All Angel 37")); assertNotNull(desc(r, "All Choice 41")); assertNotNull(desc(r, "Angel + Choice 78"));
         java.util.List<String> tt = new java.util.ArrayList<>(); for (TextView t : tv(desc(r, "Team total"))) tt.add(t.getText().toString()); assertEquals("[Team total, 37, 41, 0, 78]", tt.toString());
         assertEquals("55%", AdminActivity.percent(452, 823)); assertEquals("0%", AdminActivity.percent(0, 0)); assertEquals("<1%", AdminActivity.percent(1, 900)); assertEquals("99%", AdminActivity.percent(999, 1000)); assertEquals("100%", AdminActivity.percent(5, 5));
-        desc(r, "Open Rahul").performClick(); idle(2); assertEquals(1, count(r, "Funds")); assertNotNull(find(r, "By ")); assertNotNull(desc(r, "Reply 6 min")); assertNotNull(desc(r, "Wallet ₹620"));
-        desc(r, "Open Ashu").performClick(); idle(2);
+        assertNotNull(find(r, "By ")); assertNotNull(desc(r, "Reply 6 min")); assertNotNull(desc(r, "Wallet ₹620"));
         assertTrue(count(r, "Funds") == 2 && count(r, "Done") == 2);
         desc(r, "Praise Rahul").performClick(); idle(12); assertEquals("Rahul", server.praiseCalls.get(0).getString("name"));
         desc(r, "More for Rahul").performClick(); idle(2); assertNotNull(dialog()); dialog().dismiss();
@@ -244,10 +242,8 @@ public class ShotTest {
         v0(r, 822, 1828, out + "/n1.png");
         View col = (View) find(r, "Hi, ").getParent().getParent().getParent();
         int[] w = { 822 }; for (int k = 0; k < 2; k++) {
-            if (k == 1) { desc(r, "Open Rahul").performClick(); desc(r, "Open Abhay Thakur").performClick(); idle(3); }
             col.measure(View.MeasureSpec.makeMeasureSpec(w[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, w[0], col.getMeasuredHeight(), out + (k == 0 ? "/n2.png" : "/n3.png"));
         }
-        desc(r, "Close Rahul").performClick(); desc(r, "Close Abhay Thakur").performClick();
         find(r, "Month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
     }
 
