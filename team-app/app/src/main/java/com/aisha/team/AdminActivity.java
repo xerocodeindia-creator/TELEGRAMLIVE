@@ -555,31 +555,38 @@ public class AdminActivity extends Activity {
         if (ma == null) return;
         headExcel("Trade message", "Trade message Excel", v -> Glass.excel(this, "Trade message Excel", "&key=msg:sent&title=" + Api.enc("Trade message")));
         LinearLayout c = glassCard();
+        LinearLayout h = new LinearLayout(this);
+        h.setPadding(0, 0, 0, dp(8));
+        h.addView(Ui.text(this, "App", 13, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 1.5f));
+        for (String t : new String[]{ "Sent", "Replied", "Not int" }) h.addView(mid(t, 13, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, t.equals("Replied") ? 1.45f : 0.85f));
+        c.addView(h);
         for (java.util.Iterator<String> it = ma.keys(); it.hasNext(); ) {
             String a = it.next(), name = a.equals("5paisa") ? "5paisa" : a.isEmpty() ? "Other" : a.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + a.substring(1);
             JSONObject o = ma.optJSONObject(a);
-            int sent = o.optInt("sent"), rep = o.optInt("replied"), no = o.optInt("notInt");
-            if (c.getChildCount() > 0) line(c, 1, Glass.LINE);
-            LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(c.getChildCount() > 0 ? 9 : 0), 0, dp(3));
-            r.addView(Glass.badge(this, a, name, 26));
-            TextView t = Ui.text(this, name, 16, Glass.INK, true); t.setSingleLine(true); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-            count(r, "Sent", num(sent), 19, Glass.INK, "msg:sent:" + a, name + ": messages sent", sent);
+            line(c, 1, Glass.LINE);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout n = new LinearLayout(this); n.setGravity(Gravity.CENTER_VERTICAL);
+            n.addView(Glass.badge(this, a, name, 24));
+            TextView t = Ui.text(this, name, 15, Glass.INK, true); t.setSingleLine(true); n.addView(t);
+            r.addView(n, new LinearLayout.LayoutParams(0, -2, 1.5f));
+            String[][] k = { { "sent", "messages sent" }, { "replied", "replied" }, { "notInt", "not interested" } };
+            int[] col = { Glass.INK, DONE, NOT };
+            for (int i = 0; i < 3; i++) {
+                int v = o.optInt(k[i][0]); String key = "msg:" + k[i][0] + ":" + a, title = name + ": " + k[i][1];
+                TextView x = mid(num(v), 18, v == 0 ? 0xFF5E6C8A : col[i], true);
+                if (i == 1 && o.optInt("sent") > 0) { // v8.0: how many of the sent ones replied
+                    android.text.SpannableString q = new android.text.SpannableString(num(v) + " (" + percent(v, o.optInt("sent")) + ")");
+                    q.setSpan(new android.text.style.RelativeSizeSpan(.78f), num(v).length(), q.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); x.setText(q);
+                } x.setPadding(0, dp(9), 0, dp(8));
+                x.setOnClickListener(y -> showList(key, title, v));
+                r.addView(x, new LinearLayout.LayoutParams(0, -2, i == 1 ? 1.45f : 0.85f));
+            }
             c.addView(r);
-            c.addView(new Glass.Bar(this, sent > 0 ? rep / (float) sent : 0, DONE, 0x1AFFFFFF), new LinearLayout.LayoutParams(-1, dp(7)));
-            LinearLayout x = new LinearLayout(this); x.setGravity(Gravity.CENTER_VERTICAL); x.setPadding(0, dp(3), 0, dp(5));
-            count(x, "Replied", num(rep) + (sent > 0 ? " (" + percent(rep, sent) + ")" : ""), 16, rep == 0 ? 0xFF7D8BAC : DONE, "msg:replied:" + a, name + ": replied", rep);
-            x.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-            count(x, "Not interested", num(no), 16, no == 0 ? 0xFF7D8BAC : NOT, "msg:notInt:" + a, name + ": not interested", no);
-            c.addView(x);
         }
     }
     /** 452 of 823 = 55%. Never 100% while one is missing, never 0% when somebody did. */
     static String percent(int part, int all) { if (all <= 0) return "0%"; int p = Math.round(part * 100f / all); return (part > 0 && p == 0 ? "<1" : part < all && p == 100 ? "99" : String.valueOf(p)) + "%"; }
-    private void count(LinearLayout r, String label, String value, float size, int color, String key, String title, int n) {
-        TextView l = Ui.text(this, label, 13, Glass.INK2, false); l.setSingleLine(true); l.setPadding(0, 0, dp(6), 0); r.addView(l);
-        TextView v = Ui.text(this, value, size, color, true); v.setSingleLine(true); v.setPadding(0, dp(5), 0, dp(4)); r.addView(v);
-        v.setOnClickListener(q -> showList(key, title, n)); l.setOnClickListener(q -> showList(key, title, n));
-    }
 
     /** v7.3 (27 Dec 2026): the eight buttons in one card, sorted by what they are about. */
     private void quick(JSONObject j) {
@@ -937,17 +944,25 @@ public class AdminActivity extends Activity {
 
     // ---------- members ----------
 
-    /** Drawn in MemberCard. */
+    /** v7.3: drawn in MemberCard. Small at first; a tap opens the whole card, one more tap makes it small again. */
     private void memberCard(JSONObject m, int rank) { body.addView(member(m, rank), below(9)); }
     private LinearLayout.LayoutParams below(int gap) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(gap); return lp; }
     private View member(JSONObject m, int rank) {
-        String name = m.optString("name"); JSONObject on = agentsNow == null ? null : agentsNow.optJSONObject(Fx.key(name));
-        return MemberCard.make(this, m, rank, on, this::showList, what -> {
+        String name = m.optString("name"); View[] me = new View[1];
+        me[0] = MemberCard.make(this, m, rank, range.equals("today"), agentsNow == null ? null : agentsNow.optJSONObject(Fx.key(name)), this::showList, what -> {
             if (what.equals("Chats")) { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name)); Fx.in(this); }
             else if (what.equals("Transfer")) team("transfer", name);
             else if (what.equals("Excel")) excelPage(now, name);
-            else if (what.equals("Message")) Tell.open(this, name, on != null && on.optBoolean("online"));
+            else if (what.equals("Praise")) praise(name);
+            else if (what.equals("toggle")) { MemberCard.toggle(name); int at = body.indexOfChild(me[0]); if (at < 0) return; body.removeViewAt(at); body.addView(member(m, rank), at, below(9)); }
             else memberDialog(m);
+        });
+        return me[0];
+    }
+    private void praise(String name) {
+        Api.post(this, "/api/admin/praise", json("name", name), new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (!isFinishing()) Toast.makeText(AdminActivity.this, "Praise sent to " + name + " ✓", Toast.LENGTH_SHORT).show(); }
+            public void fail(Exception e) { if (!isFinishing()) Toast.makeText(AdminActivity.this, "Not sent: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
         });
     }
     private LinearLayout.LayoutParams third(int left) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.leftMargin = dp(left); return lp; }
@@ -1111,12 +1126,10 @@ public class AdminActivity extends Activity {
         int open = m.optInt("openAll", m.optInt("assigned")); // every open user of his: that is what Give / Take back changes
         if (Ui.G) {
             new AlertDialog.Builder(this).setTitle(name + " · " + open + " open users")
-                .setItems(new String[]{ "View chats", "Transfer chats", "Change daily target (now " + m.optInt("target") + ")", "Funds sent (" + sum(m, "payment") + ")", "Not interested (" + sum(m, "notInt") + ")", "Take back all open users" }, (d, w) -> {
+                .setItems(new String[]{ "View chats", "Transfer chats", "Change daily target (now " + m.optInt("target") + ")", "Take back all open users" }, (d, w) -> {
                     if (w == 0) startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true).putExtra("asMember", name));
                     else if (w == 1) team("transfer", name);
                     else if (w == 2) targetDialog(name, m.optInt("target"));
-                    else if (w == 3) showList("member:" + name + ":payment", name + ": funds sent", sum(m, "payment"));
-                    else if (w == 4) showList("member:" + name + ":notInt", name + ": not interested", sum(m, "notInt"));
                     else new AlertDialog.Builder(this).setMessage("Take back " + open + " open users from " + name + "? Then all members can see them.").setNegativeButton("No", null)
                         .setPositiveButton("Yes, take back", (d2, w2) -> assign(json("clear", true, "members", new JSONArray().put(name)))).show();
                 }).show();

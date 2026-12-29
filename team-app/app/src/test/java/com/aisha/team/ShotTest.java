@@ -41,7 +41,7 @@ public class ShotTest {
     private static void idle(int n) throws Exception { for (int i = 0; i < n; i++) { Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(40); } }
 
     private static void login(FakeServer server, Context ctx) {
-        Api.BASE = server.base(); Api.clearSession(ctx); Layers.forget();
+        Api.BASE = server.base(); Api.clearSession(ctx); MemberCard.forget(); Layers.forget();
         ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().clear().putString("cookie", FakeServer.TOKEN).putInt("auth_v", 2).putString("role", "master").putString("member", "Ashish").apply();
     }
     private static Intent next(android.app.Activity a) { Intent i = Shadows.shadowOf(a).getNextStartedActivity(); while (i != null && i.getComponent() == null) i = Shadows.shadowOf(a).getNextStartedActivity(); return i; }
@@ -55,10 +55,11 @@ public class ShotTest {
         org.robolectric.android.controller.ActivityController<AdminActivity> ac = Robolectric.buildActivity(AdminActivity.class).setup();
         AdminActivity a = ac.get(); View r = a.getWindow().getDecorView(); idle(30);
         assertEquals("one request brings all four ranges", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
-        for (String t : new String[]{ "Account open", " / 700", "Yesterday till now", "407", "Expected by 12 AM", "790", "Last hour", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Chats", "Team", "Time", "Money", "Transfer", "Messages", "Online / Offline", "Team IDs", "Duty", "Breaks", "Wallet", "Earnings", "Leaderboard", "Give users", "●  LIVE", "Team total", "All Angel", "All Choice", "Angel + Choice", "Message" }) assertNotNull(t, find(r, t));
+        for (String t : new String[]{ "Account open", " / 700", "Yesterday till now", "407", "Expected by 12 AM", "790", "Last hour", "Upstox", "New leads", "Number given", "Opened a/c", "Trade message", "5paisa", "Chats", "Team", "Time", "Money", "Transfer", "Messages", "Online / Offline", "Team IDs", "Duty", "Breaks", "Wallet", "Earnings", "Leaderboard", "Give users", "●  LIVE", "Team total", "All Angel", "All Choice", "Angel + Choice", "33 (42%)", "21 (39%)", "8 (40%)", "Open  ⌄", "₹40 low", "Reply 24 min" }) assertNotNull(t, find(r, t));
         assertNull("removed", find(r, "Accounts by task")); assertNull(find(r, "Excel report")); assertNull("only live apps", find(r, "Bajaj"));
         assertNotNull(desc(r, "Graph: 17 accounts, Angel 5, Choice 12")); assertNotNull(desc(r, "7 users wait for Rahul"));
-        for (String t : new String[]{ "Other", "Praise", "Open  ⌄", "Target and more", "\uD83D\uDD25 HOT", "Agents" }) assertNull("v8.0 removed: " + t, find(r, t));
+        assertNotNull(find(r, "\uD83D\uDD25 HOT")); assertEquals("small cards first", 0, count(r, "Funds"));
+        for (String t : new String[]{ "Other", "Agents" }) assertNull("v8.0 removed: " + t, find(r, t));
         idle(40); assertEquals("water and clock do not ask the server", 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         // Ashu 30 + 20 = 50 trades is first, Rahul 7 + 21 = 28.
         java.util.List<String> texts = new java.util.ArrayList<>(); for (TextView t : tv(r)) texts.add(t.getText().toString());
@@ -70,24 +71,28 @@ public class ShotTest {
             col.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             v0(r, 720, col.getMeasuredHeight(), out + "/admin_full.png");
         }
-        // v8.0: always the same card; everybody together under the leaderboard
-        assertNotNull(desc(r, "Rahul: 7 Angel trades")); assertNotNull(desc(r, "Rahul: 21 Choice trades")); assertNotNull(desc(r, "Rahul: 0 5paisa trades"));
+        // a tap opens the whole card, the others stay small
+        assertNotNull(desc(r, "Trades of today: 2"));
+        // v8.0: everybody together under the leaderboard
         assertNotNull(desc(r, "All Angel 37")); assertNotNull(desc(r, "All Choice 41")); assertNotNull(desc(r, "Angel + Choice 78"));
         java.util.List<String> tt = new java.util.ArrayList<>(); for (TextView t : tv(desc(r, "Team total"))) tt.add(t.getText().toString()); assertEquals("[Team total, 37, 41, 0, 78]", tt.toString());
         assertEquals("55%", AdminActivity.percent(452, 823)); assertEquals("0%", AdminActivity.percent(0, 0)); assertEquals("<1%", AdminActivity.percent(1, 900)); assertEquals("99%", AdminActivity.percent(999, 1000)); assertEquals("100%", AdminActivity.percent(5, 5));
-        desc(r, "Message to Rahul").performClick(); idle(2); View ms = sheet(); assertNotNull(find(ms, "Praise Rahul")); if (out != null) v0(ms, 822, 1300, out + "/tell.png");
-        desc(ms, "Send: " + Tell.PRAISE[1]).performClick(); idle(12); JSONObject pc = server.praiseCalls.get(0); assertEquals("Rahul", pc.getString("name")); assertEquals("praise", pc.getString("kind")); assertEquals(Tell.PRAISE[1], pc.getString("text"));
-        desc(r, "Message to Ashu").performClick(); idle(2); ms = sheet(); assertNotNull(find(ms, "Notify Ashu")); desc(ms, "Send my message").performClick(); idle(3); assertEquals("empty is not sent", 1, server.praiseCalls.size());
-        ((EditText) desc(ms, "Your own message")).setText(" Jaldi aao "); desc(ms, "Send my message").performClick(); idle(12); pc = server.praiseCalls.get(1); assertEquals("notify", pc.getString("kind")); assertEquals("Jaldi aao", pc.getString("text"));
+        desc(r, "Open Rahul").performClick(); idle(2); assertEquals(1, count(r, "Funds")); assertNotNull(find(r, "By ")); assertNotNull(desc(r, "Reply 6 min")); assertNotNull(desc(r, "Wallet ₹620"));
+        desc(r, "Open Ashu").performClick(); idle(2);
+        assertTrue(count(r, "Funds") == 2 && count(r, "Done") == 2);
+        desc(r, "Praise Rahul").performClick(); idle(12); assertEquals("Rahul", server.praiseCalls.get(0).getString("name"));
         desc(r, "More for Rahul").performClick(); idle(2); assertNotNull(dialog()); dialog().dismiss();
         texts.clear(); for (TextView t : tv(r)) texts.add(t.getText().toString());
+        // v7.3 member card: target meter, yesterday, rank, online, money, 5paisa by its own name.
+        for (String t : new String[]{ "40%", "3 to go", "trades", "Given", "Replied" }) assertNotNull(t, find(r, t));
         assertNotNull(desc(r, "Ashu rank 1")); assertNotNull(desc(r, "Rahul rank 2")); assertNotNull(desc(r, "Rahul is online")); assertNotNull(desc(r, "Ashu is offline"));
+        assertTrue(texts.toString(), texts.contains("2 of 5  ▲2")); assertTrue(texts.contains("1 trade  ▼2"));
         for (TextView t : tv(r)) if (t.getText().toString().equals("50") && t.hasOnClickListeners()) { t.performClick(); break; }
         Intent li = next(a); assertEquals("member:Ashu:done", li.getStringExtra("key")); assertEquals("range=today", li.getStringExtra("query"));
         // The page dates move everything; a list opened then has the same dates.
         find(r, "Yesterday").performClick(); idle(3);
         assertNull("only today has a forecast", find(r, "Expected by"));
-        desc(r, "Rahul: 93 Choice trades").performClick();
+        find(r, "93").performClick();
         li = next(a); assertEquals("range=yesterday", li.getStringExtra("query")); assertEquals("member:Rahul:done:=choice", li.getStringExtra("key"));
         find(r, "78").performClick(); assertEquals("msg:sent:angel", next(a).getStringExtra("key"));
         find(r, "Today").performClick(); idle(3);
@@ -238,9 +243,11 @@ public class ShotTest {
         AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); View r = a.getWindow().getDecorView(); idle(90);
         v0(r, 822, 1828, out + "/n1.png");
         View col = (View) find(r, "Hi, ").getParent().getParent().getParent();
-        int[] w = { 822 }; for (int k = 0; k < 1; k++) {
+        int[] w = { 822 }; for (int k = 0; k < 2; k++) {
+            if (k == 1) { desc(r, "Open Rahul").performClick(); desc(r, "Open Abhay Thakur").performClick(); idle(3); }
             col.measure(View.MeasureSpec.makeMeasureSpec(w[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, w[0], col.getMeasuredHeight(), out + (k == 0 ? "/n2.png" : "/n3.png"));
         }
+        desc(r, "Close Rahul").performClick(); desc(r, "Close Abhay Thakur").performClick();
         find(r, "Month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
     }
 
@@ -409,7 +416,8 @@ public class ShotTest {
         View r = more(ctx, "compare"); assertNotNull(find(r, "488")); assertNotNull(find(r, "1,932 new leads, 227 of them opened an account (12%)")); if (out != null) v0(r, 720, 1500, out + "/compare.png");
         r = more(ctx, "agents"); assertNotNull(find(r, "Offline shows after 2 minutes away")); assertNotNull(find(r, "Online now")); assertNotNull(find(r, "Offline")); assertNotNull(find(r, "2h 14m today")); assertNotNull(find(r, "ID off")); assertNull("an ID that is off gets no message", desc(r, "Notify Ansh")); assertNotNull(find(r, "Last login"));
         assertNotNull(desc(r, "Times of Rahul")); assertNotNull(desc(r, "Refresh")); if (out != null) v0(r, 822, 1500, out + "/agents.png");
-        assertNotNull(desc(r, "Praise Rahul")); desc(r, "Notify Abhay Thakur").performClick(); idle(2); desc(sheet(), "Send: " + Tell.NOTIFY[0]).performClick(); idle(12); assertEquals("notify", server.praiseCalls.get(server.praiseCalls.size() - 1).getString("kind"));
+        assertNotNull(desc(r, "Praise Rahul")); desc(r, "Praise Rahul").performClick(); idle(2); desc(sheet(), "Send my message").performClick(); idle(3); assertEquals("empty is not sent", 0, server.praiseCalls.size()); ((EditText) desc(sheet(), "Your own message")).setText(" Bahut badhiya "); desc(sheet(), "Send my message").performClick(); idle(12); assertEquals("praise", server.praiseCalls.get(0).getString("kind")); assertEquals("Bahut badhiya", server.praiseCalls.get(0).getString("text"));
+        desc(r, "Notify Abhay Thakur").performClick(); idle(2); desc(sheet(), "Send: " + Tell.NOTIFY[0]).performClick(); idle(12); assertEquals("notify", server.praiseCalls.get(server.praiseCalls.size() - 1).getString("kind"));
         find(r, "Offline 3").performClick(); assertNull(desc(r, "Praise Rahul")); assertNotNull(desc(r, "Notify Saniya")); find(r, "Online 1").performClick(); assertNotNull(desc(r, "Praise Rahul")); assertNull(desc(r, "Notify Saniya"));
         assertEquals("1h 5m", MoreActivity.span(65));
         if (out != null) { ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putString("role", "").apply(); v0(Robolectric.buildActivity(LoginActivity.class).setup().get().getWindow().getDecorView(), 720, 1280, out + "/login.png"); login(server, ctx); }
