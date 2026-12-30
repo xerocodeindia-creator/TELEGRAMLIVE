@@ -2,7 +2,7 @@ import { istDay } from "@/lib/admin-data";
 import { IS_AISHA } from "@/lib/brand";
 import { findByColumn, readRows, sendTelegram, upsertByClientId } from "@/lib/n8n";
 import { allowedTill, listBreaks } from "@/lib/breaks";
-import { getDuty, shift, works } from "@/lib/duty";
+import { workDay, shift, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
 import { pace } from "@/lib/pace";
 import { REVENUE_TABLE, loadGoal } from "@/lib/revenue";
@@ -62,7 +62,7 @@ async function run() {
   }
   // v6.2: an agent on duty who is away for more than 5 minutes (his own phone rings too; this also covers a phone that is switched off).
   if (k.set.agents) {
-    const d = await getDuty(), { start, end } = shift(d, now);
+    const d = await workDay(now), { start, end } = shift(d, now);
     if (now >= start && now < end) {
       const seen = await seenOf(), breaks = await listBreaks(now);
       for (const name of d.days[day] || []) {

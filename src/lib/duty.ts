@@ -1,7 +1,9 @@
 import { findByColumn, upsertByClientId } from "@/lib/n8n";
-import { awayRule, breakOf } from "@/lib/breaks";
+import { listAccounts } from "@/lib/accounts";
+import { awayMode, breakOf } from "@/lib/breaks";
 import { REVENUE_TABLE } from "@/lib/revenue";
 import { seenOf } from "@/lib/seen";
+import { isTraining } from "@/lib/training-name";
 
 // Ashish Team v6.2 (25 Dec 2026): who works on which day. On such a day the agent's phone rings at the start until he is in the app,
 // and again when the app is away for more than 5 minutes, until the end. Taking him off the day (day off) stops it.
@@ -33,9 +35,17 @@ export async function dropFromDuty(name: string, by: string) {
   await saveDuty({ ...d, days: Object.fromEntries(Object.entries(d.days).map(([day, l]) => [day, l.filter(x => x.toLowerCase() !== k)])) }, by);
 }
 export const works = (d: Duty, day: string, name: string) => (d.days[day] || []).some(x => x.toLowerCase() === name.trim().toLowerCase());
+/** 30 Dec 2026: nobody keeps a duty list any more. On a day without one the rule for going offline counts from 10:00 to 15:30 (the hours in
+ *  which trades are done) for every agent who was in the app since 9:30 that day. Who did not come at all has a free day: no alarm, no fine. */
+export async function workDay(now = Date.now()): Promise<Duty> {
+  const d = await getDuty(), day = dayKey(now);
+  if (d.days[day]?.length || (await awayMode(now)) === "off") return d;
+  const hours = { from: "10:00", to: "15:30" }, came = shift({ from: "09:30", to: "15:30" }, now).start, [seen, accounts] = await Promise.all([seenOf(), listAccounts()]);
+  return { ...hours, days: { ...d.days, [day]: accounts.filter(a => a.active && !isTraining(a.name) && (seen.get(a.name.toLowerCase())?.last || 0) >= came).map(a => a.name) } };
+}
 /** What one agent's phone needs: today and tomorrow. */
 export async function dutyFor(name: string, now = Date.now()) {
-  const [d, br, rule] = await Promise.all([getDuty(), breakOf(name, now), awayRule(now)]), a = dayKey(now), b = dayKey(now + DAY);
+  const rule = (await awayMode(now)) === "on", [d, br] = await Promise.all([rule ? workDay(now) : getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
   let brk = br ? { status: br.status as string, mins: br.mins, asked: br.asked, until: br.until } : null;
   // Rule off: once he was in the app today his phone does not ring again. The phone counts an "ended" break as being there until its time,
   // so it gets one until the end of the work (no app update needed). Asking for a break and its answer show as before.

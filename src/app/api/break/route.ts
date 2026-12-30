@@ -4,7 +4,7 @@ import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { raise } from "@/lib/alerts";
 import { IS_AISHA } from "@/lib/brand";
 import { askBreak, breakOf, endBreak } from "@/lib/breaks";
-import { dayKey, dutyFor, getDuty, shift, works } from "@/lib/duty";
+import { dayKey, dutyFor, shift, workDay, works } from "@/lib/duty";
 import { waitUntil } from "@vercel/functions";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   try {
     if (b.end === true) await endBreak(s.name, now);
     else {
-      const mins = Math.round(Number(b.mins)), d = await getDuty(), t = shift(d, now), old = await breakOf(s.name, now);
+      const mins = Math.round(Number(b.mins)), d = await workDay(now), t = shift(d, now), old = await breakOf(s.name, now);
       if (!(mins >= 5 && mins <= 480)) return jsonError("Choose 5 minutes to 8 hours");
       if (!works(d, dayKey(now), s.name) || now >= t.end) return jsonError("You are not on duty now, no permission is needed");
       if (old?.status === "pending") return jsonError("You have already asked. Wait for the answer", 409);

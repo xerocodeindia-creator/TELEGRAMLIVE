@@ -3,11 +3,10 @@ import { IS_AISHA } from "@/lib/brand";
 import { listAccounts } from "@/lib/accounts";
 import { patchAssigned } from "@/lib/admin-data";
 import { raise } from "@/lib/alerts";
-import { isTraining } from "@/lib/training-name";
 import { noteMoved } from "@/lib/assign-patch";
 import { COVER, allowedTill, awayMode, awaysOf, closeAway, dropAway, listBreaks, openAway } from "@/lib/breaks";
 import { sharedUsers, type SharedUser } from "@/lib/chat-share";
-import { dayKey, getDuty, shift, works } from "@/lib/duty";
+import { dayKey, shift, workDay, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
 import { listMembers, ownerOf } from "@/lib/team";
 import { logTransfers } from "@/lib/transfer-log";
@@ -57,13 +56,8 @@ export async function cover(now = Date.now()) {
   try { await run(now); } finally { g.__coverRun = false; }
 }
 async function run(now: number) {
-  const d = await getDuty(), day = dayKey(now); let { start, end } = shift(d, now), names = d.days[day] || [];
+  const d = await workDay(now), day = dayKey(now), { start, end } = shift(d, now), names = d.days[day] || [];
   const mode = await awayMode(now), rule = mode === "on"; // off = only accepted breaks move chats; chats = being gone moves them too, but nothing is written down against him
-  // No duty list is kept for the day: with "chats" every agent counts, 10:00 - 15:30 (the hours in which trades are done).
-  if (mode === "chats" && !names.length) {
-    ({ start, end } = shift({ from: "10:00", to: "15:30" }, now));
-    if (now >= start && now < end) names = (await listAccounts()).filter(a => a.active && !isTraining(a.name)).map(a => a.name);
-  }
   let known = (await awaysOf(day)).filter(a => a.status === "away");
   if (!rule && known.length) { for (const a of known) await dropAway(a.id); known = []; }
   if (now < start || (!names.length && !known.length)) return;
