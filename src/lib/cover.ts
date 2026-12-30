@@ -3,8 +3,9 @@ import { IS_AISHA } from "@/lib/brand";
 import { listAccounts } from "@/lib/accounts";
 import { patchAssigned } from "@/lib/admin-data";
 import { raise } from "@/lib/alerts";
+import { isTraining } from "@/lib/training-name";
 import { noteMoved } from "@/lib/assign-patch";
-import { COVER, allowedTill, awayRule, awaysOf, closeAway, dropAway, listBreaks, openAway } from "@/lib/breaks";
+import { COVER, allowedTill, awayMode, awaysOf, closeAway, dropAway, listBreaks, openAway } from "@/lib/breaks";
 import { sharedUsers, type SharedUser } from "@/lib/chat-share";
 import { dayKey, getDuty, shift, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
@@ -56,8 +57,13 @@ export async function cover(now = Date.now()) {
   try { await run(now); } finally { g.__coverRun = false; }
 }
 async function run(now: number) {
-  const d = await getDuty(), day = dayKey(now), { start, end } = shift(d, now), names = d.days[day] || [];
-  const rule = await awayRule(now); // 28 Dec 2026: off = nobody is counted as away without asking; only accepted breaks move chats
+  const d = await getDuty(), day = dayKey(now); let { start, end } = shift(d, now), names = d.days[day] || [];
+  const mode = await awayMode(now), rule = mode === "on"; // off = only accepted breaks move chats; chats = being gone moves them too, but nothing is written down against him
+  // No duty list is kept for the day: with "chats" every agent counts, 10:00 - 15:30 (the hours in which trades are done).
+  if (mode === "chats" && !names.length) {
+    ({ start, end } = shift({ from: "10:00", to: "15:30" }, now));
+    if (now >= start && now < end) names = (await listAccounts()).filter(a => a.active && !isTraining(a.name)).map(a => a.name);
+  }
   let known = (await awaysOf(day)).filter(a => a.status === "away");
   if (!rule && known.length) { for (const a of known) await dropAway(a.id); known = []; }
   if (now < start || (!names.length && !known.length)) return;
@@ -78,8 +84,8 @@ async function run(now: number) {
   for (const name of names) {
     const last = seen.get(name.toLowerCase())?.last || 0, allowed = allowedTill(breaks, name);
     const w = where({ online: on(name), last, start, allowed, boot: g.__coverBoot || 0, known: still.some(a => same(a.name, name)) }, now);
-    if (w === "away" && !rule) continue;
-    if (w === "away") await openAway(name, Math.max(last, start, allowed), now);
+    if (w === "away" && mode === "off") continue;
+    if (w === "away" && rule) await openAway(name, Math.max(last, start, allowed), now);
     if (w === "away" || w === "break") gone.push({ name, why: w });
   }
   if (!gone.length) return;
@@ -95,7 +101,7 @@ async function run(now: number) {
     const w = await walletOf(m.name);
     helpers.push({ name: m.name, room: hasRoom(await upi(m.name, now)), wallet: w.active, balance: w.balance, pending: open.filter(u => same(u.assignedTo, m.name)).length });
   }
-  if (!helpers.length) { await raise(`nobody:${day}:${Math.floor(now / 900000)}`, "No agent is online", `${todo.length} ${todo.length === 1 ? "user is" : "users are"} waiting for a reply.`); return; }
+  if (!helpers.length) { await raise(`nobody:${day}:${Math.floor(now / 900000)}`, "No agent is online", `${todo.length} ${todo.length === 1 ? "user is" : "users are"} waiting for a reply.`, mode !== "chats"); return; }
 
   // 3. one by one, oldest first; the table is asked again before each, in case somebody changed it meanwhile
   const { tables } = n8nConfig(), done: { id: string; name: string; from: string; to: string; why: string }[] = [];

@@ -66,13 +66,18 @@ export async function endBreak(name: string, now = Date.now()) {
 
 // 28 Dec 2026, the admin: "ye off kar do" — no alarm after 5 minutes, no chats moved after 7, no warning and no fine for being away without
 // asking. The start-of-day alarm and the accepted breaks stay. A settings row client_id = away_rule, value = on brings it back (within a minute).
-const r = globalThis as unknown as { __awayRule?: { at: number; on: boolean } };
-export async function awayRule(now = Date.now()): Promise<boolean> {
-  if (r.__awayRule && Math.abs(now - r.__awayRule.at) < MIN) return r.__awayRule.on;
-  const on = await findByColumn(REVENUE_TABLE, "client_id", "away_rule").then(x => String(x?.value || "").trim().toLowerCase() === "on").catch(() => r.__awayRule?.on ?? false);
-  r.__awayRule = { at: now, on };
-  return on;
+// 30 Dec 2026, the admin: "on kar do ye" for the chats only. value = chats: after 7 minutes his waiting chats of today go to an agent who is
+// online, and still no alarm, no warning, no fine.
+type AwayMode = "on" | "chats" | "off";
+const r = globalThis as unknown as { __awayRule?: { at: number; mode: AwayMode } };
+export async function awayMode(now = Date.now()): Promise<AwayMode> {
+  if (r.__awayRule && Math.abs(now - r.__awayRule.at) < MIN) return r.__awayRule.mode;
+  const mode = await findByColumn(REVENUE_TABLE, "client_id", "away_rule").then((x): AwayMode => { const v = String(x?.value || "").trim().toLowerCase(); return v === "on" || v === "chats" ? v : "off"; }).catch(() => r.__awayRule?.mode ?? "off");
+  r.__awayRule = { at: now, mode };
+  return mode;
 }
+/** The full rule: alarm, warning and fine. */
+export const awayRule = async (now = Date.now()) => (await awayMode(now)) === "on";
 
 export async function awaysOf(day: string) { return (await state()).aways.filter(a => a.day === day); }
 export async function recentAways(n = 60) { return (await state()).aways.slice(-n).reverse(); }
