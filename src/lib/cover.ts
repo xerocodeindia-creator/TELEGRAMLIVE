@@ -11,6 +11,7 @@ import { isOnline, seenOf } from "@/lib/seen";
 import { listMembers, ownerOf } from "@/lib/team";
 import { logTransfers } from "@/lib/transfer-log";
 import { hasRoom, upi } from "@/lib/pay-help";
+import { parseTrades } from "@/lib/trade-apps";
 import { payRates, walletOf } from "@/lib/wallet";
 
 // Ashish Team v6.8 (26 Dec 2026): no user waits for an agent who is not there. While an agent is on an accepted break, or gone for 7 minutes
@@ -48,7 +49,8 @@ export function needOf(u: SharedUser, rates: Record<string, number>) {
   const l = Object.entries(u.trades || {}).filter(([, s]) => s === "pending").map(([a]) => rates[a] || 0).filter(Boolean);
   return l.length ? Math.max(...l) : Math.min(...Object.values(rates).concat(5000)) % 5000;
 }
-export const waiting = (u: SharedUser, dayStart: number) => !!u.bonus && (u.tradeStatus === "" || u.tradeStatus === "payment_sent") && u.unread > 0 && u.lastTime >= dayStart;
+/** 1 Jan 2027, the admin: only Activate moves. Who sent money to a user keeps him, also when it was sent for one app only. */
+export const waiting = (u: SharedUser, dayStart: number) => !!u.bonus && u.tradeStatus === "" && !Object.values(u.trades || {}).includes("payment_sent") && u.unread > 0 && u.lastTime >= dayStart;
 
 export async function cover(now = Date.now()) {
   if (IS_AISHA || g.__coverRun) return;
@@ -104,7 +106,7 @@ async function run(now: number) {
     if (on(from.name) && from.why === "away") continue; // he came back this second
     try {
       const row = await findByColumn(tables.clients, "client_id", u.id);
-      if (!row || !same(ownerOf(row), from.name) || !["", "payment_sent"].includes(String(row.trade_status || ""))) continue;
+      if (!row || !same(ownerOf(row), from.name) || String(row.trade_status || "") || Object.values(parseTrades(row.trade_apps)).includes("payment_sent")) continue;
       await upsertByClientId(tables.clients, u.id, { assigned_to: h.name });
       noteMoved([u.id], h.name); patchAssigned(new Map([[u.id, h.name]])); h.pending++;
       done.push({ id: u.id, name: u.name || u.id, from: from.name, to: h.name, why: from.why });
