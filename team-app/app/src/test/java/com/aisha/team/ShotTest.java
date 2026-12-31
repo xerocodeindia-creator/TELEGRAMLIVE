@@ -98,7 +98,7 @@ public class ShotTest {
         desc(r, "Agent wallet").performClick(); assertEquals("wallet", next(a).getStringExtra("mode")); desc(r, "Duty & alarm").performClick(); assertEquals("duty", next(a).getStringExtra("mode"));
         desc(r, "Online / Offline").performClick(); assertEquals("agents", next(a).getStringExtra("mode"));
         desc(r, "My photo").performClick(); assertEquals("profile", next(a).getStringExtra("mode"));
-        desc(r, "Transfer chats").performClick(); idle(2); dialog().getListView().performItemClick(null, 2, 2); idle(2); assertEquals("history", next(a).getStringExtra("mode"));
+        desc(r, "Transfer chats").performClick(); idle(2); dialog().getListView().performItemClick(null, 2, 2); idle(2); assertEquals("moves", next(a).getStringExtra("mode")); desc(r, "Transfer chats").performClick(); idle(2); dialog().getListView().performItemClick(null, 3, 3); idle(2); assertEquals("history", next(a).getStringExtra("mode"));
         int asked = (int) server.log.stream().filter(x -> x.contains("/api/admin/stats")).count();
         desc(r, "Refresh").performClick(); idle(15); assertEquals(asked + 1, server.log.stream().filter(x -> x.contains("/api/admin/stats")).count());
         desc(r, "Chats of Rahul").performClick(); li = next(a); assertEquals(ListActivity.class.getName(), li.getComponent().getClassName()); assertEquals("Rahul", li.getStringExtra("asMember"));
