@@ -244,7 +244,7 @@ public class ShotTest {
         int[] w = { 822 }; for (int k = 0; k < 2; k++) {
             col.measure(View.MeasureSpec.makeMeasureSpec(w[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, w[0], col.getMeasuredHeight(), out + (k == 0 ? "/n2.png" : "/n3.png"));
         }
-        find(r, "This month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
+        desc(r, "Month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
     }
 
     /** v8.6: the dates over the leaderboard and over the page are one choice. */
@@ -260,13 +260,18 @@ public class ShotTest {
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx); server.goal = 1000; server.big = true;
         AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); View r = a.getWindow().getDecorView(); idle(90);
         bothOn(r, "Today");
-        for (String s : new String[]{ "Yesterday", "Last 7 days", "This month", "Today" }) { desc(r, "Leaderboard " + s).performClick(); idle(25); bothOn(r, s); }
+        for (String s : new String[]{ "Yesterday", "7 days", "Month", "Today" }) { desc(r, "Leaderboard " + s).performClick(); idle(25); bothOn(r, s); }
         desc(r, "Yesterday").performClick(); idle(25); bothOn(r, "Yesterday");
         String[] lm = AdminActivity.lastMonth(System.currentTimeMillis()); server.log.clear();
         desc(r, "Leaderboard Last month").performClick(); idle(40); bothOn(r, "Last month");
         boolean asked = false; synchronized (server.log) { for (String x : server.log) if (x.contains("/api/admin/stats?range=custom&from=" + lm[0] + "&to=" + lm[1])) asked = true; }
         assertTrue("last month is asked with its dates " + server.log, asked);
         if (out != null) { View col = (View) find(r, "Hi, ").getParent().getParent().getParent(); for (int i = 0; i < 2; i++) { col.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, 822, col.getMeasuredHeight(), out + "/v86_home.png"); } }
+        for (int w : new int[]{ 720, 822 }) { // one line, every word whole, also on a narrow phone
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); org.robolectric.RuntimeEnvironment.setQualifiers("w" + w / 2 + "dp-h800dp-xhdpi");
+            AdminActivity b = Robolectric.buildActivity(AdminActivity.class).setup().get(); View q = b.getWindow().getDecorView(); idle(60); v0(q, w, 1600, (out == null ? System.getProperty("java.io.tmpdir") : out) + "/v86_" + w + ".png");
+            int top = -1; for (String[] d : AdminActivity.DATES) { TextView t = (TextView) desc(q, d[1]); if (top < 0) top = t.getTop(); assertEquals("one line", top, t.getTop()); assertEquals(1, t.getLineCount()); assertTrue(d[1] + " fits at " + w + ": " + t.getPaint().measureText(d[1]) + " in " + t.getWidth(), t.getPaint().measureText(d[1]) + 6 <= t.getWidth()); }
+        }
         desc(r, "Leaderboard Customize").performClick(); idle(5); assertNotNull("asks the dates", org.robolectric.shadows.ShadowDialog.getLatestDialog()); bothOn(r, "Last month");
     }
 
