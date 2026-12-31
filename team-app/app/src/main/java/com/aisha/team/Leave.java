@@ -30,7 +30,7 @@ final class Leave {
             super(a); setOrientation(VERTICAL); LinearLayout r = null;
             for (int i = 0; i < names.length; i++) {
                 if (i % 3 == 0) { r = new LinearLayout(a); LayoutParams l = new LayoutParams(-1, -2); l.topMargin = dp(a, 7); addView(r, l); }
-                TextView t = Ui.text(a, names[i], 14, Glass.INK, true); t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); t.setPadding(dp(a, 6), dp(a, 11), dp(a, 6), dp(a, 10)); t.setContentDescription(where + names[i]);
+                TextView t = Ui.text(a, names[i], 13, Glass.INK, true); t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); t.setPadding(dp(a, 3), dp(a, 12), dp(a, 3), dp(a, 11)); t.setContentDescription(where + names[i]);
                 final int k = i; t.setOnClickListener(v -> { set(a, k); if (go != null) go.on(k); });
                 LayoutParams l = new LayoutParams(0, -2, 1); if (i % 3 > 0) l.leftMargin = dp(a, 7); r.addView(t, l); all.add(t);
             }
@@ -48,7 +48,7 @@ final class Leave {
         EditText e = new EditText(a); if (number) e.setInputType(InputType.TYPE_CLASS_NUMBER); e.setHint(hint); e.setHintTextColor(Skin.c(Glass.INK2)); e.setTextColor(Skin.c(Glass.INK)); e.setContentDescription(hint); return e;
     }
     private static TextView button(Activity a, String s, boolean main) {
-        TextView t = Ui.text(a, s, 15, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setPadding(dp(a, 8), dp(a, 13), dp(a, 8), dp(a, 12));
+        TextView t = Ui.text(a, s, 14, 0xFFFFFFFF, true); t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setPadding(dp(a, 3), dp(a, 13), dp(a, 3), dp(a, 12));
         t.setBackground(main ? Ui.round(0xFF2459E8, dp(a, 14)) : Ui.tile(a, 0xFF13203F, 0xFF27407A, 14)); t.setContentDescription(s); return t;
     }
     private static void row(Activity a, LinearLayout to, int top, View... v) {
