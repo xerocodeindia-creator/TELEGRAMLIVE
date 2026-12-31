@@ -641,6 +641,13 @@ public class MoreActivity extends Activity {
         LinearLayout tc = card(); tc.setOrientation(LinearLayout.HORIZONTAL); tc.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL); tx.addView(Ui.text(this, f + " – " + t, 18, Glass.INK, true)); tx.addView(Ui.text(this, "Duty time for all days", 12, Glass.INK2, false)); tc.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         TextView ed = Ui.text(this, "Edit", 14, Glass.SOFT, true); ed.setPadding(dp(14), dp(7), dp(14), dp(6)); ed.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); ed.setContentDescription("Edit time"); ed.setOnClickListener(v -> time("Start time", j.optString("from"), x -> time("End time", j.optString("to"), y -> Api.post(this, "/api/admin/duty", body("day", day, "from", x, "to", y), answer(this::showDuty))))); tc.addView(ed);
+        JSONObject sw = j.optJSONObject("switches");
+        if (isToday && sw != null) {
+            LinearLayout sc = card();
+            sc.addView(rule(sw, "alarm", "5 minute alarm", "The agent's phone rings when he is away for over 5 minutes"));
+            sc.addView(rule(sw, "fine", "Warning and fine", "For going offline without permission"));
+            sc.addView(rule(sw, "chats", "Move waiting chats", "After 7 minutes offline they go to an agent who is online"));
+        }
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); boolean duty = o.optBoolean("duty");
             LinearLayout c = card(); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL);
@@ -655,8 +662,28 @@ public class MoreActivity extends Activity {
             String no = duty ? ready(o.optString("phone")) : "";
             if (!no.isEmpty()) { TextView w = Ui.text(this, "⚠ " + no, 12, 0xFFFFD58A, false); w.setPadding(0, dp(9), 0, 0); c.addView(w); }
         }
-        TextView tip = Ui.text(this, "Switch on = on duty that day. At " + f + " the agent's phone rings until 3 easy sums are solved. It rings again if the app is closed or the internet is off for over 5 minutes.\n\nTo let an agent go offline, turn the switch off (day off). The alarm stops.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "Switch on = on duty that day. At " + f + " the agent's phone rings until 3 easy sums are solved. It rings again if the app is closed or the internet is off for over 5 minutes, while the 5 minute alarm is on.\n\nTo let an agent go offline, turn the switch off (day off). The alarm stops.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
+    /** v8.2: one of the three rules, for all agents. Turning it off asks for how long. */
+    private View rule(JSONObject sw, String key, String title, String what) {
+        JSONObject o = sw.optJSONObject(key); boolean on = o != null && o.optBoolean("on"); long until = o == null ? 0 : o.optLong("until");
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(7), 0, dp(7));
+        LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(0, 0, dp(8), 0);
+        x.addView(Ui.text(this, title, 15, Glass.INK, true)); x.addView(Ui.text(this, what, 12, Glass.INK2, false));
+        x.addView(Ui.text(this, on ? "On for all agents" : until > 0 ? "Off today, on again tomorrow" : "Off until you turn it on", 12, on ? 0xFF5BE3A8 : 0xFFFFD58A, false));
+        r.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch s = new Switch(this); s.setChecked(on); s.setContentDescription(title);
+        final boolean[] back = { false };
+        s.setOnCheckedChangeListener((v, now) -> {
+            if (back[0]) return;
+            if (now) { rule(key, true, false); return; }
+            Runnable undo = () -> { back[0] = true; s.setChecked(true); back[0] = false; };
+            new AlertDialog.Builder(this).setTitle("Turn off: " + title).setItems(new String[]{ "Only today", "Until I turn it on" }, (q, w) -> rule(key, false, w == 0))
+                .setNegativeButton("Cancel", (q, w) -> undo.run()).setOnCancelListener(q -> undo.run()).show();
+        });
+        r.addView(s); return r;
+    }
+    private void rule(String key, boolean on, boolean today) { Api.post(this, "/api/admin/duty", body("switch", key, "on", on, "today", today), answer(j -> { toast("Saved ✓"); showDuty(j); })); }
     private interface Time { void at(String hm); }
     private void time(String title, String now, Time done) {
         TimePickerDialog p = new TimePickerDialog(this, (v, h, m) -> done.at(String.format(java.util.Locale.US, "%02d:%02d", h, m)), Integer.parseInt(now.substring(0, 2)), Integer.parseInt(now.substring(3, 5)), false);

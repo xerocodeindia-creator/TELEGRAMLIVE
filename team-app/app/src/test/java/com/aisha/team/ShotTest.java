@@ -451,6 +451,12 @@ public class ShotTest {
         for (String t : new String[]{ "Ravi  ·  Choice", "Wallet balance now −₹50", "By app", "74 payments", "₹1,480", "Every payment" }) assertNotNull(t, find(r, t)); if (out != null) v0(r, 720, 1700, out + "/v81_walletof.png");
         r = more(ctx, "duty"); assertNotNull(find(r, "9:30 AM – 3:30 PM")); assertNotNull(find(r, "⚠ Not allowed on the phone yet: battery")); assertNotNull(find(r, "Day off")); if (out != null) v0(r, 720, 1500, out + "/duty.png");
         ((Switch) desc(r, "Duty Rahul")).setChecked(false); idle(15); assertFalse(server.adminDuty.get(0).getBoolean("on")); assertEquals("Rahul", server.adminDuty.get(0).getString("name"));
+        // v8.2: the three rules
+        server.adminDuty.clear(); r = more(ctx, "duty"); ((Switch) desc(r, "5 minute alarm")).setChecked(false); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick(); idle(5); assertTrue("cancel changes nothing", server.adminDuty.isEmpty() && ((Switch) desc(r, "5 minute alarm")).isChecked());
+        ((Switch) desc(r, "5 minute alarm")).setChecked(false); idle(3); if (out != null) v0(dialog().getWindow().getDecorView(), 720, 500, out + "/v82_off.png"); Shadows.shadowOf(dialog()).clickOnItem(0); idle(15);
+        assertEquals("alarm", server.adminDuty.get(0).getString("switch")); assertFalse(server.adminDuty.get(0).getBoolean("on")); assertTrue(server.adminDuty.get(0).getBoolean("today")); assertNotNull(find(r, "Off today, on again tomorrow"));
+        ((Switch) desc(r, "Warning and fine")).setChecked(false); idle(3); Shadows.shadowOf(dialog()).clickOnItem(1); idle(15); assertFalse(server.adminDuty.get(1).getBoolean("today")); assertNotNull(find(r, "Off until you turn it on")); assertTrue(((Switch) desc(r, "Move waiting chats")).isChecked()); if (out != null) v0(r, 720, 1700, out + "/v82_duty.png");
+        ((Switch) desc(r, "5 minute alarm")).setChecked(true); idle(15); assertTrue(server.adminDuty.get(2).getBoolean("on"));
         assertEquals("", MoreActivity.ready("v=6.2,n=1,e=1,b=1,f=1"));
         r = more(ctx, "mywallet"); assertNotNull(find(r, "₹480")); if (out != null) v0(r, 720, 1000, out + "/mywallet.png");
     }
@@ -581,7 +587,7 @@ public class ShotTest {
             Duty.test = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(21)); idle(12); assertNull(AlarmService.words());
             // break
             server.breakState = "accepted"; Duty.keep(ctx, server.duty()); p.edit().putLong("duty_left", now - 20 * min).apply(); assertFalse("on a break", Duty.ringNow(ctx)); JSONObject d = server.duty(); d.getJSONObject("break").put("until", now - 6 * min); Duty.keep(ctx, d); assertTrue("5 minutes after its end", Duty.ringNow(ctx));
-            server.breakState = "pending"; Duty.keep(ctx, server.duty()); assertTrue("not accepted: rings", Duty.ringNow(ctx));
+            server.breakState = "pending"; Duty.keep(ctx, server.duty()); assertTrue("not accepted: rings", Duty.ringNow(ctx)); d = server.duty(); d.put("from", d.getString("to")); Duty.keep(ctx, d); assertFalse("alarm switched off by the admin", Duty.ringNow(ctx)); assertEquals(0, Duty.sums(ctx)); Duty.keep(ctx, server.duty());
         } finally { Duty.test = null; Duty.netLost = 0; Duty.front = false; p.edit().remove("net_alarm").remove("duty_left").apply(); }
     }
 

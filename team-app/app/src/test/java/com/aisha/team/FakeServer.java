@@ -73,6 +73,7 @@ class FakeServer {
     JSONObject duty() throws Exception { long t = System.currentTimeMillis(); JSONObject d = new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(t), true).put(Ui.day(t + 86400000L), false)); if (!breakState.isEmpty()) d.put("break", new JSONObject().put("status", breakState).put("mins", 30).put("asked", 1000L).put("asked", t - 60000).put("until", breakState.equals("accepted") ? t + 1800000L : 0)); return d; }
     static JSONObject o(Object... kv) throws Exception { JSONObject j = new JSONObject(); for (int i = 0; i < kv.length; i += 2) j.put((String) kv[i], kv[i + 1]); return j; }
     final java.util.List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+    final JSONObject switches = new JSONObject(); { try { for (String k : new String[]{ "alarm", "fine", "chats" }) switches.put(k, o("on", true, "until", 0L)); } catch (Exception ignored) { } }
     volatile boolean dutyOn; boolean wallet; int payStatus = 200;
     final java.util.List<String> dutyCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<JSONObject> adminDuty = new java.util.concurrent.CopyOnWriteArrayList<>(), walletCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -237,9 +238,9 @@ class FakeServer {
                     return send(200, new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(System.currentTimeMillis()), dutyOn).put(Ui.day(System.currentTimeMillis() + 86400000L), false)));
                 }
                 case "/api/admin/duty": {
-                    if (method.equals("POST")) adminDuty.add(new JSONObject(body));
+                    if (method.equals("POST")) { JSONObject q = new JSONObject(body); adminDuty.add(q); if (q.has("switch")) switches.put(q.getString("switch"), o("on", q.getBoolean("on"), "until", q.getBoolean("on") || !q.getBoolean("today") ? 0L : now + 3600000L)); }
                     String dd = Ui.day(now);
-                    return send(200, new JSONObject().put("day", dd).put("today", dd).put("from", "09:30").put("to", "15:30").put("agents", new JSONArray()
+                    return send(200, new JSONObject().put("day", dd).put("today", dd).put("from", "09:30").put("to", "15:30").put("switches", switches).put("agents", new JSONArray()
                         .put(new JSONObject().put("name", "Rahul").put("duty", true).put("online", true).put("phone", "v=6.2,n=1,e=1,b=1,f=1")).put(new JSONObject().put("name", "Abhay Thakur").put("duty", true).put("phone", "v=6.2,n=1,e=1,b=0,f=1")).put(new JSONObject().put("name", "Prince").put("duty", false).put("phone", ""))));
                 }
                 case "/api/break": { JSONObject b = new JSONObject(body); v68.add(b); breakState = b.has("mins") ? "pending" : "cancelled"; if (meNow != null) meNow.put("duty", duty()); return send(200, duty()); }

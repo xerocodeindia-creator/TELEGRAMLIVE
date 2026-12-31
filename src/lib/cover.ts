@@ -4,7 +4,7 @@ import { listAccounts } from "@/lib/accounts";
 import { patchAssigned } from "@/lib/admin-data";
 import { raise } from "@/lib/alerts";
 import { noteMoved } from "@/lib/assign-patch";
-import { COVER, allowedTill, awayMode, awaysOf, closeAway, dropAway, listBreaks, openAway } from "@/lib/breaks";
+import { COVER, allowedTill, awaysOf, closeAway, dropAway, listBreaks, openAway, switches } from "@/lib/breaks";
 import { sharedUsers, type SharedUser } from "@/lib/chat-share";
 import { dayKey, shift, workDay, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
@@ -57,7 +57,7 @@ export async function cover(now = Date.now()) {
 }
 async function run(now: number) {
   const d = await workDay(now), day = dayKey(now), { start, end } = shift(d, now), names = d.days[day] || [];
-  const mode = await awayMode(now), rule = mode === "on"; // off = only accepted breaks move chats; chats = being gone moves them too, but nothing is written down against him
+  const sw = await switches(now), rule = sw.fine; // fine off = nothing is written down against him; chats off = only accepted breaks move chats
   let known = (await awaysOf(day)).filter(a => a.status === "away");
   if (!rule && known.length) { for (const a of known) await dropAway(a.id); known = []; }
   if (now < start || (!names.length && !known.length)) return;
@@ -78,9 +78,8 @@ async function run(now: number) {
   for (const name of names) {
     const last = seen.get(name.toLowerCase())?.last || 0, allowed = allowedTill(breaks, name);
     const w = where({ online: on(name), last, start, allowed, boot: g.__coverBoot || 0, known: still.some(a => same(a.name, name)) }, now);
-    if (w === "away" && mode === "off") continue;
     if (w === "away" && rule) await openAway(name, Math.max(last, start, allowed), now);
-    if (w === "away" || w === "break") gone.push({ name, why: w });
+    if ((w === "away" && sw.chats) || w === "break") gone.push({ name, why: w });
   }
   if (!gone.length) return;
 
@@ -95,7 +94,7 @@ async function run(now: number) {
     const w = await walletOf(m.name);
     helpers.push({ name: m.name, room: hasRoom(await upi(m.name, now)), wallet: w.active, balance: w.balance, pending: open.filter(u => same(u.assignedTo, m.name)).length });
   }
-  if (!helpers.length) { await raise(`nobody:${day}:${Math.floor(now / 900000)}`, "No agent is online", `${todo.length} ${todo.length === 1 ? "user is" : "users are"} waiting for a reply.`, mode !== "chats"); return; }
+  if (!helpers.length) { await raise(`nobody:${day}:${Math.floor(now / 900000)}`, "No agent is online", `${todo.length} ${todo.length === 1 ? "user is" : "users are"} waiting for a reply.`, sw.alarm || sw.fine); return; }
 
   // 3. one by one, oldest first; the table is asked again before each, in case somebody changed it meanwhile
   const { tables } = n8nConfig(), done: { id: string; name: string; from: string; to: string; why: string }[] = [];

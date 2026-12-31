@@ -1,6 +1,6 @@
 import { findByColumn, upsertByClientId } from "@/lib/n8n";
 import { listAccounts } from "@/lib/accounts";
-import { awayMode, breakOf } from "@/lib/breaks";
+import { breakOf, switches } from "@/lib/breaks";
 import { REVENUE_TABLE } from "@/lib/revenue";
 import { seenOf } from "@/lib/seen";
 import { isTraining } from "@/lib/training-name";
@@ -39,24 +39,29 @@ export const works = (d: Duty, day: string, name: string) => (d.days[day] || [])
  *  which trades are done) for every agent who was in the app since 9:30 that day. Who did not come at all has a free day: no alarm, no fine. */
 export async function workDay(now = Date.now()): Promise<Duty> {
   const d = await getDuty(), day = dayKey(now);
-  if (d.days[day]?.length || (await awayMode(now)) === "off") return d;
+  const sw = await switches(now);
+  if (d.days[day]?.length || !(sw.alarm || sw.fine || sw.chats)) return d;
   const hours = { from: "10:00", to: "15:30" }, came = shift({ from: "09:30", to: "15:30" }, now).start, [seen, accounts] = await Promise.all([seenOf(), listAccounts()]);
   return { ...hours, days: { ...d.days, [day]: accounts.filter(a => a.active && !isTraining(a.name) && (seen.get(a.name.toLowerCase())?.last || 0) >= came).map(a => a.name) } };
 }
 /** What one agent's phone needs: today and tomorrow. */
 export async function dutyFor(name: string, now = Date.now()) {
-  const rule = (await awayMode(now)) === "on", [d, br] = await Promise.all([rule ? workDay(now) : getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
+  const sw = await switches(now), rule = sw.alarm, [d, kept, br] = await Promise.all([sw.alarm || sw.fine ? workDay(now) : getDuty(), getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
   let brk = br ? { status: br.status as string, mins: br.mins, asked: br.asked, until: br.until } : null;
-  // Rule off: once he was in the app today his phone does not ring again. The phone counts an "ended" break as being there until its time,
+  // Alarm off: once he was in the app today his phone does not ring again. The phone counts an "ended" break as being there until its time,
   // so it gets one until the end of the work (no app update needed). Asking for a break and its answer show as before.
+  // Without a kept duty list there is no start-of-day alarm either. A break asked for or refused does not count as being there, so the phone
+  // also gets the end of the work as its start: it never rings before its start.
+  let from = d.from;
   if (!rule && works(d, a, name)) {
     const t = shift(d, now), last = (await seenOf()).get(name.trim().toLowerCase())?.last || 0;
-    if (last >= t.start && now < t.end) {
+    if ((last >= t.start || !kept.days[a]?.length) && now < t.end) {
+      from = d.to;
       if (!brk || brk.status === "ended" || brk.status === "cancelled" || (brk.status === "accepted" && brk.until <= now)) brk = { status: "ended", mins: brk?.mins || 0, asked: brk?.asked || 0, until: t.end };
       else if (brk.status === "accepted") brk = { ...brk, until: t.end };
     }
   }
-  return { from: d.from, to: d.to, ...(brk ? { break: brk } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
+  return { from, to: d.to, ...(brk ? { break: brk } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
 }
 /** Start and end of the work time of that moment's day. */
 export function shift(d: { from: string; to: string }, now: number) {

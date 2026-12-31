@@ -68,16 +68,35 @@ export async function endBreak(name: string, now = Date.now()) {
 // asking. The start-of-day alarm and the accepted breaks stay. A settings row client_id = away_rule, value = on brings it back (within a minute).
 // 30 Dec 2026, the admin: "on kar do ye" for the chats only. value = chats: after 7 minutes his waiting chats of today go to an agent who is
 // online, and still no alarm, no warning, no fine.
-type AwayMode = "on" | "chats" | "off";
-const r = globalThis as unknown as { __awayRule?: { at: number; mode: AwayMode } };
-export async function awayMode(now = Date.now()): Promise<AwayMode> {
-  if (r.__awayRule && Math.abs(now - r.__awayRule.at) < MIN) return r.__awayRule.mode;
-  const mode = await findByColumn(REVENUE_TABLE, "client_id", "away_rule").then((x): AwayMode => { const v = String(x?.value || "").trim().toLowerCase(); return v === "on" || v === "chats" ? v : "off"; }).catch(() => r.__awayRule?.mode ?? "off");
-  r.__awayRule = { at: now, mode };
-  return mode;
+// 31 Dec 2026 (v8.2), the admin: the switches are in his app now, three of them, each on its own: the alarm, warning + fine, the chats.
+// The row holds {"alarm":0,"fine":0,"chats":0}: 0 = on, -1 = off until he turns it on, a time = off until then ("only today" = midnight).
+// The old words on / chats / off are still read.
+export type Switches = { alarm: boolean; fine: boolean; chats: boolean };
+export const SWITCHES = ["alarm", "fine", "chats"] as const;
+type Offs = Record<(typeof SWITCHES)[number], number>;
+export function readOffs(value: unknown): Offs {
+  const v = String(value ?? "").trim();
+  if (v.startsWith("{")) try { const o = JSON.parse(v), n = (x: unknown) => { const k = Number(x); return Number.isFinite(k) ? k : 0; }; return { alarm: n(o.alarm), fine: n(o.fine), chats: n(o.chats) }; } catch { /* broken: everything off */ }
+  const w = v.toLowerCase();
+  return w === "on" ? { alarm: 0, fine: 0, chats: 0 } : { alarm: -1, fine: -1, chats: w === "chats" ? 0 : -1 };
 }
-/** The full rule: alarm, warning and fine. */
-export const awayRule = async (now = Date.now()) => (await awayMode(now)) === "on";
+const isOn = (off: number, now: number) => off === 0 || (off > 0 && off <= now);
+const r = globalThis as unknown as { __awayRule?: { at: number; offs: Offs } };
+async function offs(now: number): Promise<Offs> {
+  if (r.__awayRule && Math.abs(now - r.__awayRule.at) < MIN) return r.__awayRule.offs;
+  const o = await findByColumn(REVENUE_TABLE, "client_id", "away_rule").then(x => readOffs(x?.value)).catch(() => r.__awayRule?.offs ?? readOffs("off"));
+  r.__awayRule = { at: now, offs: o };
+  return o;
+}
+export async function switches(now = Date.now()): Promise<Switches> { const o = await offs(now); return { alarm: isOn(o.alarm, now), fine: isOn(o.fine, now), chats: isOn(o.chats, now) }; }
+/** For the admin's screen: until = 0 while it is on or off without an end. */
+export async function switchList(now = Date.now()) { const o = await offs(now); return Object.fromEntries(SWITCHES.map(k => [k, { on: isOn(o[k], now), until: o[k] > now ? o[k] : 0 }])); }
+export async function saveSwitch(key: (typeof SWITCHES)[number], on: boolean, today: boolean, by: string, now = Date.now()) {
+  const old = readOffs((await findByColumn(REVENUE_TABLE, "client_id", "away_rule"))?.value);
+  const next = { ...old, [key]: on ? 0 : today ? Date.parse(dayOf(now + 24 * 60 * MIN) + "T00:00:00Z") - IST : -1 };
+  await put("away_rule", next, by);
+  r.__awayRule = { at: now, offs: next };
+}
 
 export async function awaysOf(day: string) { return (await state()).aways.filter(a => a.day === day); }
 export async function recentAways(n = 60) { return (await state()).aways.slice(-n).reverse(); }
