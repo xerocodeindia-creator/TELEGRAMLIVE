@@ -1,7 +1,7 @@
 import { istDay } from "@/lib/admin-data";
 import { IS_AISHA } from "@/lib/brand";
 import { findByColumn, readRows, sendTelegram, upsertByClientId } from "@/lib/n8n";
-import { allowedTill, listBreaks } from "@/lib/breaks";
+import { allowedTill, getLate, lateMin, listBreaks } from "@/lib/breaks";
 import { workDay, shift, works } from "@/lib/duty";
 import { isOnline, seenOf } from "@/lib/seen";
 import { pace } from "@/lib/pace";
@@ -60,15 +60,16 @@ async function run() {
     const c = p.today, y = p.yesterday, apps = Object.entries(c.byApp).sort((a, b) => b[1] - a[1]).map(([a, n]) => `${a} ${n}`).join(", ");
     put(`timed:${x.id}:${day}:${x.time}`, x.text || `Accounts: ${c.accounts}`, x.count ? `${c.accounts} accounts (${apps}). Leads ${c.leads}.${y ? ` Yesterday same time ${y.accounts}.` : ""} Expected till 12 AM: ${p.expected}.` : "Your reminder.");
   }
-  // v6.2: an agent on duty who is away for more than 5 minutes (his own phone rings too; this also covers a phone that is switched off).
+  // v6.2: an agent on duty who is away for longer than his alarm allows (v8.7: his own minutes) (his own phone rings too; this also covers a phone that is switched off).
   if (k.set.agents) {
     const d = await workDay(now), { start, end } = shift(d, now);
     if (now >= start && now < end) {
-      const seen = await seenOf(), breaks = await listBreaks(now);
+      const seen = await seenOf(), breaks = await listBreaks(now), late = await getLate();
       for (const name of d.days[day] || []) {
         const s = seen.get(name.toLowerCase()), last = Math.max(start, s?.last || 0, allowedTill(breaks, name)); // v6.8: a break the admin accepted
         if (s && isOnline(s, now)) continue;
-        if (now - last > 5.5 * 60000) put(`off:${name}:${last}`, `${name} is offline`, "On duty today, but not in the app for over 5 minutes.");
+        const mins = lateMin(late, name) || late.all;
+        if (now - last > (mins + 0.5) * 60000) put(`off:${name}:${last}`, `${name} is offline`, `Without permission, away for over ${mins} minutes.`);
       }
     }
   }

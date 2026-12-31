@@ -42,7 +42,7 @@ async function payload(): Promise<any> {
   if (!(p.exp > Date.now())) return false;
   // Ashish Team (2 Dec 2026): a member whose ID the admin disabled / never made (once IDs exist) is logged out.
   if (p.role === "member" && !(await memberAllowed(String(p.name || "")))) return false;
-  if (p.role === "master" && (Number(p.v) || 0) !== await masterVersion()) return false; // v8.7: made with an older admin password
+  if (p.role === "master" && (Number(p.v) || 0) !== await masterVersion()) return false; // v8.8: made with an older admin password
   if (p.role === "caller" && !(await memberAllowed(String(p.name || ""), "caller"))) return false;
   return p;
 }

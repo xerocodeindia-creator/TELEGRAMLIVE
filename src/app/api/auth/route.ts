@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const given = String(body.password || "");
   const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
   // Ashish Team master admin (27 Nov 2026): separate password, Aarohi only (env AAROHI_MASTER_PASSWORD).
-  // v8.7: he can change it in the app (lib/master.ts).
+  // v8.8: he can change it in the app (lib/master.ts).
   let admin = false; try { admin = await isMasterPassword(given); } catch { return NextResponse.json({ error: "The server is busy. Try again in a moment" }, { status: 503 }); }
   let role = "", who = name;
   if (admin) role = "master";

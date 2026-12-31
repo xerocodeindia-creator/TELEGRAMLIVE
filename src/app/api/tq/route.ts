@@ -8,6 +8,7 @@ import { IS_AISHA } from "@/lib/brand";
 import { shareChats } from "@/lib/chat-share";
 import { checkAlerts } from "@/lib/alerts";
 import { startCover } from "@/lib/cover";
+import { isOld, loadOld, oldCount } from "@/lib/old-chats";
 import { active, body as liveBody, look, qualifies as inList, ready as liveReady, tqSort, userOf, type TqUser } from "@/lib/tq-live";
 import { viewFor } from "@/lib/tq-view";
 
@@ -151,10 +152,11 @@ export async function GET(req: Request) {
     const qualifies = (r: Row) => inList(r, monthKey);
     const tqIds = (clientRows as Row[]).filter(r => /^\d+$/.test(String(r.client_id || "")) && qualifies(r)).map(r => String(r.client_id));
     if (quick) paths.push("quick");
+    if (!oldCount()) await loadOld();
     const rawByChat = quick ? new Map<string, Row[]>() : await messagesForChats(cfg.tables.messages, tqIds, paths);
     const msgCount = tqIds.reduce((n, id) => n + (rawByChat.get(id)?.length || 0), 0);
     const users: TqUser[] = [];
-    for (const r of clientRows as Row[]) if (qualifies(r)) users.push(userOf(r, rawByChat.get(String(r.client_id)) || [], quick));
+    for (const r of clientRows as Row[]) if (qualifies(r) && !isOld(r.client_id)) users.push(userOf(r, rawByChat.get(String(r.client_id)) || [], quick));
     users.sort(tqSort);
     const body = { users, month: monthKey, serverTime: new Date().toISOString(), ...(SWR ? { readAt: t0 } : {}), ...(quick ? { partial: true } : {}) };
     const cnt = (st: string) => users.filter(u => u.tradeStatus === st).length;

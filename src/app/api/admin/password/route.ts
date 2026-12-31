@@ -8,7 +8,7 @@ import { isMasterPassword, saveMasterPassword } from "@/lib/master";
 export const dynamic = "force-dynamic";
 const json = (o: object, status = 200) => NextResponse.json(o, { status, headers: privateJsonHeaders });
 const wrong: number[] = []; let busy = false;
-/** v8.7, admin only: { old, password } changes the admin password. Every other admin login is out at once; this phone gets a new one back. */
+/** v8.8, admin only: { old, password } changes the admin password. Every other admin login is out at once; this phone gets a new one back. */
 export async function POST(req: Request) {
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await getSession(), secret = process.env.DASHBOARD_SESSION_SECRET;

@@ -158,7 +158,7 @@ public class AdminActivity extends Activity {
     }
 
     /** range=today … or range=custom&from=…&to=… */
-    private String rangeQuery() { return "range=" + range + (range.equals("custom") ? "&from=" + from + "&to=" + to : ""); }
+    private String rangeQuery() { if (range.equals("lastmonth")) { String[] d = lastMonth(System.currentTimeMillis()); return "range=custom&from=" + d[0] + "&to=" + d[1]; } return "range=" + range + (range.equals("custom") ? "&from=" + from + "&to=" + to : ""); }
 
     private void load() {
         if (Ui.G) { loadGlass(); return; }
@@ -288,7 +288,44 @@ public class AdminActivity extends Activity {
     // ---------- Ashish Team v5.0 (25 Dec 2026): blue-black admin home ----------
     // v6.0 order: name + buttons, clock, dates, accounts (water), three facts, trade messages, quick actions, members, leaderboard.
 
-    private TextView customChip;
+    /** v8.7 (1 Jan 2027): the same six dates over the page and over the leaderboard. Both rows are one choice: a tap on either changes both. */
+    static final String[][] DATES = { { "today", "Today" }, { "yesterday", "Yesterday" }, { "7d", "7 days" }, { "month", "Month" }, { "lastmonth", "Last month" }, { "custom", "Customize" } };
+    private final List<TextView> topDates = new ArrayList<>(), boardDates = new ArrayList<>();
+    private LinearLayout boardSeg;
+    private LinearLayout dates(List<TextView> to, String where) {
+        LinearLayout seg = new LinearLayout(this);
+        seg.setPadding(dp(4), dp(4), dp(4), dp(4)); seg.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 16));
+        to.clear();
+        // One line on every phone: each word gets the room it needs, and all of them get smaller together when the screen is narrow.
+        float room = dp(getResources().getConfiguration().screenWidthDp - 40), all = 0; float[] w = new float[DATES.length];
+        for (int i = 0; i < w.length; i++) { w[i] = segment(DATES[i][1]).getPaint().measureText(DATES[i][1]); all += w[i]; }
+        float k = Math.min(1, (room - w.length * dp(7)) / all);
+        for (int i = 0; i < DATES.length; i++) {
+            final String key = DATES[i][0]; TextView t = segment(DATES[i][1]); t.setContentDescription(where + DATES[i][1]);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.getTextSize() * k); t.setMinHeight(dp(36));
+            t.setOnClickListener(v -> { if (key.equals("custom")) { pickCustom(); return; } range = key; paintGlassChips(); if (!showCached(key)) loadingDates(key); load(); });
+            to.add(t); seg.addView(t, new LinearLayout.LayoutParams(0, -2, w[i] * k + (room - all * k) / w.length));
+        }
+        return seg;
+    }
+    private void loadingDates(String key) { body.setAlpha(0.5f); for (String[] x : DATES) if (x[0].equals(key)) { status.setText(x[1] + " loading…"); status.setVisibility(View.VISIBLE); } }
+    /** These two are asked with their dates; the other four come together in one answer. */
+    private boolean own() { return range.equals("custom") || range.equals("lastmonth"); }
+    static String[] lastMonth(long now) {
+        java.util.Calendar m = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata")); m.setTimeInMillis(now);
+        m.set(java.util.Calendar.DAY_OF_MONTH, 1); m.add(java.util.Calendar.DAY_OF_MONTH, -1); String end = Ui.day(m.getTimeInMillis());
+        return new String[]{ end.substring(0, 8) + "01", end };
+    }
+    /** The page is drawn again: the dates over the leaderboard stay where the finger is. */
+    private void holdBoard() {
+        final LinearLayout old = boardSeg; if (old == null || page == null || page.getScrollY() == 0 || old.getHeight() == 0) return;
+        final int[] a = new int[2], p = new int[2]; old.getLocationInWindow(a); page.getLocationInWindow(p); final int y = a[1] - p[1];
+        if (y < -old.getHeight() || y > page.getHeight()) return;
+        page.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+            page.removeOnLayoutChangeListener(this); if (boardSeg == null || boardSeg == old) return;
+            android.graphics.Rect q = new android.graphics.Rect(); page.offsetDescendantRectToMyCoords(boardSeg, q); page.scrollTo(0, Math.max(0, q.top - y));
+        } });
+    }
     private ScrollView page;
     private TextView clock, live; // live: the small mark next to "Account open"
     private boolean offline;
@@ -342,20 +379,7 @@ public class AdminActivity extends Activity {
         col.addView(top);
         ask = new LinearLayout(this); ask.setOrientation(LinearLayout.VERTICAL); col.addView(ask, new LinearLayout.LayoutParams(-1, -2)); // v6.8: breaks and fines that wait for him
 
-        // All five in one line, no side scrolling.
-        LinearLayout seg = new LinearLayout(this);
-        seg.setPadding(dp(4), dp(4), dp(4), dp(4));
-        seg.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 16));
-        for (String[] r : RANGES) {
-            TextView tv = segment(r[1]);
-            String key = r[0];
-            tv.setOnClickListener(v -> { range = key; paintGlassChips(); if (!showCached(key)) body.setAlpha(0.5f); load(); });
-            rangeChips.add(tv);
-            seg.addView(tv, new LinearLayout.LayoutParams(0, -2, r[0].equals("yesterday") ? 1.3f : 1));
-        }
-        customChip = segment("Customize");
-        customChip.setOnClickListener(v -> pickCustom());
-        seg.addView(customChip, new LinearLayout.LayoutParams(0, -2, 1.42f));
+        LinearLayout seg = dates(topDates, "");
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(12); sl.bottomMargin = dp(9);
         col.addView(seg, sl);
 
@@ -400,7 +424,10 @@ public class AdminActivity extends Activity {
     } };
     private void paintAsks(JSONObject j) {
         ask.removeAllViews(); JSONArray b = j.optJSONArray("breaks"), a = j.optJSONArray("aways"); int n = 0;
-        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) ask.addView(MoreActivity.asked(this, b.optJSONObject(i), this::paintAsks));
+        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) ask.addView(Leave.asked(this, b.optJSONObject(i), this::paintAsks));
+        JSONArray of = j.optJSONArray("off"), lv = j.optJSONArray("leave");
+        for (int i = 0; of != null && i < of.length(); i++) ask.addView(Leave.off(this, of.optJSONObject(i)));
+        for (int i = 0; lv != null && i < lv.length(); i++) ask.addView(Leave.on(this, lv.optJSONObject(i), this::paintAsks));
         for (int i = 0; a != null && i < a.length() && n < 3; i++) if (a.optJSONObject(i).optString("status").equals("open")) { n++; ask.addView(MoreActivity.fine(this, a.optJSONObject(i), this::paintAsks)); }
     }
 
@@ -416,8 +443,7 @@ public class AdminActivity extends Activity {
         t.setBackground(on ? Ui.vgrad(this, 0xFF4A85FF, 0xFF2459E8, 0, 12) : null);
     }
     private void paintGlassChips() {
-        for (int i = 0; i < RANGES.length; i++) paintSegment(rangeChips.get(i), RANGES[i][0].equals(range));
-        paintSegment(customChip, range.equals("custom"));
+        for (int i = 0; i < DATES.length; i++) { boolean on = DATES[i][0].equals(range); if (i < topDates.size()) paintSegment(topDates.get(i), on); if (i < boardDates.size()) paintSegment(boardDates.get(i), on); }
     }
 
     private void pickCustom() {
@@ -427,7 +453,7 @@ public class AdminActivity extends Activity {
     /** Dates a button means right now; a kept answer of an older day is not shown. */
     private static boolean fresh(String key, JSONObject j) {
         JSONObject r = j.optJSONObject("range");
-        String want = Ui.day(System.currentTimeMillis() - (key.equals("yesterday") ? 86400000L : 0));
+        String want = key.equals("lastmonth") ? lastMonth(System.currentTimeMillis())[1] : Ui.day(System.currentTimeMillis() - (key.equals("yesterday") ? 86400000L : 0));
         return r != null && want.equals(r.optString("to"));
     }
 
@@ -468,7 +494,7 @@ public class AdminActivity extends Activity {
     }
     /** Only the dates on the screen; the other buttons follow with the next minute. */
     private void loadTrades() {
-        if (!front || isFinishing() || range.equals("yesterday")) return;
+        if (!front || isFinishing() || range.equals("yesterday") || range.equals("lastmonth")) return;
         if (loading) { moreTrades = true; return; }
         loading = true; moreTrades = false;
         final String query = rangeQuery(), key = range;
@@ -488,7 +514,7 @@ public class AdminActivity extends Activity {
         if (loading) return;
         loading = true;
         final String query = rangeQuery();
-        final boolean own = range.equals("custom");
+        final boolean own = own();
         Api.get(this, "/api/admin/stats?" + (own ? query : "range=all"), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) {
                 loading = false;
@@ -499,7 +525,8 @@ public class AdminActivity extends Activity {
                 if (j.optJSONObject("pace") != null) pace = j.optJSONObject("pace");
                 if (j.optJSONObject("photos") != null) { Fx.versions(AdminActivity.this, j.optJSONObject("photos")); paintFace(); }
                 if (all != null) keep(all, j.opt("goal"));
-                if (own != range.equals("custom") || (own && !query.equals(rangeQuery()))) { loadGlass(); return; }
+                if (own && query.equals(rangeQuery()) && range.equals("lastmonth")) kept.put("lastmonth", j);
+                if (own != own() || (own && !query.equals(rangeQuery()))) { loadGlass(); return; }
                 JSONObject show = own ? j : all == null ? j : all.optJSONObject(range);
                 loadedAt = System.currentTimeMillis();
                 if (show != null && front) render(show);
@@ -532,6 +559,7 @@ public class AdminActivity extends Activity {
         String text = range + online + agentsNow + j + (range.equals("today") ? pace : "") + getSharedPreferences("aisha_team", MODE_PRIVATE).getString("photos", "");
         if (text.equals(shownText) && body.getChildCount() > 0) return;
         shownText = text;
+        holdBoard();
         body.removeAllViews();
 
         JSONObject acc = j.optJSONObject("accounts");
@@ -602,7 +630,7 @@ public class AdminActivity extends Activity {
             TextView h = mid(t[i], 11.5f, Glass.SOFT, true); h.setPadding(0, 0, 0, dp(3)); g[i].addView(h);
             c.addView(g[i], new LinearLayout.LayoutParams(0, -2, 1));
         }
-        g[0].addView(act("swap", "Transfer", "Transfer chats", 0xFF3B7BFF, 0, v -> menu("Transfer chats", new String[]{ "Transfer chats", "Give users", "Transfer history" }, i -> { if (i == 0) fromWhom(j); else if (i == 1) team("give", ""); else more("history"); })));
+        g[0].addView(act("swap", "Transfer", "Transfer chats", 0xFF3B7BFF, 0, v -> menu("Transfer chats", new String[]{ "Transfer chats", "Give users", "Auto transfer record", "Transfer history" }, i -> { if (i == 0) fromWhom(j); else if (i == 1) team("give", ""); else more(i == 2 ? "moves" : "history"); })));
         g[0].addView(act("send", "Messages", "Messages", 0xFFE2A03A, 0, v -> menu("Messages", new String[]{ "Bonus message", "Custom message", "Payment messages" }, i -> { if (i == 2) { paymentMessages(); return; } bonusMode = i == 0 ? "step1" : "custom"; bonusDialog(""); })));
         g[1].addView(act("group", "Give users", "Give users", 0xFF8A63F5, 0, v -> team("give", "")));
         g[1].addView(act("person", "Team IDs", "Team IDs", 0xFF35B378, 0, v -> team("ids", "")));
@@ -812,6 +840,7 @@ public class AdminActivity extends Activity {
     private void leaderboard(JSONObject shown) {
         final JSONObject j0 = shown;
         headExcel("Leaderboard", "Team trade Excel", v -> excelPage(j0, ""));
+        boardSeg = dates(boardDates, "Leaderboard "); body.addView(boardSeg, below(9)); paintGlassChips();
         List<JSONObject> l0 = byDone(shown.optJSONArray("members"));
         int ta = 0, tc = 0, tf = 0, more = 0; for (JSONObject m : l0) { ta += app(m, "angel", "done"); tc += app(m, "choice", "done"); tf += five(m); more += rest(m); }
         LinearLayout top = new LinearLayout(this);

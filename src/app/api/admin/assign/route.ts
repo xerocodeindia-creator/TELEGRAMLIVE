@@ -4,6 +4,7 @@ import { n8nConfig, readRows, upsertByClientId, type Row } from "@/lib/n8n";
 import { toMillis } from "@/lib/mappers";
 import { patchAssigned } from "@/lib/admin-data";
 import { noteMoved } from "@/lib/assign-patch";
+import { isOld } from "@/lib/old-chats";
 import { listMembers, ownerOf } from "@/lib/team";
 import { logTransfers } from "@/lib/transfer-log";
 
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
   const cfg = n8nConfig();
   const t0 = Date.now();
   const rows = await readRows(cfg.tables.clients, { filter: { type: "and", filters: [{ columnName: "bonus_status", condition: "isNotEmpty", value: null }] }, max: 20000 });
-  const active = rows.filter(r => /^\d+$/.test(String(r.client_id || "")) && !["done", "not_interested"].includes(String(r.trade_status || "")))
+  const active = rows.filter(r => /^\d+$/.test(String(r.client_id || "")) && !["done", "not_interested"].includes(String(r.trade_status || "")) && !isOld(r.client_id))
     .sort((a, b2) => toMillis(b2.updatedAt) - toMillis(a.updatedAt));
   const plan: [Row, string][] = [];
   const members: string[] = Array.isArray(b.members) ? b.members.map((x: unknown) => String(x).replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean) : [];

@@ -437,7 +437,7 @@ public class TeamActivity extends Activity {
         }
         adminCard();
     }
-    /** v8.7: his own ID, always the last one of the list. */
+    /** v8.8: his own ID, always the last one of the list. */
     private JSONObject admin;
     private void adminCard() {
         if (admin == null || !BuildConfig.IS_AAROHI) return; String me = Api.memberName(this).trim(); LinearLayout c = card(), r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL);

@@ -4,7 +4,7 @@ import { IS_AISHA } from "@/lib/brand";
 import { listRows, upsertByClientId } from "@/lib/n8n";
 import { REVENUE_TABLE } from "@/lib/revenue";
 
-// Ashish Team v8.7 (1 Jan 2027): the admin changes his own password in the app. Until he does, the password of the server setting
+// Ashish Team v8.8 (1 Jan 2027): the admin changes his own password in the app. Until he does, the password of the server setting
 // AAROHI_MASTER_PASSWORD counts. After that only the new one (kept as a scrypt hash). `env` remembers which server setting was replaced: when
 // that setting is changed on the server later (forgotten password), it counts again and the saved one is dead.
 type Kept = { hash: string; at: number; env: string };

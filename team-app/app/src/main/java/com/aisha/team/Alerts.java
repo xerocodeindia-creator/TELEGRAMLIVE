@@ -88,8 +88,21 @@ public final class Alerts {
             b.setSmallIcon(ic != 0 ? ic : android.R.drawable.ic_popup_reminder).setColor(Glass.ACCENT).setContentTitle(o.optString("title")).setContentText(o.optString("text"))
                 .setStyle(new Notification.BigTextStyle().bigText(o.optString("text"))).setAutoCancel(true).setWhen(o.optLong("t")).setShowWhen(true)
                 .setContentIntent(PendingIntent.getActivity(c, page ? 64 : 0, (page ? new Intent(c, MoreActivity.class).putExtra("mode", "breaks") : new Intent(c, ListActivity.class)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-            m.notify(o.optString("id").hashCode(), b.build());
+            String id = o.optString("id");
+            if (on(c) && id.startsWith("break:")) for (String k : new String[]{ "Reject", "Accept" }) // v8.7: answered from the notification, the app stays closed
+                b.addAction(new Notification.Action.Builder(null, k, PendingIntent.getBroadcast(c, (k + id).hashCode(), new Intent(c, Rx.class).setAction(k).putExtra("id", id).putExtra("title", o.optString("title")), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+            m.notify(id.hashCode(), b.build());
         } catch (Exception ignored) { }
+    }
+
+    /** Accept or Reject pressed on the notification; the same notification then says how it ended. */
+    static void answer(Context c, String id, String title, boolean yes, Runnable done) {
+        if (!on(c)) { done.run(); return; }
+        Api.post(c, "/api/admin/breaks", Mine.body("break", id.substring(id.indexOf(':') + 1), "accept", yes), new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { said(yes ? "Accepted ✓" : "Rejected"); }
+            public void fail(Exception e) { said("Not sent: " + e.getMessage() + ". Open the app"); }
+            private void said(String s) { try { show(c, new JSONObject().put("id", "off" + id).put("title", title).put("text", s).put("t", System.currentTimeMillis())); ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(id.hashCode()); } catch (Exception ignored) { } done.run(); }
+        });
     }
 
     /** The next minute (India time) at which one of his timed alerts is due, 0 = none. */
@@ -120,6 +133,9 @@ public final class Alerts {
         @Override public boolean onStopJob(JobParameters p) { return false; }
     }
     public static final class Rx extends BroadcastReceiver {
-        @Override public void onReceive(Context c, Intent i) { PendingResult r = goAsync(); check(c, () -> { try { r.finish(); } catch (Exception ignored) { } }); }
+        @Override public void onReceive(Context c, Intent i) {
+            final PendingResult r = goAsync(); final Runnable done = () -> { try { r.finish(); } catch (Exception ignored) { } }; String k = String.valueOf(i.getAction());
+            if (k.equals("Accept") || k.equals("Reject")) answer(c.getApplicationContext(), String.valueOf(i.getStringExtra("id")), String.valueOf(i.getStringExtra("title")), k.equals("Accept"), done); else check(c, done);
+        }
     }
 }
