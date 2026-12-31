@@ -8,6 +8,7 @@ import { hasMoves, movedTo } from "@/lib/assign-patch";
 import { ownerOf } from "@/lib/team";
 import { TRADE_APPS_ON, parseTrades } from "@/lib/trade-apps";
 import { msgCmp } from "@/lib/ui";
+import { OLD_CUT, isOld, loadOld, release } from "@/lib/old-chats";
 
 // ASHISH TEAM v7.7 (28 Dec 2026): the chats live in the memory of the server. While somebody has the app open, two small reads a second
 // bring only what is new (messages after the last id, clients changed since the last look). Before, every phone made the server read all
@@ -108,6 +109,7 @@ function put(s: State, r: Row): boolean {
 }
 /** Every client again: at the start, then every 10 minutes behind the scenes (a deleted row is noticed only here). */
 async function readAll(s: State) {
+  for (const id of await loadOld()) if (s.clients.has(id)) s.changed.set(id, ++s.seq);
   const month = monthNow(), from = Date.now(), table = n8nConfig().tables.clients;
   const rows = (await readRows(table, { filter: clientsFilter(month), max: 6000 }).catch(() => readRows(table, {}))).filter(r => qualifies(r, month));
   const ids = new Set(rows.map(r => String(r.client_id))), missing = rows.filter(r => !s.byChat.has(String(r.client_id)));
@@ -123,6 +125,12 @@ async function fill(s: State, ids: string[]) {
 }
 const merged = (a: Row[] | undefined, b: Row[]) => { if (!a?.length) return b; const have = new Set(a.map(r => Number(r.id))); return [...a, ...b.filter(r => !have.has(Number(r.id)))].sort((x, y) => Number(y.id) - Number(x.id)).slice(0, PER_CHAT); };
 
+/** An old chat whose user wrote again comes back into the app. */
+function comeBack(s: State, ids: Iterable<string>) {
+  const l = [...ids].filter(id => isOld(id) && (s.byChat.get(id) || []).some(r => String(r.direction || "") === "inbound" && (toMillis(r.event_time) || toMillis(r.createdAt)) >= OLD_CUT));
+  for (const id of l) s.changed.set(id, ++s.seq);
+  if (l.length) void release(l);
+}
 /** The very first read after a server start (about 3 minutes, as before). */
 async function cold(s: State) {
   const t0 = Date.now(), table = n8nConfig().tables.messages;
@@ -139,6 +147,7 @@ async function cold(s: State) {
   });
   s.maxId = s.base = Number(top?.id) || 0;
   for (const e of [...s.clients.values()]) put(s, e.row);
+  comeBack(s, s.clients.keys());
   s.ready = true;
   console.log(`[live] cold ${Date.now() - t0} ms clients=${s.clients.size}`);
 }
@@ -183,7 +192,8 @@ async function once(s: State) {
   const before = s.seq;
   for (const r of rows) { put(s, r); s.upd = Math.max(s.upd, stamp(r)); }
   for (const id of touched) { const e = s.clients.get(id); if (e) put(s, e.row); }
-  shareChats(s.byChat, [...s.clients.values()].map(e => e.u), t0);
+  comeBack(s, touched);
+  shareChats(s.byChat, shown(s), t0);
   s.at = Date.now(); s.from = t0;
   const ms = s.at - t0;
   if (ms > 1500 || (slow && ms > 500)) console.log(`[live] ${ms} ms new=${touched.size} clients=${rows.length}`);
@@ -229,10 +239,11 @@ export async function upToDate() {
   if (!current()) await look().catch(() => undefined);
 }
 
+const shown = (s: State) => [...s.clients.values()].map(e => e.u).filter(u => !isOld(u.id));
 /** The whole list as the phones get it. */
 export function body() {
   const s = S();
-  return { users: [...s.clients.values()].map(e => e.u).sort(tqSort), month: s.month, serverTime: new Date().toISOString(), readAt: s.from, live: mark() };
+  return { users: shown(s).sort(tqSort), month: s.month, serverTime: new Date().toISOString(), readAt: s.from, live: mark() };
 }
 export const mark = () => { const s = S(); return `${s.epoch}.${s.seq}`; };
 /** Users that changed after `since`; null = the phone has to load the whole list. */
@@ -241,7 +252,7 @@ export function changesSince(since: string): { users: TqUser[]; ids: string[] } 
   if (!s.ready || epoch !== s.epoch || !Number.isInteger(from) || from > s.seq) return null;
   const ids: string[] = [];
   if (from < s.seq) for (const [id, q] of s.changed) if (q > from) ids.push(id);
-  return { ids, users: ids.map(id => s.clients.get(id)?.u).filter((u): u is TqUser => !!u).sort(tqSort) };
+  return { ids, users: ids.map(id => isOld(id) ? undefined : s.clients.get(id)?.u).filter((u): u is TqUser => !!u).sort(tqSort) };
 }
 export function readTime() { return S().from; }
 /** Resolves with the next change, or after `ms`. */
