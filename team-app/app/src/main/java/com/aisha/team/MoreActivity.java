@@ -74,7 +74,7 @@ public class MoreActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        tc.addView(Ui.text(this, mode.equals("profile") ? "My photo" : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("banks") ? "Bank accounts" : mode.equals("paid") ? "Paid to agents" : mode.equals("gallery") ? "Payment gallery" : mode.equals("paypick") ? "Send screenshot to" : mode.equals("payform") ? "Payment to " + getIntent().getStringExtra("name") : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
+        tc.addView(Ui.text(this, mode.equals("profile") ? "My photo" : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("banks") ? "Bank accounts" : mode.equals("paid") ? "Paid to agents" : mode.equals("gallery") ? "Payment gallery" : mode.equals("paypick") ? "Send screenshot to" : mode.equals("payform") ? "Payment to " + getIntent().getStringExtra("name") : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : mode.equals("moves") ? "Auto transfer record" : "Transfer history", 21, Glass.INK, true));
         sub = Ui.text(this, "", 13, Glass.INK2, false); sub.setVisibility(View.GONE);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
@@ -124,6 +124,7 @@ public class MoreActivity extends Activity {
         else if (mode.equals("payof")) Api.get(this, "/api/payouts?name=" + Api.enc(getIntent().getStringExtra("name")), answer(this::showPayOf));
         else if (mode.equals("mywallet")) Api.get(this, "/api/wallet", answer(this::showMine));
         else if (mode.equals("duty")) Api.get(this, "/api/admin/duty?day=" + dutyDay, answer(this::showDuty));
+        else if (mode.equals("moves")) Api.get(this, "/api/admin/moves?" + dates(), answer(this::showMoves));
         else Api.get(this, "/api/admin/transfers", answer(this::showHistory));
     }
 
@@ -211,7 +212,7 @@ public class MoreActivity extends Activity {
         LinearLayout c = card();
         c.addView(toggle("Goal complete", "When the daily goal is reached", "goal", true));
         c.addView(toggle("Link target complete", "When an Upstox link reaches its target", "links", true));
-        c.addView(toggle("Agent offline", "When an agent on duty is away for over 5 minutes", "agents", true));
+        c.addView(toggle("Agent offline", "When an agent is away longer than his alarm allows", "agents", true));
         LinearLayout wr = new LinearLayout(this); wr.setGravity(Gravity.CENTER_VERTICAL); wr.setPadding(0, dp(7), 0, dp(7));
         LinearLayout wx = new LinearLayout(this); wx.setOrientation(LinearLayout.VERTICAL);
         wx.addView(Ui.text(this, "Instant alarm", 15, Glass.INK, true)); wx.addView(Ui.text(this, "Rings when a wallet is empty or the OpenAI credit is over, even if the app is closed", 12, Glass.INK2, false));
@@ -436,12 +437,7 @@ public class MoreActivity extends Activity {
             if (i % 3 == 0) { chips = new LinearLayout(this); LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(11); rc.addView(chips, cl); }
             chips.addView(fact(o.optString("name"), o.optInt("rs") > 0 ? rs(o.optInt("rs")) : "not fixed", o.optInt("rs") > 0 ? Glass.INK : Glass.INK2), new LinearLayout.LayoutParams(0, -2, 1));
         }
-        final int limit = j.optInt("limit", 500);
-        LinearLayout lr = new LinearLayout(this); lr.setGravity(Gravity.CENTER_VERTICAL); lr.setPadding(0, dp(13), 0, 0);
-        LinearLayout lt = new LinearLayout(this); lt.setOrientation(LinearLayout.VERTICAL); lt.addView(Ui.text(this, "Alarm at " + rs(-limit), 15, Glass.INK, true)); lt.addView(Ui.text(this, "Your phone rings. The agent can still pay", 12, Glass.INK2, false)); lr.addView(lt, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView le = Ui.text(this, "Edit", 14, Glass.SOFT, true); le.setPadding(dp(14), dp(7), dp(14), dp(6)); le.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); le.setContentDescription("Edit alarm limit"); lr.addView(le); rc.addView(lr);
-        le.setOnClickListener(v -> { LinearLayout b = box(); b.addView(Ui.text(this, "Ring when a wallet is this much below zero", 14, Glass.INK2, false)); EditText e = number(b, "Alarm limit ₹", String.valueOf(limit));
-            new AlertDialog.Builder(this).setTitle("Minus alarm").setView(b).setNegativeButton("Cancel", null).setPositiveButton("Save", (d, w) -> Api.post(this, "/api/admin/wallet?" + dates(), body("limit", value(e)), answer(x -> { toast("Alarm saved ✓"); showWallets(x); }))).show(); });
+        TextView mt = Ui.text(this, "A wallet can go below zero as far as needed: the agent goes on paying and no phone rings.", 12, Glass.INK2, false); mt.setPadding(0, dp(12), 0, 0); rc.addView(mt);
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); boolean on = o.optBoolean("active"); int bal = o.optInt("balance");
             LinearLayout c = card();
@@ -664,9 +660,12 @@ public class MoreActivity extends Activity {
         JSONObject sw = j.optJSONObject("switches");
         if (isToday && sw != null) {
             LinearLayout sc = card();
-            sc.addView(rule(sw, "alarm", "5 minute alarm", "The agent's phone rings when he is away for over 5 minutes"));
+            final int late = j.optInt("late", 30); int own = 0; for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i).optBoolean("own")) own++;
+            sc.addView(rule(sw, "alarm", "Offline alarm", "The agent's phone rings when he is away for over " + Leave.mins(late) + (own == 0 ? "" : ". " + own + (own == 1 ? " agent has" : " agents have") + " an own time")));
+            TextView cm = button("Change minutes", 0, v -> Leave.minutes(this, a, late, "", x -> { toast("Saved ✓"); reload(); })); LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.bottomMargin = dp(9); sc.addView(cm, cl);
             sc.addView(rule(sw, "fine", "Warning and fine", "For going offline without permission"));
-            sc.addView(rule(sw, "chats", "Move waiting chats", "After 7 minutes offline they go to an agent who is online"));
+            sc.addView(rule(sw, "chats", "Auto transfer", "No reply for 6 minutes: a chat in Activate goes to the online agent with the fewest waiting chats. Payment chats never move"));
+            TextView rec = button("See the record  ›", 0, v -> startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "moves"))); LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(2); sc.addView(rec, rl);
         }
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i); String name = o.optString("name"); boolean duty = o.optBoolean("duty");
@@ -674,15 +673,22 @@ public class MoreActivity extends Activity {
             r.addView(Fx.avatar(this, name, name, 42));
             LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(dp(11), 0, dp(6), 0);
             TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); x.addView(nm);
-            x.addView(Ui.text(this, duty ? "Duty  ·  " + f + " – " + t : isToday ? "Day off" : "No duty", 13, duty ? 0xFF5BE3A8 : Glass.INK2, false));
+            final long leave = o.optLong("leave"); final String note = o.optString("note"); boolean here = o.optBoolean("online");
+            x.addView(Ui.text(this, !duty ? "Day off" : leave > 0 ? Leave.till(leave) : isToday ? "On duty  ·  " + (here ? "Online" : "Offline") : "On duty", 13, !duty ? Glass.INK2 : leave > 0 ? 0xFFFFD58A : isToday && !here ? 0xFFFF9DBB : 0xFF5BE3A8, false));
             r.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
+            if (isToday) {
+                boolean mine = o.optBoolean("own"); TextView tg = Ui.text(this, Leave.mins(o.optInt("late", 30)), 13, mine ? 0xFFFFD58A : Glass.SOFT, true); tg.setSingleLine(true); tg.setPadding(dp(11), dp(8), dp(11), dp(7)); tg.setBackground(Ui.tile(this, mine ? 0xFF3B2F10 : 0xFF13203F, mine ? 0xFF7A5F1C : 0xFF27407A, 12)); tg.setContentDescription("Alarm minutes " + name);
+                tg.setOnClickListener(v -> Leave.minutes(this, a, j.optInt("late", 30), name, q -> { toast("Saved ✓"); reload(); })); LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2); tl.rightMargin = dp(8); r.addView(tg, tl);
+            }
             Switch s = new Switch(this); s.setChecked(duty); s.setEnabled(!past); s.setContentDescription("Duty " + name);
             s.setOnCheckedChangeListener((v, on) -> Api.post(this, "/api/admin/duty", body("day", day, "name", name, "on", on), answer(this::showDuty)));
             r.addView(s); c.addView(r);
+            if (isToday && duty && leave > 0) Leave.buttons(this, c, name, note, q -> reload());
+            else if (isToday && duty) { TextView g = button("Give leave", 0, v -> Leave.give(this, name, "", q -> { toast("Leave given ✓"); reload(); })); g.setContentDescription("Give leave " + name); LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(10); c.addView(g, gl); }
             String no = duty ? ready(o.optString("phone")) : "";
             if (!no.isEmpty()) { TextView w = Ui.text(this, "⚠ " + no, 12, 0xFFFFD58A, false); w.setPadding(0, dp(9), 0, 0); c.addView(w); }
         }
-        TextView tip = Ui.text(this, "Switch on = on duty that day. At " + f + " the agent's phone rings until 3 easy sums are solved. It rings again if the app is closed or the internet is off for over 5 minutes, while the 5 minute alarm is on.\n\nTo let an agent go offline, turn the switch off (day off). The alarm stops.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "The switch of an agent: on = works that day, off = day off.\n\nThe small button is his alarm time (yellow = his own). The phone rings after that many minutes away, until an easy sum is solved, only between " + f + " and " + t + " and only while the offline alarm is on.\n\nGive leave: no alarm and no fine until the time you choose. If he is not back by then, his phone rings.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
     }
     /** v8.2: one of the three rules, for all agents. Turning it off asks for how long. */
     private View rule(JSONObject sw, String key, String title, String what) {
@@ -746,13 +752,6 @@ public class MoreActivity extends Activity {
         if (m == null || m.length() == 0) to.addView(Ui.text(this, "Nothing yet. Every finished trade will show here.", 14, Glass.INK2, false));
     }
 
-    /** One asked break with its two buttons; also on the admin's home. */
-    static LinearLayout asked(Activity a, JSONObject o, Mine.Then then) {
-        String id = o.optString("id"), name = o.optString("name");
-        TextView no = Mine.small(a, "Reject", 0xFF962C49, v -> Mine.post(a, "/api/admin/breaks", Mine.body("break", id, "accept", false), then)), yes = Mine.small(a, "Accept", 0xFF2E9465, v -> Mine.post(a, "/api/admin/breaks", Mine.body("break", id, "accept", true), then));
-        no.setContentDescription("Reject " + name); yes.setContentDescription("Accept " + name);
-        return Mine.line(a, name + " wants " + span(o.optInt("mins")) + " off\nAsked at " + Ui.time(o.optLong("asked")), 0xFFFFFFFF, 0xFF3A2C10, 0xFFB7791F, no, yes);
-    }
     static LinearLayout fine(Activity a, JSONObject o, Mine.Then then) {
         String id = o.optString("id"), name = o.optString("name");
         TextView no = Mine.small(a, "Forgive", 0xFF27407A, v -> Mine.post(a, "/api/admin/breaks", Mine.body("away", id, "apply", false), then)), yes = Mine.small(a, "Apply", 0xFFD0466A, v -> Mine.post(a, "/api/admin/breaks", Mine.body("away", id, "apply", true), then));
@@ -764,8 +763,11 @@ public class MoreActivity extends Activity {
     private void showBreaks(JSONObject j) {
         list.removeAllViews(); JSONArray b = j.optJSONArray("breaks"), a = j.optJSONArray("aways"); int open = 0;
         head("Wants to go offline");
-        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) { open++; list.addView(asked(this, b.optJSONObject(i), this::showBreaks)); }
+        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) { open++; list.addView(Leave.asked(this, b.optJSONObject(i), this::showBreaks)); }
         if (open == 0) list.addView(Ui.text(this, "Nobody is waiting for an answer.", 14, Glass.INK2, false));
+        JSONArray lv = j.optJSONArray("leave"), of = j.optJSONArray("off");
+        for (int i = 0; lv != null && i < lv.length(); i++) { if (i == 0) head("On leave now"); list.addView(Leave.on(this, lv.optJSONObject(i), this::showBreaks)); }
+        for (int i = 0; of != null && i < of.length(); i++) { if (i == 0) head("Offline without permission"); list.addView(Leave.off(this, of.optJSONObject(i))); }
         int fines = 0; for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i).optString("status").equals("open")) { if (fines++ == 0) head("Fines to decide"); list.addView(fine(this, a.optJSONObject(i), this::showBreaks)); }
         sub(open + " waiting  ·  " + fines + (fines == 1 ? " fine" : " fines") + " to decide");
         rules(j.optJSONObject("rules"), "/api/admin/breaks", this::showBreaks);
@@ -782,14 +784,14 @@ public class MoreActivity extends Activity {
             boolean still = s.equals("away");
             old(o.optString("name"), still ? "Since " + Ui.time(o.optLong("from")) : Ui.at("d MMM, h:mm a", o.optLong("from")) + "  ·  " + span(gone(o)), still ? "Away now" : s.equals("warning") ? "Warning" : s.equals("applied") ? "Fine ₹" + o.optInt("amount") : "Forgiven", still || s.equals("applied") ? 0xFFFF9DBB : s.equals("warning") ? 0xFFFFD58A : Glass.INK2);
         }
-        TextView tip = Ui.text(this, "During an accepted break the waiting replies go to an agent who is online.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(10), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "To send an agent offline yourself, open Duty & alarm and press Give leave. During leave his unanswered users in Activate go to an agent who is online.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(10), dp(4), 0); list.addView(tip);
     }
     private void old(String name, String what, String end, int color) {
         LinearLayout c = card(); c.setOrientation(LinearLayout.HORIZONTAL); c.setGravity(Gravity.CENTER_VERTICAL);
         c.addView(Fx.avatar(this, name, name, 38)); LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(11), 0, dp(6), 0);
         t.addView(Ui.text(this, name, 15, Glass.INK, true)); t.addView(Ui.text(this, what, 12, Glass.INK2, false)); c.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); c.addView(Ui.text(this, end, 14, color, true));
     }
-    private static final String[][] RULE = { { "trade", "Trade Done, per app" }, { "payer", "Share of the payer, if another agent does the trade" }, { "fine2", "Fine, 2nd time in a day" }, { "fine3", "Fine, 3rd time and more" }, { "fineMax", "Most fine in a day" } };
+    private static final String[][] RULE = { { "trade", "Trade Done, per app" }, { "payer", "Share of the payer, if another agent does the trade" }, { "fine2", "Fine, 3rd time in a day (first two: warning)" }, { "fine3", "Fine, 4th time and more" }, { "fineMax", "Most fine in a day" } };
     private void rules(JSONObject r, String path, Go done) {
         if (r == null) return;
         head("Amounts"); LinearLayout c = card();
@@ -1030,6 +1032,25 @@ public class MoreActivity extends Activity {
                 });
             });
         });
+    }
+
+    // ---------- v8.7: the record of Auto transfer ----------
+
+    private void showMoves(JSONObject j) {
+        list.removeAllViews(); JSONArray m = j.optJSONArray("moves"), g = j.optJSONArray("agents"); int n = j.optInt("total"), slow = 0; for (int i = 0; g != null && i < g.length(); i++) slow += g.optJSONObject(i).optInt("slow");
+        sub(num(n) + (n == 1 ? " chat" : " chats") + ", " + when()); periods();
+        total("Chats moved, " + when(), num(n), num(slow) + " without a reply", num(n - slow) + " offline or on leave", () -> Glass.download(this, dates() + "&kind=moves", "Auto transfer, " + when()));
+        if (n == 0) { TextView e = Ui.text(this, "No chat was moved in these days.", 14, Glass.INK2, false); e.setPadding(dp(2), dp(8), dp(2), 0); list.addView(e); return; }
+        LinearLayout c = card(); cells(c, Glass.INK2, false, "Agent", "No reply", "Went, all", "Got");
+        for (int i = 0; g != null && i < g.length(); i++) { JSONObject o = g.optJSONObject(i); cells(c, Glass.INK, false, o.optString("name"), num(o.optInt("slow")), num(o.optInt("gone")), num(o.optInt("got"))); }
+        String last = "";
+        for (int i = 0; m != null && i < m.length(); i++) {
+            JSONObject o = m.optJSONObject(i); long at = o.optLong("t"); String day = Ui.day(at), why = o.optString("why"), f = o.optString("from"), to = o.optString("to"); if (!day.equals(last)) { head(Ui.dayLabel(at)); last = day; }
+            c = card(); TextView nm = Ui.text(this, o.optString("name"), 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); nm.setPadding(0, 0, 0, dp(8)); c.addView(nm);
+            LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.addView(who(f, f), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(Glass.icon(this, "send", Glass.SOFT, 18)); LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1); tl.leftMargin = dp(12); r.addView(who(to, to), tl); c.addView(r);
+            TextView b = Ui.text(this, Ui.time(at) + "  ·  " + (why.equals("slow") ? "No reply for 6 min" : why.equals("break") ? "On leave" : "Offline"), 13, Glass.INK2, false); b.setPadding(0, dp(9), 0, 0); c.addView(b);
+        }
+        if (m != null && n > m.length()) list.addView(Ui.text(this, "The newest " + m.length() + " are here. The Excel file has all of them.", 12, Glass.INK2, false));
     }
 
     // ---------- transfer history ----------

@@ -5,7 +5,7 @@ import { sameName, type Session } from "@/lib/auth";
 
 // Ashish Team v6.0 (25 Dec 2026): the list read already holds the last messages of every chat. They are shared here, so the app
 // can get many chats at once and a chat opens with its messages already on the phone. Aarohi only.
-export type SharedUser = { id: string; name?: string; assignedTo: string; tradeStatus: string; bonus: string; unread: number; lastTime: number; trades?: Record<string, string> };
+export type SharedUser = { id: string; name?: string; assignedTo: string; tradeStatus: string; bonus: string; unread: number; lastTime: number; waitFrom?: number; trades?: Record<string, string> };
 type Share = { byChat: Map<string, Row[]>; users: Map<string, SharedUser>; at: number };
 const g = globalThis as unknown as { __chatShare?: Share };
 

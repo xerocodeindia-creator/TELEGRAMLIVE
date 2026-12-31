@@ -465,9 +465,8 @@ public class ShotTest {
         if (!BuildConfig.IS_AAROHI) return;
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR");
         FakeServer server = new FakeServer(); login(server, ctx);
-        View r = more(ctx, "wallet"); assertNotNull(find(r, "Balance now ₹430")); assertNotNull(find(r, "₹1,880")); assertNotNull(find(r, "Given ₹2,000")); assertNotNull(find(r, "111 payments")); assertNotNull(find(r, "−₹50")); assertNotNull(find(r, "Below zero. Add money")); assertNotNull(find(r, "Alarm at −₹500")); assertNotNull(find(r, "not fixed")); assertNotNull(find(r, "No money given, no payment yet"));
+        View r = more(ctx, "wallet"); assertNotNull(find(r, "Balance now ₹430")); assertNotNull(find(r, "₹1,880")); assertNotNull(find(r, "Given ₹2,000")); assertNotNull(find(r, "111 payments")); assertNotNull(find(r, "−₹50")); assertNotNull(find(r, "Below zero. Add money")); assertNotNull(find(r, "A wallet can go below zero")); assertNull(desc(r, "Edit alarm limit")); assertNotNull(find(r, "not fixed")); assertNotNull(find(r, "No money given, no payment yet"));
         desc(r, "Add money Abhay Thakur").performClick(); idle(3); View ad = dialog().getWindow().getDecorView(); ((EditText) desc(ad, "₹ amount")).setText("100"); assertNotNull(find(ad, "−₹50  +  ₹100  =  ₹50 new balance")); if (out != null) v0(ad, 720, 700, out + "/v81_add.png"); dialog().dismiss();
-        desc(r, "Edit alarm limit").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "Alarm limit ₹")).setText("300"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15); assertEquals(300, server.walletCalls.remove(0).getInt("limit"));
         if (out != null) v0(r, 720, 1700, out + "/wallet.png");
         desc(r, "Add money Rahul").performClick(); idle(3); ((EditText) desc(dialog().getWindow().getDecorView(), "₹ amount")).setText("500"); dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(15);
         assertEquals(500, server.walletCalls.get(0).getInt("amount")); assertEquals("add", server.walletCalls.get(0).getString("kind")); assertEquals("Rahul", server.walletCalls.get(0).getString("name"));
@@ -481,11 +480,11 @@ public class ShotTest {
         r = more(ctx, "duty"); assertNotNull(find(r, "9:30 AM – 3:30 PM")); assertNotNull(find(r, "⚠ Not allowed on the phone yet: battery")); assertNotNull(find(r, "Day off")); if (out != null) v0(r, 720, 1500, out + "/duty.png");
         ((Switch) desc(r, "Duty Rahul")).setChecked(false); idle(15); assertFalse(server.adminDuty.get(0).getBoolean("on")); assertEquals("Rahul", server.adminDuty.get(0).getString("name"));
         // v8.2: the three rules
-        server.adminDuty.clear(); r = more(ctx, "duty"); ((Switch) desc(r, "5 minute alarm")).setChecked(false); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick(); idle(5); assertTrue("cancel changes nothing", server.adminDuty.isEmpty() && ((Switch) desc(r, "5 minute alarm")).isChecked());
-        ((Switch) desc(r, "5 minute alarm")).setChecked(false); idle(3); if (out != null) v0(dialog().getWindow().getDecorView(), 720, 500, out + "/v82_off.png"); Shadows.shadowOf(dialog()).clickOnItem(0); idle(15);
+        server.adminDuty.clear(); r = more(ctx, "duty"); ((Switch) desc(r, "Offline alarm")).setChecked(false); idle(3); dialog().getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick(); idle(5); assertTrue("cancel changes nothing", server.adminDuty.isEmpty() && ((Switch) desc(r, "Offline alarm")).isChecked());
+        ((Switch) desc(r, "Offline alarm")).setChecked(false); idle(3); if (out != null) v0(dialog().getWindow().getDecorView(), 720, 500, out + "/v82_off.png"); Shadows.shadowOf(dialog()).clickOnItem(0); idle(15);
         assertEquals("alarm", server.adminDuty.get(0).getString("switch")); assertFalse(server.adminDuty.get(0).getBoolean("on")); assertTrue(server.adminDuty.get(0).getBoolean("today")); assertNotNull(find(r, "Off today, on again tomorrow"));
-        ((Switch) desc(r, "Warning and fine")).setChecked(false); idle(3); Shadows.shadowOf(dialog()).clickOnItem(1); idle(15); assertFalse(server.adminDuty.get(1).getBoolean("today")); assertNotNull(find(r, "Off until you turn it on")); assertTrue(((Switch) desc(r, "Move waiting chats")).isChecked()); if (out != null) v0(r, 720, 1700, out + "/v82_duty.png");
-        ((Switch) desc(r, "5 minute alarm")).setChecked(true); idle(15); assertTrue(server.adminDuty.get(2).getBoolean("on"));
+        ((Switch) desc(r, "Warning and fine")).setChecked(false); idle(3); Shadows.shadowOf(dialog()).clickOnItem(1); idle(15); assertFalse(server.adminDuty.get(1).getBoolean("today")); assertNotNull(find(r, "Off until you turn it on")); assertTrue(((Switch) desc(r, "Auto transfer")).isChecked()); if (out != null) v0(r, 720, 1700, out + "/v82_duty.png");
+        ((Switch) desc(r, "Offline alarm")).setChecked(true); idle(15); assertTrue(server.adminDuty.get(2).getBoolean("on"));
         assertEquals("", MoreActivity.ready("v=6.2,n=1,e=1,b=1,f=1"));
         r = more(ctx, "mywallet"); assertNotNull(find(r, "₹480")); if (out != null) v0(r, 720, 1000, out + "/mywallet.png");
     }
@@ -523,9 +522,9 @@ public class ShotTest {
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); member(server, ctx); Duty.login(ctx);
         long now = System.currentTimeMillis(), min = 60000;
         Duty.Day d = new Duty.Day(); d.on = true; d.known = true; d.start = now; d.end = now + 360 * min;
-        assertEquals("start time", now, Duty.due(d, 0, false, now - min)); assertEquals("left before the start", now, Duty.due(d, now - 90 * min, false, now));
-        assertEquals("5 minutes after he left", now + 25 * min, Duty.due(d, now + 20 * min, false, now + 21 * min)); assertEquals("in the app", 0, Duty.due(d, 0, true, now + min));
-        assertEquals("over", 0, Duty.due(d, 0, false, d.end)); assertEquals("5 minutes end after the work time", 0, Duty.due(d, d.end - 2 * min, false, d.end - min)); d.on = false; assertEquals("day off", 0, Duty.due(d, 0, false, now + min));
+        assertEquals("start time", now, Duty.due(d, 0, false, now - min, 5 * min)); assertEquals("left before the start", now, Duty.due(d, now - 90 * min, false, now, 5 * min));
+        assertEquals("5 minutes after he left", now + 25 * min, Duty.due(d, now + 20 * min, false, now + 21 * min, 5 * min)); assertEquals("in the app", 0, Duty.due(d, 0, true, now + min, 5 * min));
+        assertEquals("over", 0, Duty.due(d, 0, false, d.end, 5 * min)); assertEquals("5 minutes end after the work time", 0, Duty.due(d, d.end - 2 * min, false, d.end - min, 5 * min)); d.on = false; assertEquals("day off", 0, Duty.due(d, 0, false, now + min, 5 * min));
 
         android.content.SharedPreferences p = ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE);
         server.dutyOn = true; Duty.ask(ctx, 5000);
@@ -716,6 +715,31 @@ public class ShotTest {
         desc(r, "Accept Rahul").performClick(); idle(15); assertNull(desc(r, "Accept Rahul"));
     }
 
+    /** v8.7: the minutes of the alarm, giving leave, the record of Auto transfer, Accept on the notification. */
+    @Test public void leaveAndMinutes() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx);
+        View r = more(ctx, "duty"); for (String t : new String[]{ "Offline alarm", "Change minutes", "Auto transfer", "See the record", "5 min", "30 min", "On leave till 12:40", "On duty  ·  Online", "Day off" }) assertNotNull(t, find(r, t)); if (out != null) v0(r, 720, 2000, out + "/v87_duty.png");
+        server.adminDuty.clear(); desc(r, "Change minutes") ; find(r, "Change minutes").performClick(); idle(3); View d = dialog().getWindow().getDecorView(); assertEquals("30", ((EditText) desc(d, "Minutes")).getText().toString()); if (out != null) v0(d, 660, 1100, out + "/v87_min0.png");
+        desc(d, "Ring after 45 min").performClick(); desc(d, "More").performClick(); assertEquals("46", ((EditText) desc(d, "Minutes")).getText().toString()); desc(d, "Save").performClick(); idle(15); assertEquals("", server.adminDuty.get(0).getString("who")); assertEquals(46, server.adminDuty.get(0).getInt("late"));
+        desc(r, "Alarm minutes Rahul").performClick(); idle(3); d = dialog().getWindow().getDecorView(); assertEquals("5", ((EditText) desc(d, "Minutes")).getText().toString()); assertNotNull(find(d, "No alarm for Rahul")); if (out != null) v0(d, 660, 1240, out + "/v87_min.png");
+        desc(d, "Ring after 10 min").performClick(); desc(d, "Save").performClick(); idle(15); assertEquals("Rahul", server.adminDuty.get(1).getString("who")); assertEquals(10, server.adminDuty.get(1).getInt("late"));
+        r = more(ctx, "duty"); desc(r, "Alarm minutes Rahul").performClick(); idle(3); d = dialog().getWindow().getDecorView(); desc(d, "Same as everyone").performClick(); idle(15); assertTrue(server.adminDuty.get(2).isNull("late"));
+        r = more(ctx, "duty"); desc(r, "Alarm minutes Rahul").performClick(); idle(3); d = dialog().getWindow().getDecorView(); ((Switch) desc(d, "No alarm")).setChecked(true); desc(d, "Save").performClick(); idle(15); assertEquals(0, server.adminDuty.get(3).getInt("late"));
+        server.v68.clear(); r = more(ctx, "duty"); desc(r, "Give leave Rahul").performClick(); idle(3); d = dialog().getWindow().getDecorView(); ((EditText) desc(d, "Leave note")).setText("Lunch"); if (out != null) v0(d, 660, 1100, out + "/v87_leave.png"); desc(d, "Leave 1 hour").performClick(); desc(d, "Give leave").performClick(); idle(15);
+        assertEquals("Rahul", server.v68.get(0).getString("leave")); assertEquals(60, server.v68.get(0).getInt("mins")); assertEquals("Lunch", server.v68.get(0).getString("note"));
+        r = more(ctx, "duty"); desc(r, "Change leave Abhay Thakur").performClick(); idle(3); d = dialog().getWindow().getDecorView(); assertEquals("Lunch", ((EditText) desc(d, "Leave note")).getText().toString()); desc(d, "Leave Whole day").performClick(); desc(d, "Give leave").performClick(); idle(15); assertTrue(server.v68.get(1).getBoolean("day"));
+        r = more(ctx, "duty"); desc(r, "10 minutes more Abhay Thakur").performClick(); idle(15); assertTrue(server.v68.get(2).getBoolean("more")); r = more(ctx, "duty"); desc(r, "Back now Abhay Thakur").performClick(); idle(15); assertEquals("Abhay Thakur", server.v68.get(3).getString("back"));
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); idle(25); r = a.getWindow().getDecorView(); for (String t : new String[]{ "Rahul wants 30 min off", "Ansh is offline", "On leave till 12:40" }) assertNotNull(t, find(r, t)); if (out != null) v0(r, 720, 1600, out + "/v87_home.png");
+        server.asked.clear(); r = more(ctx, "moves"); for (String t : new String[]{ "Ravi", "2 without a reply", "Download Excel", "Customize", "No reply" }) assertNotNull(t, find(r, t)); String td = Ui.day(System.currentTimeMillis()); assertTrue(server.asked.toString(), server.asked.contains("moves range=custom&from=" + td + "&to=" + td)); if (out != null) v0(r, 720, 1700, out + "/v87_moves.png");
+        // the notification
+        long now = System.currentTimeMillis(); android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE); ctx.getSharedPreferences("aisha_team", Context.MODE_PRIVATE).edit().putLong("alerts_shown", 1).apply();
+        Alerts.got(ctx, new JSONObject().put("log", new JSONArray().put(new JSONObject().put("id", "break:b1").put("t", now).put("title", "Rahul wants to go offline").put("text", "For 30 minutes."))));
+        android.app.Notification n = Shadows.shadowOf(nm).getNotification("break:b1".hashCode()); assertNotNull(n); assertEquals(2, n.actions.length); assertEquals("Accept", n.actions[1].title.toString()); server.v68.clear();
+        Intent in = Shadows.shadowOf(n.actions[1].actionIntent).getSavedIntent(); assertEquals("Accept", in.getAction()); final boolean[] end = { false }; Alerts.answer(ctx, in.getStringExtra("id"), in.getStringExtra("title"), true, () -> end[0] = true); idle(20);
+        assertTrue(end[0]); assertEquals("b1", server.v68.get(0).getString("break")); assertTrue(server.v68.get(0).getBoolean("accept")); assertNull("the question is gone", Shadows.shadowOf(nm).getNotification("break:b1".hashCode())); assertNotNull(Shadows.shadowOf(nm).getNotification("offbreak:b1".hashCode()));
+    }
+
     /** v6.8: app open but no internet: rings after 5 minutes until the internet is back. An accepted break keeps it silent. */
     @Test public void noInternetAlarm() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;
@@ -735,7 +759,7 @@ public class ShotTest {
             Duty.test = true; al = Robolectric.buildActivity(AlarmActivity.class).setup().get(); type(al.getWindow().getDecorView(), solve(al.getWindow().getDecorView())); idle(5); assertNotNull(AlarmService.words()); assertNotNull(find(al.getWindow().getDecorView(), "No internet!"));
             Duty.test = false; Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(21)); idle(12); assertNull(AlarmService.words());
             // break
-            server.breakState = "accepted"; Duty.keep(ctx, server.duty()); p.edit().putLong("duty_left", now - 20 * min).apply(); assertFalse("on a break", Duty.ringNow(ctx)); JSONObject d = server.duty(); d.getJSONObject("break").put("until", now - 6 * min); Duty.keep(ctx, d); assertTrue("5 minutes after its end", Duty.ringNow(ctx));
+            server.breakState = "accepted"; Duty.keep(ctx, server.duty()); p.edit().putLong("duty_left", now - 20 * min).apply(); assertFalse("on a break", Duty.ringNow(ctx)); JSONObject d = server.duty(); d.getJSONObject("break").put("until", now - 6 * min); Duty.keep(ctx, d); assertTrue("5 minutes after its end", Duty.ringNow(ctx)); d.getJSONObject("break").put("until", now - 2000); Duty.keep(ctx, d); assertTrue("v8.7: at once when his leave is over", Duty.ringNow(ctx)); d.getJSONObject("break").put("status", "ended").put("until", now - 2 * min); Duty.keep(ctx, d); assertFalse("came back: his minutes count again", Duty.ringNow(ctx)); d.put("late", 1); Duty.keep(ctx, d); assertTrue("his own minutes", Duty.ringNow(ctx));
             server.breakState = "pending"; Duty.keep(ctx, server.duty()); assertTrue("not accepted: rings", Duty.ringNow(ctx)); d = server.duty(); d.put("from", d.getString("to")); Duty.keep(ctx, d); assertFalse("alarm switched off by the admin", Duty.ringNow(ctx)); assertEquals(0, Duty.sums(ctx)); Duty.keep(ctx, server.duty());
         } finally { Duty.test = null; Duty.netLost = 0; Duty.front = false; p.edit().remove("net_alarm").remove("duty_left").apply(); }
     }

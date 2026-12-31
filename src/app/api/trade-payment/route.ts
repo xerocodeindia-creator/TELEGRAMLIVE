@@ -6,8 +6,7 @@ import { getTemplates } from "@/lib/trade-templates";
 import { waitUntil } from "@vercel/functions";
 import { logTradeEvent } from "@/lib/trade-history";
 import { IS_AISHA } from "@/lib/brand";
-import { hold, minusLimit, payRates, release, settle, walletOf, type Move } from "@/lib/wallet";
-import { raise } from "@/lib/alerts";
+import { hold, release, settle, walletOf, type Move } from "@/lib/wallet";
 import { helpPaid, openHelp } from "@/lib/pay-help";
 import { TRADE_APPS_ON, parseTrades, tradesJson, type TradeMap } from "@/lib/trade-apps";
 
@@ -85,10 +84,8 @@ export async function POST(req: Request) {
   if (!IS_AISHA) bg.push(helpPaid(chatId, template.key, session.name).catch(() => undefined));
   let balance: number | undefined;
   if (move) {
-    const w = await walletOf(session.name), limit = await minusLimit(), low = Math.max(20, ...Object.values(await payRates()));
-    balance = w.balance;
-    if (w.balance <= -limit) bg.push(raise(`wallet-minus:${session.name}:${w.lastAdd}:${Math.floor(-w.balance / limit)}`, `${session.name}'s wallet is −₹${-w.balance}`, `It is below your limit of −₹${limit}. Payments go on. Add the money you gave.`).catch(() => undefined));
-    else if (w.balance < low) bg.push(raise(`wallet-low:${session.name}:${w.lastAdd}`, `${session.name}'s wallet is ${w.balance < 0 ? "below zero" : "almost empty"}`, `Balance ${w.balance < 0 ? "−" : ""}₹${Math.abs(w.balance)}. Payments go on. Add money to the wallet.`).catch(() => undefined));
+    // v8.7 (1 Jan 2027), the admin: a wallet may go below zero as far as it likes, the agent goes on paying and no phone rings for it.
+    balance = (await walletOf(session.name)).balance;
   }
   bg.push(pauseAfterHumanReply(chatId).catch(() => undefined));
   waitUntil(Promise.all(bg));

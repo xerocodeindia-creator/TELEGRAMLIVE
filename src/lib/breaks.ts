@@ -5,14 +5,13 @@ import { REVENUE_TABLE } from "@/lib/revenue";
 // Also here: being away without asking (one record per time, a fine only when the admin presses Apply) and the amounts for all of it.
 const IST = 5.5 * 3600 * 1000, MIN = 60000;
 const dayOf = (t: number) => new Date(t + IST).toISOString().slice(0, 10);
-export const LATE = 5 * MIN;  // the alarm rings
-export const COVER = 7 * MIN; // two minutes later his replies go to somebody else
+export const GRACE = 2 * MIN; // so long after his alarm it is written down (warning, fine)
 
-export type Break = { id: string; name: string; asked: number; mins: number; status: "pending" | "accepted" | "rejected" | "ended" | "cancelled"; at: number; until: number };
+export type Break = { id: string; name: string; asked: number; mins: number; status: "pending" | "accepted" | "rejected" | "ended" | "cancelled"; at: number; until: number; note?: string; given?: boolean };
 /** status: away = still gone · warning = first time that day · open = the admin has to decide · applied / forgiven */
 export type Away = { id: string; name: string; day: string; from: number; to: number; no: number; amount: number; status: "away" | "warning" | "open" | "applied" | "forgiven" };
 export type Rules = { trade: number; payer: number; fine2: number; fine3: number; fineMax: number };
-export const RULES: Rules = { trade: 25, payer: 7, fine2: 25, fine3: 50, fineMax: 100 };
+export const RULES: Rules = { trade: 25, payer: 7, fine2: 100, fine3: 150, fineMax: 500 };
 type State = { breaks: Break[]; aways: Away[]; rules: Rules };
 const g = globalThis as unknown as { __breaks?: State; __breaksLoad?: Promise<State> };
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -41,7 +40,7 @@ const alive = (b: Break, now: number) => dayOf(b.asked) === dayOf(now) && (b.sta
 export async function listBreaks(now = Date.now()) { return (await state()).breaks.filter(b => alive(b, now)); }
 /** His last one today: what his phone and his screen show. */
 export async function breakOf(name: string, now = Date.now()): Promise<Break | null> { const l = (await listBreaks(now)).filter(b => same(b.name, name)); return l[l.length - 1] || null; }
-/** Until when he is allowed to be away: 0 = no break today; a time that has gone = his 5 minutes run from then. */
+/** Until when he is allowed to be away: 0 = no break today; a time that has gone = his minutes run from then. */
 export function allowedTill(list: Break[], name: string) { return Math.max(0, ...list.filter(b => same(b.name, name) && (b.status === "accepted" || b.status === "ended")).map(b => b.until)); }
 
 export async function askBreak(name: string, mins: number, now = Date.now()): Promise<Break> {
@@ -56,6 +55,36 @@ export async function answerBreak(id: string, yes: boolean, by: string, now = Da
   await saveBreaks(s, s.breaks.map(x => x.id === id ? n : x), by);
   return n;
 }
+/** v8.7: the admin sends an agent offline himself, or changes the time. `until` = when he has to be back. */
+export async function giveBreak(name: string, until: number, note: string, by: string, now = Date.now()): Promise<Break> {
+  const s = await state(), live = (x: Break) => same(x.name, name) && (x.status === "pending" || (x.status === "accepted" && x.until > now)), old = s.breaks.find(x => live(x) && x.status === "accepted");
+  const b: Break = { id: old?.id || now.toString(36) + Math.random().toString(36).slice(2, 5), name, asked: old?.asked || now, mins: Math.max(1, Math.round((until - (old?.at || now)) / MIN)), status: "accepted", at: old?.at || now, until, given: true, ...(note ? { note: note.slice(0, 120) } : {}) };
+  await saveBreaks(s, [...s.breaks.filter(x => x.id !== b.id).map(x => live(x) ? { ...x, status: "cancelled" as const } : x), b], by);
+  return b;
+}
+export const leaveOf = (list: Break[], name: string, now: number) => list.find(b => same(b.name, name) && b.status === "accepted" && b.until > now);
+
+// v8.7: after how many minutes away an agent's phone rings. One number for everybody, and an own one for whoever has it; 0 = his never rings.
+export type Late = { all: number; each: Record<string, number> };
+const l8 = globalThis as unknown as { __late?: Late };
+export function cleanLate(v: any): Late {
+  const n = (x: unknown, d: number, low: number) => { const k = Math.round(Number(x)); return Number.isFinite(k) && k >= low && k <= 480 ? k : d; }, each: Record<string, number> = {};
+  if (v?.each && typeof v.each === "object") for (const [k, x] of Object.entries(v.each)) { const m = n(x, -1, 0); if (m >= 0) each[k.trim().toLowerCase()] = m; }
+  return { all: n(v?.all, 30, 1), each };
+}
+export async function getLate(): Promise<Late> {
+  if (l8.__late) return l8.__late;
+  const r = await findByColumn(REVENUE_TABLE, "client_id", "alarm_minutes"); let v = null; try { v = r ? JSON.parse(String(r.value)) : null; } catch {}
+  return (l8.__late = cleanLate(v));
+}
+export const lateMin = (l: Late, name: string) => l.each[name.trim().toLowerCase()] ?? l.all;
+/** name "" = everybody (own numbers stay); mins null = the same as everybody again. */
+export async function saveLate(name: string, mins: number | null, by: string) {
+  const old = await getLate(), k = name.trim().toLowerCase(), each = { ...old.each };
+  if (k) { if (mins === null) delete each[k]; else each[k] = mins; }
+  const next = cleanLate({ all: k ? old.all : mins, each }); await put("alarm_minutes", next, by); return (l8.__late = next);
+}
+
 /** Back early, or he does not need it any more. */
 export async function endBreak(name: string, now = Date.now()) {
   const s = await state(), live = (x: Break) => same(x.name, name) && (x.status === "pending" || (x.status === "accepted" && x.until > now));
@@ -107,11 +136,11 @@ export async function openAway(name: string, from: number, now = Date.now()) {
 }
 /** A day off or an accepted break came meanwhile: it does not count. */
 export async function dropAway(id: string) { const s = await state(); await saveAways(s, s.aways.filter(a => a.id !== id), "server"); }
-/** First time that day a warning, then the fine, never more than the day's limit. Forgiven ones do not count. */
+/** v8.7: the first two times that day a warning, the 3rd time fine2, from the 4th on fine3, never more than the day's limit. Forgiven ones do not count. */
 export function fineFor(before: Away[], r: Rules): { no: number; amount: number; status: Away["status"] } {
   const l = before.filter(a => a.status !== "forgiven" && a.status !== "away"), no = l.length + 1, had = l.reduce((n, a) => n + a.amount, 0);
-  if (no === 1) return { no, amount: 0, status: "warning" };
-  const amount = Math.max(0, Math.min(no === 2 ? r.fine2 : r.fine3, r.fineMax - had));
+  if (no <= 2) return { no, amount: 0, status: "warning" };
+  const amount = Math.max(0, Math.min(no === 3 ? r.fine2 : r.fine3, r.fineMax - had));
   return { no, amount, status: amount ? "open" : "warning" };
 }
 export async function closeAway(id: string, to: number): Promise<Away | null> {
