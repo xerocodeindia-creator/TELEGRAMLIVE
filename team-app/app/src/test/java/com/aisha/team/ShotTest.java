@@ -244,7 +244,30 @@ public class ShotTest {
         int[] w = { 822 }; for (int k = 0; k < 2; k++) {
             col.measure(View.MeasureSpec.makeMeasureSpec(w[0], View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, w[0], col.getMeasuredHeight(), out + (k == 0 ? "/n2.png" : "/n3.png"));
         }
-        find(r, "Month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
+        find(r, "This month").performClick(); idle(60); v0(r, 822, 1828, out + "/n4.png");
+    }
+
+    /** v8.6: the dates over the leaderboard and over the page are one choice. */
+    private static void bothOn(View r, String on) {
+        for (String[] d : AdminActivity.DATES) for (String w : new String[]{ "", "Leaderboard " }) {
+            TextView t = (TextView) desc(r, w + d[1]); assertNotNull(w + d[1], t); assertEquals(w + d[1] + ", chosen " + on, d[1].equals(on), t.getBackground() != null);
+        }
+    }
+    @Test @Config(sdk = 34, qualifiers = "w411dp-h914dp-xhdpi") public void boardDates() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        long k = Ui.parse("2027-01-01T03:40:00+05:30"); assertEquals("2026-12-01 2026-12-31", String.join(" ", AdminActivity.lastMonth(k)));
+        assertEquals("2027-02-01 2027-02-28", String.join(" ", AdminActivity.lastMonth(Ui.parse("2027-03-31T23:00:00+05:30"))));
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx); server.goal = 1000; server.big = true;
+        AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); View r = a.getWindow().getDecorView(); idle(90);
+        bothOn(r, "Today");
+        for (String s : new String[]{ "Yesterday", "Last 7 days", "This month", "Today" }) { desc(r, "Leaderboard " + s).performClick(); idle(25); bothOn(r, s); }
+        desc(r, "Yesterday").performClick(); idle(25); bothOn(r, "Yesterday");
+        String[] lm = AdminActivity.lastMonth(System.currentTimeMillis()); server.log.clear();
+        desc(r, "Leaderboard Last month").performClick(); idle(40); bothOn(r, "Last month");
+        boolean asked = false; synchronized (server.log) { for (String x : server.log) if (x.contains("/api/admin/stats?range=custom&from=" + lm[0] + "&to=" + lm[1])) asked = true; }
+        assertTrue("last month is asked with its dates " + server.log, asked);
+        if (out != null) { View col = (View) find(r, "Hi, ").getParent().getParent().getParent(); for (int i = 0; i < 2; i++) { col.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); v0(r, 822, col.getMeasuredHeight(), out + "/v86_home.png"); } }
+        desc(r, "Leaderboard Custom").performClick(); idle(5); assertNotNull("asks the dates", org.robolectric.shadows.ShadowDialog.getLatestDialog()); bothOn(r, "Last month");
     }
 
     /** v5.0: an open list says which one it is and downloads exactly itself. */
