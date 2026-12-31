@@ -74,7 +74,7 @@ class FakeServer {
     static JSONObject o(Object... kv) throws Exception { JSONObject j = new JSONObject(); for (int i = 0; i < kv.length; i += 2) j.put((String) kv[i], kv[i + 1]); return j; }
     final java.util.List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
     final JSONObject switches = new JSONObject(); { try { for (String k : new String[]{ "alarm", "fine", "chats" }) switches.put(k, o("on", true, "until", 0L)); } catch (Exception ignored) { } }
-    boolean hidden, noCallers; final java.util.List<JSONObject> callPosts = new java.util.concurrent.CopyOnWriteArrayList<>(); JSONArray leads = new JSONArray(); // v8.6
+    long adminAt; boolean hidden, noCallers; final java.util.List<JSONObject> callPosts = new java.util.concurrent.CopyOnWriteArrayList<>(); JSONArray leads = new JSONArray(); // v8.6
     volatile boolean dutyOn; boolean wallet; int payStatus = 200;
     final java.util.List<String> dutyCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<JSONObject> adminDuty = new java.util.concurrent.CopyOnWriteArrayList<>(), walletCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -369,9 +369,10 @@ class FakeServer {
                 case "/api/admin/assign": assignCalls.add(new JSONObject(body)); return send(200, new JSONObject().put("changed", 30).put("failed", 0).put("counts", new JSONObject().put("Rahul", 15).put("Ashu", 15)));
                 case "/api/manual-reply": sentTexts.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
                 case "/api/send-photo": sentPhotos.add(new JSONObject(body)); return send(200, new JSONObject().put("sent", true));
+                case "/api/admin/password": { JSONObject b = new JSONObject(body); if (!b.getString("old").equals(ADMIN_PASSWORD)) return send(422, o("error", "The old password is wrong")); accountCalls.add(b); adminAt = now; return send(200, o("ok", true, "token", TOKEN)); }
                 case "/api/admin/accounts": {
                     if (method.equals("POST")) { JSONObject b = new JSONObject(body); accountCalls.add(b); if (b.optString("action").equals("delete")) { if (!b.optString("code").equals("0000")) return send(422, o("error", "Wrong password")); JSONArray left = new JSONArray(); for (int i = 0; i < accounts.length(); i++) if (!accounts.getJSONObject(i).getString("id").equals(b.getString("id"))) left.put(accounts.get(i)); while (accounts.length() > 0) accounts.remove(0); for (int i = 0; i < left.length(); i++) accounts.put(left.get(i)); return send(200, o("ok", true, "moved", 52, "to", b.optString("to"), "accounts", accounts)); } if (b.optString("name").equals("Taken")) return send(400, new JSONObject().put("error", "A member with this name already has an ID")); if (b.optString("action").equals("create")) accounts.put(new JSONObject().put("id", b.getString("id").isEmpty() ? b.getString("name").toLowerCase() : b.getString("id")).put("name", b.getString("name")).put("active", true)); }
-                    return send(200, new JSONObject().put("ok", true).put("login", method.equals("POST") ? new JSONObject().put("id", "newid").put("name", "New").put("password", "abcd2345").put("link", "https://x") : null).put("accounts", accounts));
+                    return send(200, new JSONObject().put("ok", true).put("login", method.equals("POST") ? new JSONObject().put("id", "newid").put("name", "New").put("password", "abcd2345").put("link", "https://x") : null).put("accounts", accounts).put("admin", o("name", "Ashish", "at", adminAt)));
                 }
                 case "/api/admin/trade-messages": {
                     if (ex.getMethod().equals("POST")) { JSONObject b = new JSONObject(body); messageSaves.add(b); CUSTOM_DEFAULTS.put(b.getString("app"), b.getString("message")); }

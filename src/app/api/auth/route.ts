@@ -1,4 +1,5 @@
-import { reqHost } from "@/lib/auth";
+import { reqHost, requireAdmin, sessionValue } from "@/lib/auth";
+import { isMasterPassword, masterVersion } from "@/lib/master";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
@@ -8,30 +9,9 @@ import { isTraining } from "@/lib/training-name";
 import { ACCOUNTS_ON, deletedNames, listAccounts, accountLogin } from "@/lib/accounts";
 
 const cookieName = "aarohi_admin_session";
-function b64(s: string) { return Buffer.from(s).toString("base64url"); }
-function signature(value: string, secret: string) { return crypto.createHmac("sha256", secret).update(value).digest("base64url"); }
-function sessionValue(secret: string, role = "web", name = "") {
-  const payload = b64(JSON.stringify({ exp: Date.now() + 8 * 60 * 60 * 1000, n: crypto.randomBytes(18).toString("hex"), role, name }));
-  return payload + "." + signature(payload, secret);
-}
-function validSession(token: string, secret: string) {
-  const [payload, sig] = token.split(".");
-  if (!payload || !sig) return false;
-  const expected = Buffer.from(signature(payload, secret));
-  const given = Buffer.from(sig);
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return false;
-  try { return JSON.parse(Buffer.from(payload, "base64url").toString()).exp > Date.now(); } catch { return false; }
-}
-async function isAuthed() {
-  const jar = await cookies();
-  const password = process.env.DASHBOARD_ADMIN_PASSWORD;
-  const secret = process.env.DASHBOARD_SESSION_SECRET;
-  const token = jar.get(cookieName)?.value || "";
-  return !!password && !!secret && validSession(token, secret);
-}
 export async function GET() {
   const passwordConfigured = !!process.env.DASHBOARD_ADMIN_PASSWORD && !!process.env.DASHBOARD_SESSION_SECRET;
-  const ok = passwordConfigured && await isAuthed();
+  const ok = passwordConfigured && await requireAdmin();
   return NextResponse.json({ authenticated: ok, passwordConfigured }, { headers: { "Cache-Control": "no-store" } });
 }
 export async function POST(req: Request) {
@@ -45,9 +25,10 @@ export async function POST(req: Request) {
   const given = String(body.password || "");
   const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
   // Ashish Team master admin (27 Nov 2026): separate password, Aarohi only (env AAROHI_MASTER_PASSWORD).
-  const master = process.env.AAROHI_MASTER_PASSWORD || ""; // per Vercel project: each bot has its own admin password
+  // v8.7: he can change it in the app (lib/master.ts).
+  let admin = false; try { admin = await isMasterPassword(given); } catch { return NextResponse.json({ error: "The server is busy. Try again in a moment" }, { status: 503 }); }
   let role = "", who = name;
-  if (master && same(master, given)) role = "master";
+  if (admin) role = "master";
   else if (ACCOUNTS_ON && body.app === true && name) {
     // Ashish Team (2 Dec 2026): the "name" box is the member's own ID; his password is checked against his ID.
     const acc = await accountLogin(name, given).catch(() => null);
@@ -64,7 +45,7 @@ export async function POST(req: Request) {
   else if (same(password, given)) role = name && body.app === true ? "member" : "web";
   if (!role) return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
   const shown = role === "master" ? name || "Admin" : who;
-  const token = sessionValue(secret, role, shown);
+  const token = sessionValue(secret, role, shown, role === "master" ? await masterVersion() : 0);
   if (role === "member" && !isTraining(shown)) waitUntil(touchMember(shown).catch(() => undefined));
   const res = NextResponse.json({ authenticated: true, role, name: shown });
   res.cookies.set(cookieName, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 8 * 60 * 60 });

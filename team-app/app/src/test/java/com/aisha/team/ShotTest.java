@@ -618,6 +618,16 @@ public class ShotTest {
         Duty.front = true; Duty.left(ctx); assertEquals("put away: hidden again", "", Api.earnPin); Duty.front = false;
     }
 
+    /** v8.7: the admin's own password, the last card of Team IDs. */
+    @Test public void adminPassword87() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx); for (String n : new String[]{ "Abhay Thakur", "Rahul" }) server.accounts.put(FakeServer.o("id", n.substring(0, 5).toLowerCase(), "name", n, "active", true, "kind", "trade", "open", 40));
+        TeamActivity t = Robolectric.buildActivity(TeamActivity.class, new Intent(ctx, TeamActivity.class).putExtra("mode", "ids")).setup().get(); idle(25); View r = t.getWindow().getDecorView(); android.view.ViewGroup l = (android.view.ViewGroup) find(r, "Change admin password").getParent().getParent(); assertSame("the last one", l.getChildAt(l.getChildCount() - 1), find(r, "Change admin password").getParent()); assertNotNull(find(r, "Your own login")); if (out != null) v0(r, 720, 1280, out + "/v87_ids.png");
+        find(r, "Change admin password").performClick(); idle(3); AlertDialog d = dialog(); View f = d.getWindow().getDecorView(); android.widget.Button s = d.getButton(android.content.DialogInterface.BUTTON_POSITIVE); s.performClick(); assertNotNull(find(f, "Enter the old password")); ((EditText) desc(f, "Old password")).setText("nope"); ((EditText) desc(f, "New password")).setText("new-pass-1"); ((EditText) desc(f, "New password again")).setText("new-pass-2"); s.performClick(); assertNotNull(find(f, "The two new passwords are not the same"));
+        ((EditText) desc(f, "New password again")).setText("new-pass-1"); s.performClick(); idle(15); assertNotNull(find(f, "The old password is wrong")); if (out != null) v0(f, 720, 900, out + "/v87_form.png"); ((EditText) desc(f, "Old password")).setText(FakeServer.ADMIN_PASSWORD); s.performClick(); idle(25); assertFalse(d.isShowing()); assertEquals("new-pass-1", server.accountCalls.get(0).getString("password")); assertTrue(Api.hasSession(ctx)); assertTrue(Api.isMaster(ctx)); assertNull(find(r, "Your own login"));
+        find(r, "Edit").performClick(); idle(3); assertNull("cannot be deleted", desc(r, "Delete Ashish")); assertNull(find(r, "Change admin password"));
+    }
+
     /** v8.6: Trade or Telecaller at the login, the telecaller's list and calls, and the admin's page for them. */
     @Test public void telecaller86() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;

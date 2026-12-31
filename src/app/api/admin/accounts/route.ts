@@ -8,6 +8,7 @@ import { IS_AISHA } from "@/lib/brand";
 import { dropFromDuty } from "@/lib/duty";
 import { moveOpen } from "@/lib/member-delete";
 import { isTraining } from "@/lib/training-name";
+import { masterVersion } from "@/lib/master";
 import { moveLeads, openLeads } from "@/lib/calls";
 import { type Kind, ACCOUNTS_ON, DELETE_CODE, removeAccount, listAccounts, saveAccount, hashPassword, normId, validId, freeId, newPassword } from "@/lib/accounts";
 
@@ -32,7 +33,7 @@ export async function GET() {
   if (!s || s.role !== "master") return jsonError("Admin only", 403);
   if (!ACCOUNTS_ON) return jsonError("Not available", 404);
   const list = await listAccounts(true);
-  return NextResponse.json({ accounts: await withOpen(list) }, { headers: privateJsonHeaders });
+  return NextResponse.json({ accounts: await withOpen(list), ...(IS_AISHA ? {} : { admin: { name: s.name || "Admin", at: await masterVersion() } }) }, { headers: privateJsonHeaders });
 }
 
 export async function POST(req: Request) {

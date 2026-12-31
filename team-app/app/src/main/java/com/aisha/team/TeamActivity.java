@@ -83,7 +83,7 @@ public class TeamActivity extends Activity {
 
     private void reload() {
         if (mode.equals("ids")) {
-            Api.get(this, "/api/admin/accounts", answer(j -> showIds(j.optJSONArray("accounts"))));
+            Api.get(this, "/api/admin/accounts", answer(j -> { admin = j.optJSONObject("admin"); showIds(j.optJSONArray("accounts")); }));
             return;
         }
         Api.get(this, "/api/admin/stats?range=today", answer(j -> {
@@ -435,6 +435,31 @@ public class TeamActivity extends Activity {
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(12);
             c.addView(b, bl);
         }
+        adminCard();
+    }
+    /** v8.7: his own ID, always the last one of the list. */
+    private JSONObject admin;
+    private void adminCard() {
+        if (admin == null || !BuildConfig.IS_AAROHI) return; String me = Api.memberName(this).trim(); LinearLayout c = card(), r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL);
+        View av = Fx.avatar(this, Fx.ADMIN, me.isEmpty() ? "Admin" : me, 40); ((LinearLayout.LayoutParams) av.getLayoutParams()).rightMargin = dp(12); r.addView(av); LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
+        TextView n = Ui.text(this, me.isEmpty() ? "Admin" : me, 16, Glass.INK, true); n.setSingleLine(true); n.setEllipsize(TextUtils.TruncateAt.END); t.addView(n); long at = admin.optLong("at"); t.addView(Ui.text(this, at > 0 ? "Password changed " + Ui.at("d MMM, h:mm a", at) : "Your own login", 12, Glass.INK2, false)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView st = Ui.text(this, "Admin", 12, Glass.SOFT, true); st.setPadding(dp(11), dp(5), dp(11), dp(4)); st.setBackground(Ui.round(0x248DB4FF, dp(12))); r.addView(st); c.addView(r);
+        TextView b = small("Change admin password", v -> adminPassword()); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(12); c.addView(b, l);
+    }
+    private EditText secret(LinearLayout b, String hint) { EditText e = field(b, hint); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); e.setTypeface(Glass.font(this, false)); e.setContentDescription(hint); e.setSaveEnabled(false); return e; }
+    private void adminPassword() {
+        LinearLayout b = box(); final EditText old = secret(b, "Old password"), pw = secret(b, "New password"), again = secret(b, "New password again"); final EditText[] all = { old, pw, again };
+        android.widget.CheckBox show = new android.widget.CheckBox(this); show.setText("Show"); show.setTextColor(Skin.c(Glass.INK2)); show.setOnCheckedChangeListener((v, on) -> { for (EditText e : all) { e.setInputType(InputType.TYPE_CLASS_TEXT | (on ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD)); e.setTypeface(Glass.font(this, false)); e.setSelection(e.getText().length()); } }); b.addView(show);
+        final TextView say = Ui.text(this, "At least 8 characters. All other phones are logged out of the admin ID.", 12, Glass.INK2, false); say.setPadding(0, dp(6), 0, 0); b.addView(say); ScrollView sv = new ScrollView(this); sv.addView(b);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("Change admin password").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create(); d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String o = old.getText().toString(), n = pw.getText().toString(); String bad = o.isEmpty() ? "Enter the old password" : n.length() < 8 ? "New password: at least 8 characters" : !n.equals(again.getText().toString()) ? "The two new passwords are not the same" : "";
+            say.setTextColor(Skin.c(bad.isEmpty() ? Glass.INK2 : 0xFFFF9DBB)); if (!bad.isEmpty()) { say.setText(bad); return; } say.setText("Saving…"); v.setEnabled(false);
+            Api.post(this, "/api/admin/password", json("old", o, "password", n), new Api.Done<JSONObject>() {
+                public void ok(JSONObject j) { Api.newSession(TeamActivity.this, j.optString("token")); if (isFinishing()) return; d.dismiss(); toast("Admin password changed ✓"); reload(); }
+                public void fail(Exception e) { if (isFinishing()) return; if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; } v.setEnabled(true); say.setTextColor(Skin.c(0xFFFF9DBB)); say.setText(String.valueOf(e.getMessage())); }
+            });
+        });
     }
     private static String under(JSONObject a) { return "ID: " + a.optString("id") + (caller(a) ? "  ·  Telecaller" : "") + (a.has("open") && !training(a) ? "  ·  " + a.optInt("open") + (caller(a) ? " numbers" : " open users") : ""); }
     private static boolean caller(JSONObject a) { return a.optString("kind").equals("caller"); }

@@ -64,6 +64,8 @@ public final class Api {
         DISK.execute(() -> { wipe(new java.io.File(files, "chats")); wipe(new java.io.File(files, "img")); new java.io.File(files, "list.json").delete(); new java.io.File(files, "pay_shot.jpg").delete(); });
     }
     private static void wipe(java.io.File d) { java.io.File[] l = d.listFiles(); if (l != null) for (java.io.File f : l) f.delete(); }
+    /** v8.7: a new admin login after the password was changed; everything else on the phone stays. */
+    static void newSession(Context c, String token) { if (!token.isEmpty()) prefs(c).edit().putString("cookie", token).apply(); }
     /** "master" (admin), "member" (agent), "caller" (telecaller, v8.6) or "web". */
     public static String role(Context c) { return prefs(c).getString("role", "member"); }
     public static boolean isMaster(Context c) { return BuildConfig.TEAM_ADMIN && role(c).equals("master"); }

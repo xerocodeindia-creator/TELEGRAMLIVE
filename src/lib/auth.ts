@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies, headers } from "next/headers";
 import crypto from "node:crypto";
+import { masterVersion } from "@/lib/master";
 import { memberAllowed } from "@/lib/accounts";
 import { touchSeen } from "@/lib/seen";
 import { isTraining } from "@/lib/training-name";
@@ -8,6 +9,11 @@ import { isTraining } from "@/lib/training-name";
 const COOKIE = "aarohi_admin_session";
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 function sign(value: string, secret: string) { return crypto.createHmac("sha256", secret).update(value).digest("base64url"); }
+/** A new login. v: which admin password it was made with. */
+export function sessionValue(secret: string, role = "web", name = "", v = 0) {
+  const p = b64(JSON.stringify({ exp: Date.now() + 8 * 60 * 60 * 1000, n: crypto.randomBytes(18).toString("hex"), role, name, ...(v ? { v } : {}) }));
+  return p + "." + sign(p, secret);
+}
 export async function requireAdmin() {
   const p = await payload();
   // 26 Dec 2026: a practice login is no login for the real routes. Only lib/training.ts answers it.
@@ -36,6 +42,7 @@ async function payload(): Promise<any> {
   if (!(p.exp > Date.now())) return false;
   // Ashish Team (2 Dec 2026): a member whose ID the admin disabled / never made (once IDs exist) is logged out.
   if (p.role === "member" && !(await memberAllowed(String(p.name || "")))) return false;
+  if (p.role === "master" && (Number(p.v) || 0) !== await masterVersion()) return false; // v8.7: made with an older admin password
   if (p.role === "caller" && !(await memberAllowed(String(p.name || ""), "caller"))) return false;
   return p;
 }
