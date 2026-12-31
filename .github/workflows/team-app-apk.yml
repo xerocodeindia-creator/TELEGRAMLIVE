@@ -23,6 +23,7 @@ jobs:
         run: |
           chmod +x gradlew
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          export SHOT_DIR=$GITHUB_WORKSPACE/shots; mkdir -p $SHOT_DIR
           ./gradlew --no-daemon testAarohiReleaseUnitTest testAishaReleaseUnitTest assembleAarohiRelease assembleAishaRelease
       - name: Zipalign + bundle apksigner
         run: |
@@ -31,6 +32,7 @@ jobs:
           $BT/zipalign -p -f 4 team-app/app/build/outputs/apk/aarohi/release/app-aarohi-release-unsigned.apk out/ashish-team-aligned-unsigned.apk
           $BT/zipalign -p -f 4 team-app/app/build/outputs/apk/aisha/release/app-aisha-release-unsigned.apk out/team-dhruv-aligned-unsigned.apk
           cp $BT/lib/apksigner.jar out/
+          cp shots/v86*.png out/
           ls -la out
       - name: Hand the unsigned APK over on a git branch (artifact storage is not reachable from the build machine)
         run: |
@@ -38,7 +40,7 @@ jobs:
           B="apk-out/${GITHUB_RUN_ID}"
           git checkout --orphan "$B"
           git rm -rq --cached . ; rm -rf team-app src .github public *.json *.js *.ts *.md 2>/dev/null || true
-          cp out/* . && git add ashish-team-aligned-unsigned.apk team-dhruv-aligned-unsigned.apk apksigner.jar
+          cp out/* . && git add v86*.png ashish-team-aligned-unsigned.apk team-dhruv-aligned-unsigned.apk apksigner.jar
           git commit -qm "Unsigned Ashish Team + Team Dhruv APKs from run ${GITHUB_RUN_ID} (sign locally, then delete this branch)"
           git push -q origin "$B"
       - uses: actions/upload-artifact@v4
