@@ -2,11 +2,11 @@ import { training } from "@/lib/training";
 import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession , reqHost } from "@/lib/auth";
 import { n8nConfig, upsertByClientId, findByColumn } from "@/lib/n8n";
-import { logTradeEvent } from "@/lib/trade-history";
+import { appsDone, logTradeEvent } from "@/lib/trade-history";
 import { earnDone, earnUndo } from "@/lib/earn";
 import { IS_AISHA } from "@/lib/brand";
 import { waitUntil } from "@vercel/functions";
-import { TRADE_APPS_ON, normApp, parseTrades, tradesJson, overall, type TradeMap } from "@/lib/trade-apps";
+import { TRADE_APPS_ON, accountsIn, normApp, parseTrades, tradesJson, overall, withAccounts, type TradeMap } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +41,9 @@ export async function POST(req: Request) {
     let finalStatus = status, campaign = status ? String(row.trade_campaign || "") : "", trades: TradeMap | null = null, before: TradeMap = {};
     const app = TRADE_APPS_ON ? normApp(body.app) : "";
     if (TRADE_APPS_ON) {
-      const m = parseTrades(row.trade_apps);
+      let m = parseTrades(row.trade_apps);
+      // v8.3 (31 Dec 2026): an account in the other app (Choice / Angel) without a tag: it is still open, the user stays in Activate.
+      if (!IS_AISHA && status === "done" && app && accountsIn(row.completed_tasks).some(a => a !== app && !m[a])) m = withAccounts(m, row.completed_tasks, await appsDone(chatId));
       before = { ...m };
       if (status === "done") {
         if (app) m[app] = "done"; else for (const k of Object.keys(m)) m[k] = "done"; // old APK: Done = everything done

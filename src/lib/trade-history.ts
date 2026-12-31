@@ -1,4 +1,4 @@
-import { insertRows } from "@/lib/n8n";
+import { insertRows, readRows } from "@/lib/n8n";
 import { IS_AISHA } from "@/lib/brand";
 
 // Aisha team app: one row per trade step (payment_sent / done / not_interested / back_to_tq), kept for reporting.
@@ -34,4 +34,10 @@ export async function logTradeEvent(clientId: string, name: string, event: strin
     console.log(`[trade-history] insert failed ${clientId} ${event}: ${error instanceof Error ? error.message : String(error)}`);
     return false;
   }
+}
+
+/** The apps whose trade was marked Done for this user before. */
+export async function appsDone(clientId: string): Promise<Set<string>> {
+  const rows = await readRows(TRADE_HISTORY_TABLE, { filter: { type: "and", filters: [{ columnName: "client_id", condition: "eq", value: clientId }, { columnName: "event", condition: "eq", value: "done" }] }, max: 100 });
+  return new Set(rows.map(r => String(r.campaign || "")));
 }

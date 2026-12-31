@@ -41,3 +41,15 @@ export function withPending(m: TradeMap, app: string): TradeMap {
   if (!app || m[app] === "done" || m[app] === "payment_sent") return m;
   return { ...m, [app]: "pending" };
 }
+
+/** v8.3 (31 Dec 2026, Aarohi): the apps in which the user has opened an account, from the tasks he finished in the bot. */
+export function accountsIn(completed: unknown): string[] {
+  try { const l = JSON.parse(String(completed || "[]")); return Array.isArray(l) ? ["choice", "angel"].filter(a => l.some(t => String(t).toLowerCase().includes(a))) : []; } catch { return []; }
+}
+/** Has he an account in Choice / Angel that is not in the map yet? That app gets its place: done when its trade was done before, else pending.
+ *  So Done for one app no longer closes a user whose other trade is still open. */
+export function withAccounts(m: TradeMap, completed: unknown, doneBefore: Set<string>): TradeMap {
+  const out = { ...m };
+  for (const a of accountsIn(completed)) if (!out[a]) out[a] = doneBefore.has(a) ? "done" : "pending";
+  return out;
+}

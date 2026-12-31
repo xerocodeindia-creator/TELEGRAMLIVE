@@ -3,7 +3,8 @@ import { waitUntil } from "@vercel/functions";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA, TEAM_ADMIN_CHAT } from "@/lib/brand";
 import { n8nConfig, sendTelegram, readRows, logAdminMessage, upsertByClientId, findByColumn, type Row } from "@/lib/n8n";
-import { TRADE_APPS_ON, APP_NAME, normApp, parseTrades, tradesJson, withPending } from "@/lib/trade-apps";
+import { appsDone } from "@/lib/trade-history";
+import { TRADE_APPS_ON, APP_NAME, accountsIn, normApp, parseTrades, tradesJson, withAccounts, withPending } from "@/lib/trade-apps";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -87,8 +88,10 @@ async function tagUsers(ids: string[], app: string, by: string) {
         const row = await findByColumn(tables.clients, "client_id", id);
         if (!row) return;
         const before = parseTrades(row.trade_apps);
-        const after = withPending(before, app);
+        let after = withPending(before, app);
         if (after === before) return;
+        // v8.3: his other account shows on the list too.
+        if (!IS_AISHA && accountsIn(row.completed_tasks).some(a => !after[a])) after = withAccounts(after, row.completed_tasks, await appsDone(id));
         const reopen = String(row.trade_status || "") === "done" ? { trade_status: "", trade_status_at: new Date().toISOString(), trade_status_by: by, trade_campaign: app } : {};
         await upsertByClientId(tables.clients, id, { trade_apps: tradesJson(after), ...reopen });
         n++;
