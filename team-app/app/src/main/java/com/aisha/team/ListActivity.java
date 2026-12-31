@@ -61,7 +61,7 @@ public class ListActivity extends Activity {
     private final List<TextView> tabViews = new ArrayList<>();
     // Date filter on the last message (IST day).
     // Activate tab: date of the last message. Payment / Done / Not Int tabs: date the status was set (1 Dec 2026).
-    private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")}, {"custom", "Custom dates"} };
+    private static final String[][] DATES = { {"any", Ui.t("All dates", "Sab dates")}, {"today", Ui.t("Today", "Aaj")}, {"yday", Ui.t("Yesterday", "Kal")}, {"3d", Ui.t("Last 3 days", "3 din")}, {"month", Ui.t("This month", "Is mahine")}, {"custom", "Customize"} };
     // Ashish Team v3.0: own from – to dates (yyyy-MM-dd, IST) for the "custom" choice.
     private String from = "", to = "";
     // Ashish Team (2 Dec 2026): opens on All dates; Team Dhruv keeps This month (tests may change it).
@@ -117,6 +117,7 @@ public class ListActivity extends Activity {
         Ui.look(false); // 25 Dec 2026 (admin): the chats look the same for the admin and the team; only the admin panel is blue
         super.onCreate(b);
         if (!Api.hasSession(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
+        if (Api.isCaller(this)) { startActivity(new Intent(this, CallerActivity.class)); finish(); return; } // v8.6
         if (Api.isMaster(this) && !getIntent().getBooleanExtra("fromAdmin", false)) { startActivity(new Intent(this, AdminActivity.class)); finish(); return; }
         asMember = Api.isMaster(this) ? getIntent().getStringExtra("asMember") : null;
         cards = BuildConfig.IS_AAROHI;
@@ -331,7 +332,7 @@ public class ListActivity extends Activity {
         face.removeAllViews();
         face.addView(asMember != null ? Fx.avatar(this, asMember, asMember, 44) : Fx.avatar(this, Fx.mine(this), me.isEmpty() ? "Admin" : me, 44));
         face.setContentDescription("My photo");
-        if (asMember == null) face.setOnClickListener(v -> { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "profile")); Fx.in(this); });
+        if (asMember == null) face.setOnClickListener(v -> Mine.profile(this));
     }
     private void loadPhotos() {
         Api.get(this, "/api/photo", new Api.Done<JSONObject>() {
@@ -525,7 +526,7 @@ public class ListActivity extends Activity {
             if (DATES[i][0].equals("custom") && !Ui.G) continue;
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
             int n = 0; for (User u : all) if (tab.equals(u.tradeStatus) && inDate(u, DATES[i][0]) && matches(u, filterKey)) n++;
-            rb.setId(200 + i); rb.setText(DATES[i][0].equals("custom") ? (from.isEmpty() ? "Custom dates…" : Glass.span(from, to) + "  (" + n + ")") : BuildConfig.V2 ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
+            rb.setId(200 + i); rb.setText(DATES[i][0].equals("custom") ? (from.isEmpty() ? "Customize…" : Glass.span(from, to) + "  (" + n + ")") : BuildConfig.V2 ? DATES[i][1] + "  (" + n + ")" : DATES[i][1]); rb.setChecked(DATES[i][0].equals(dateKey));
             when.addView(rb);
         }
         box.addView(when);

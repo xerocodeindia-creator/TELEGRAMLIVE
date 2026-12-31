@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   const practice = await training(req); if (practice) return practice;
   if (!PHOTOS_ON) return jsonError("Not available", 404);
-  if (!(await getSession())) return jsonError("Unauthorized", 401);
+  if (!(await getSession(true))) return jsonError("Unauthorized", 401);
   const name = new URL(req.url).searchParams.get("name");
   if (!name) return NextResponse.json({ photos: await photoVersions() }, { headers: privateJsonHeaders });
   const p = (await photos()).get(photoKey(name));
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const practice = await training(req); if (practice) return practice;
   if (!PHOTOS_ON) return jsonError("Not available", 404);
-  const s = await getSession();
+  const s = await getSession(true);
   if (!s) return jsonError("Unauthorized", 401);
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host.toLowerCase() !== reqHost(req)) return jsonError("Cross-origin request denied", 403);

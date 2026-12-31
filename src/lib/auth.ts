@@ -11,7 +11,8 @@ function sign(value: string, secret: string) { return crypto.createHmac("sha256"
 export async function requireAdmin() {
   const p = await payload();
   // 26 Dec 2026: a practice login is no login for the real routes. Only lib/training.ts answers it.
-  return !!p && !(p.role === "member" && isTraining(String(p.name || "")));
+  // 1 Jan 2027: a telecaller sees nothing of the Telegram clients. Only routes that ask for him with getSession(true) know him.
+  return !!p && p.role !== "caller" && !(p.role === "member" && isTraining(String(p.name || "")));
 }
 /** The name of a practice login, "" = none. */
 export async function trainee(): Promise<{ name: string; key: string } | null> {
@@ -35,12 +36,15 @@ async function payload(): Promise<any> {
   if (!(p.exp > Date.now())) return false;
   // Ashish Team (2 Dec 2026): a member whose ID the admin disabled / never made (once IDs exist) is logged out.
   if (p.role === "member" && !(await memberAllowed(String(p.name || "")))) return false;
+  if (p.role === "caller" && !(await memberAllowed(String(p.name || ""), "caller"))) return false;
   return p;
 }
 /** Who is logged in (27 Nov 2026). role: "master" (Ashish Team admin password), "member" (team app login with a name),
  *  "web" (website dashboard / old app sessions without a name). Only Aarohi uses master/member. */
-export type Session = { role: "master" | "member" | "web"; name: string };
-export async function getSession(): Promise<Session | null> {
+export type Session = { role: "master" | "member" | "web"; name: string; caller?: boolean };
+/** callers: true = a telecaller is welcome here too (his own profile, earnings, calls). He then counts as a member. */
+export async function getSession(callers = false): Promise<Session | null> {
+  if (callers) { const p = await payload(); if (p && p.role === "caller") return String(p.name || "").trim() ? { role: "member", name: String(p.name).trim().slice(0, 40), caller: true } : null; }
   if (!(await requireAdmin())) return null;
   const token = (await cookies()).get(COOKIE)?.value || "";
   try {

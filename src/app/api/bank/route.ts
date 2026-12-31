@@ -5,7 +5,7 @@ import { raise } from "@/lib/alerts";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { allBanks, bankKey, bankOf, cleanBank, cleanUpi, last4, saveBank, saveUpi, type Bank } from "@/lib/bank";
 import { IS_AISHA } from "@/lib/brand";
-import { listMembers } from "@/lib/team";
+import { listPeople } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 const json = (o: object, status = 200) => NextResponse.json(o, { status, headers: privateJsonHeaders });
@@ -16,14 +16,14 @@ const own = (b: Bank | null) => b && { ...b, account: last4(b.account) };
 export async function GET(req: Request) {
   const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
-  const s = await getSession();
+  const s = await getSession(true);
   if (!s) return jsonError("Unauthorized", 401);
   try {
     if (s.role === "member") return json({ bank: own(await bankOf(s.name)) });
     if (s.role !== "master") return jsonError("Not available", 403);
     const name = String(new URL(req.url).searchParams.get("name") || "");
     if (name) return json({ name, bank: await bankOf(name) });
-    const [members, accounts, banks] = await Promise.all([listMembers(), listAccounts().catch(() => []), allBanks()]);
+    const [members, accounts, banks] = await Promise.all([listPeople(), listAccounts().catch(() => []), allBanks()]);
     const agents = members.filter(m => !accounts.length || accounts.some(a => a.active && bankKey(a.name) === bankKey(m.name))).map(m => ({ name: m.name, bank: banks.get(bankKey(m.name)) || null }));
     agents.sort((a, b) => Number(!!b.bank) - Number(!!a.bank) || a.name.localeCompare(b.name));
     return json({ agents });
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
-  const s = await getSession();
+  const s = await getSession(true);
   if (!s) return jsonError("Unauthorized", 401);
   if (s.role !== "member" || !s.name) return jsonError("Agents only", 403);
   const v = await req.json().catch(() => ({}));

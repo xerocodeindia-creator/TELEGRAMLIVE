@@ -51,7 +51,7 @@ public final class Duty {
     /** The app was put away or the screen went dark: offline at once, and the 5 minutes start. */
     static void left(Context c) {
         if (!front) return;
-        front = false;
+        front = false; Api.earnPin = "";
         Api.MAIN.removeCallbacks(net);
         if (!agent(c)) return;
         prefs(c).edit().putLong("duty_left", netLost > 0 ? netLost : System.currentTimeMillis()).apply(); netLost = 0;
@@ -209,7 +209,7 @@ public final class Duty {
             Runnable done = () -> { try { r.finish(); } catch (Exception ignored) { } };
             if (!"duty".equals(i.getAction())) { // phone started or app updated
                 if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) Updater.updated(a);
-                News.start(a); Alerts.start(a); if (Alerts.watching(a)) try { AlarmService.watch(a); } catch (Exception ignored) { }
+                News.start(a); Alerts.start(a); Recall.plan(a); if (Alerts.watching(a)) try { AlarmService.watch(a); } catch (Exception ignored) { }
                 if (agent(a)) { if (prefs(a).getLong("duty_left", 0) == 0) prefs(a).edit().putLong("duty_left", System.currentTimeMillis()).apply(); refresh(a, done); } else done.run();
                 return;
             }

@@ -121,7 +121,7 @@ final class Glass {
         String monthStart = Ui.day(m.getTimeInMillis());
         m.add(java.util.Calendar.DAY_OF_MONTH, -1); String lastEnd = Ui.day(m.getTimeInMillis());
         String lastStart = lastEnd.substring(0, 8) + "01", today = dayAgo(0);
-        String[][] o = { { "Today", today, today }, { "Yesterday", dayAgo(1), dayAgo(1) }, { "7 days", dayAgo(6), today }, { "This month", monthStart, today }, { "Last month", lastStart, lastEnd }, { "Custom", "", "" }, { "Choose one day", "", "" } };
+        String[][] o = { { "Today", today, today }, { "Yesterday", dayAgo(1), dayAgo(1) }, { "7 days", dayAgo(6), today }, { "This month", monthStart, today }, { "Last month", lastStart, lastEnd }, { "Customize", "", "" }, { "Choose one day", "", "" } };
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(a, 20), Ui.dp(a, 18), Ui.dp(a, 20), Ui.dp(a, 18));

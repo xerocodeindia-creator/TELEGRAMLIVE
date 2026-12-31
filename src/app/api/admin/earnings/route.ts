@@ -7,7 +7,7 @@ import { rangeFor } from "@/lib/admin-data";
 import { earnedIn, earningsOf } from "@/lib/earn";
 import { loadPayMonths, payButtons, savePayEnd } from "@/lib/pay-month";
 import { advanceIn, payView, thisMonth } from "@/lib/payouts";
-import { listMembers } from "@/lib/team";
+import { listPeople } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 /** What every agent made and what was cut, today and this month. */
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   await loadPayMonths();
   const q = new URL(req.url).searchParams, r = rangeFor(q.get("range") || "today", q.get("from") || "", q.get("to") || ""); // v8.1: p = these dates
   try {
-    const [members, accounts, rules] = await Promise.all([listMembers(), listAccounts().catch(() => []), getRules()]), agents = [], adv = async (n: string) => ({ advance: await advanceIn(n, r), monthAdvance: await advanceIn(n, thisMonth()), pay: await payView(n, payButtons().cur).then(({ days, ...p }) => p) });
+    const [members, accounts, rules] = await Promise.all([listPeople(), listAccounts().catch(() => []), getRules()]), agents = [], adv = async (n: string) => ({ advance: await advanceIn(n, r), monthAdvance: await advanceIn(n, thisMonth()), pay: await payView(n, payButtons().cur).then(({ days, ...p }) => p) });
     for (const m of members) {
       const e = await earningsOf(m.name, 0), p = (await earnedIn(m.name, r)).p, on = !accounts.length || accounts.some(a => a.active && a.name.toLowerCase() === m.name.toLowerCase());
       if (on || e.month.made || e.month.cut || p.made || p.cut) agents.push({ name: m.name, ...await adv(m.name), p, today: e.today, month: e.month });

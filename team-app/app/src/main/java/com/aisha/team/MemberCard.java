@@ -279,7 +279,7 @@ final class MemberCard {
             { 0xFF141D3A, 0xFF090D1B, 0x99223A80, 0xFFA9C4FF, 0xFF4A67B8, 0xFF1F2C52, 0xFF3A549C }, { 0xFF231A0B, 0xFF0C0905, 0x997A581A, 0xFFFFF3CC, 0xFFD9A441, 0xFF7A5518, 0xFFFFE29A },
             { 0xFF141D3A, 0xFF090D1B, 0x99402A6E, 0xFFFFD0A8, 0xFFFF7A3D, 0xFF5A2A22, 0xFFFF9A3D }, { 0xFF0C1538, 0xFF080D20, 0xFF1C3A9A, 0xFF8FB6FF, 0xFF3F5FB4, 0xFF1B2C5C, 0xFF5B7FD6 } };
         final float round, w; final int[] l; Shader fill, glow, edge;
-        Back(Context c, int look) { round = dp(c, look == 3 ? 25 : 21); w = Math.max(1, dp(c, 1.3f)); l = Skin.all(L[look]); if (Skin.move > 0) { l[0] = l[0] & 0xFFFFFF | 0xD9000000; l[1] = l[1] & 0xFFFFFF | 0xD9000000; } }
+        Back(Context c, int look) { round = dp(c, look == 3 ? 25 : 21); w = Math.max(1, dp(c, 1.3f)); l = Skin.all(L[look]); }
         @Override protected void onBoundsChange(android.graphics.Rect b) {
             if (b.width() <= 0 || b.height() <= 0) return;
             fill = new LinearGradient(b.left, b.top, b.left + b.width() * 0.3f, b.bottom, l[0], l[1], Shader.TileMode.CLAMP);

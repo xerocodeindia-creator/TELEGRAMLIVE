@@ -1,8 +1,9 @@
 import { deletedNames } from "@/lib/accounts";
 import type { Range } from "@/lib/admin-data";
+import { callsIn, type Call } from "@/lib/calls";
 import { earnedIn } from "@/lib/earn";
 import { advanceIn, payouts, paySum, salaryFor } from "@/lib/payouts";
-import { listMembers } from "@/lib/team";
+import { listPeople } from "@/lib/team";
 import { TRADE_TEMPLATES } from "@/lib/trade-templates";
 import { walletIn, walletOf } from "@/lib/wallet";
 import { xlsx, type Cell, type Sheet } from "@/lib/xlsx";
@@ -14,7 +15,7 @@ const at = (t: number) => new Date(t + IST).toISOString();
 const time = (t: number) => { const s = at(t), h = +s.slice(11, 13); return `${h % 12 || 12}:${s.slice(14, 16)} ${h < 12 ? "AM" : "PM"}`; };
 const span = (r: Range) => r.from === r.to ? r.from : `${r.from} to ${r.to}`;
 const appName = (k: string) => TRADE_TEMPLATES.find(t => t.key === k)?.name || k;
-async function names(one: string) { return one ? [one.replace(/ \(deleted\)$/, "")] : [...new Set([...(await listMembers()).map(m => m.name), ...await deletedNames().catch(() => [])])]; }
+async function names(one: string) { return one ? [one.replace(/ \(deleted\)$/, "")] : [...new Set([...(await listPeople()).map(m => m.name), ...await deletedNames().catch(() => [])])]; }
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 
 export async function earningsWorkbook(r: Range, one: string) {
@@ -55,4 +56,14 @@ export async function payoutsWorkbook(r: Range, one: string) {
   const each: Sheet = { name: "Every payment", widths: [13, 11, 22, 12, 12, 40], head: [1], total: [list.length + 2], rows: [["Date", "Time", "Agent", "Type", "Rs", "Note"],
     ...list.map(x => [at(x.t).slice(0, 10), time(x.t), x.member, x.kind === "funds" ? "Funds" : x.kind === "salary" ? "Salary " + x.month : "Advance", x.amount, x.note] as Cell[]), ["TOTAL", "", "", "", all.funds + all.advance + all.salary, ""]] };
   return xlsx([total, each]);
+}
+
+const OUT: Record<Exclude<Call["result"], "undo">, string> = { done: "Trade done", interested: "Interested", later: "Call later", noanswer: "No answer", notint: "Not interested", wrong: "Wrong number" };
+/** v8.6: the calls of the telecallers. */
+export async function callsWorkbook(r: Range, one: string) {
+  const { list: every, days } = await callsIn(one, r), list = every.filter(c => c.result !== "undo"), who = [...new Set(list.map(c => c.caller))].sort(), row = (n: string, l: typeof list, back = every.filter(c => c.result === "undo" && (n === "TOTAL" || c.caller === n)).length) => [n, l.length, l.filter(c => c.result !== "noanswer" && c.result !== "wrong").length, ...(["done", "interested", "later", "noanswer", "notint", "wrong"] as const).map(k => l.filter(c => c.result === k).length - (k === "done" ? back : 0))] as Cell[];
+  const total: Sheet = { name: "Total", widths: [24, 10, 12, 12, 12, 12, 12, 14, 14], head: [3], total: [who.length + 4], rows: [[`${one || "Telecallers"} calls — ${span(r)}`], [], ["Telecaller", "Calls", "Talked", ...Object.values(OUT)], ...who.map(n => row(n, list.filter(c => c.caller === n))), row("TOTAL", list)] };
+  const daily: Sheet = { name: "Date wise", widths: [14, 10, 12, 12, 12], head: [1], rows: [["Date", "Calls", "Talked", "Interested", "Trades"], ...days.slice().reverse().map(d => [d.day, d.calls, d.talked, d.interested, d.done] as Cell[])] };
+  const each: Sheet = { name: "Every call", widths: [13, 11, 20, 26, 14, 16, 12, 40], head: [1], rows: [["Date", "Time", "Telecaller", "Name", "Number", "Result", "App", "Note"], ...list.slice().reverse().map(c => [at(c.t).slice(0, 10), time(c.t), c.caller, c.name, c.phone, c.result === "undo" ? "" : OUT[c.result], c.app ? appName(c.app) : "", c.note] as Cell[])] };
+  return xlsx([total, daily, each]);
 }

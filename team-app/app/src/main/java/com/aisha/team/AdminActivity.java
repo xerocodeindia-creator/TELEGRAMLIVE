@@ -353,9 +353,9 @@ public class AdminActivity extends Activity {
             rangeChips.add(tv);
             seg.addView(tv, new LinearLayout.LayoutParams(0, -2, r[0].equals("yesterday") ? 1.3f : 1));
         }
-        customChip = segment("Custom");
+        customChip = segment("Customize");
         customChip.setOnClickListener(v -> pickCustom());
-        seg.addView(customChip, new LinearLayout.LayoutParams(0, -2, 1.1f));
+        seg.addView(customChip, new LinearLayout.LayoutParams(0, -2, 1.42f));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(12); sl.bottomMargin = dp(9);
         col.addView(seg, sl);
 
@@ -616,6 +616,10 @@ public class AdminActivity extends Activity {
             android.widget.ImageView pi = Glass.icon(this, "image", Glass.SOFT, 20); ((LinearLayout.LayoutParams) pi.getLayoutParams()).rightMargin = dp(11); pr.addView(pi);
             TextView pt = Ui.text(this, "Paid to agents", 16, Glass.INK, true); pt.setSingleLine(true); pr.addView(pt, new LinearLayout.LayoutParams(0, -2, 1));
             pr.addView(Ui.text(this, "Funds, advance  ›", 13, Glass.SOFT, true)); pr.setContentDescription("Paid to agents"); pr.setOnClickListener(v -> more("paid")); body.addView(pr, below(9));
+            LinearLayout tr = new LinearLayout(this); tr.setGravity(Gravity.CENTER_VERTICAL); tr.setPadding(dp(15), dp(12), dp(15), dp(12)); tr.setBackground(new MemberCard.Back(this, 0)); // v8.6
+            android.widget.ImageView ti = Glass.icon(this, "headset", Glass.SOFT, 20); ((LinearLayout.LayoutParams) ti.getLayoutParams()).rightMargin = dp(11); tr.addView(ti);
+            TextView tt = Ui.text(this, "Telecallers", 16, Glass.INK, true); tt.setSingleLine(true); tr.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
+            tr.addView(Ui.text(this, "Numbers, calls  ›", 13, Glass.SOFT, true)); tr.setContentDescription("Telecallers"); tr.setOnClickListener(v -> { startActivity(new Intent(this, CallersActivity.class)); Fx.in(this); }); body.addView(tr, below(9));
         }
     }
     private static int mix(int c, int with, float part) { int o = 0xFF; for (int i = 16; i >= 0; i -= 8) o = o << 8 | Math.round(((c >> i) & 255) * (1 - part) + ((with >> i) & 255) * part); return o; }

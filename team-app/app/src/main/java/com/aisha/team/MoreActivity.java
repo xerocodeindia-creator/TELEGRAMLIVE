@@ -74,7 +74,7 @@ public class MoreActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("banks") ? "Bank accounts" : mode.equals("paid") ? "Paid to agents" : mode.equals("gallery") ? "Payment gallery" : mode.equals("paypick") ? "Send screenshot to" : mode.equals("payform") ? "Payment to " + getIntent().getStringExtra("name") : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
+        tc.addView(Ui.text(this, mode.equals("profile") ? "My photo" : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("banks") ? "Bank accounts" : mode.equals("paid") ? "Paid to agents" : mode.equals("gallery") ? "Payment gallery" : mode.equals("paypick") ? "Send screenshot to" : mode.equals("payform") ? "Payment to " + getIntent().getStringExtra("name") : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
         sub = Ui.text(this, "", 13, Glass.INK2, false); sub.setVisibility(View.GONE);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
@@ -93,7 +93,7 @@ public class MoreActivity extends Activity {
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        if (mode.equals("profile")) { profile(); if (Mine.agent(this)) loadPay(); } else if (mode.equals("excel")) excelPage(); else if (mode.equals("payform")) payForm(b); else reload();
+        if (mode.equals("profile")) profile(); else if (mode.equals("excel")) excelPage(); else if (mode.equals("payform")) payForm(b); else reload();
     }
 
     private void sub(String s) { sub.setText(s); sub.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); }
@@ -163,7 +163,7 @@ public class MoreActivity extends Activity {
         String till = (h % 12 == 0 ? 12 : h % 12) + ":" + String.format(java.util.Locale.US, "%02d", m) + (h < 12 ? " AM" : " PM");
         sub("Every day till " + till);
         row(button(at.isEmpty() ? "Time ▾" : "Till " + till, 0, v -> new TimePickerDialog(this, (p, hh, mm) -> { at = String.format(java.util.Locale.US, "%02d:%02d", hh, mm); reload(); }, h, m, false).show()),
-            button("Date ▾", 0, v -> pickDay()), button("Now", at.isEmpty() && days.isEmpty() ? Glass.ACCENT : 0, v -> { at = ""; days = ""; reload(); }));
+            button("Customize", 0, v -> pickDay()), button("Now", at.isEmpty() && days.isEmpty() ? Glass.ACCENT : 0, v -> { at = ""; days = ""; reload(); }));
         JSONArray d = j.optJSONArray("days");
         int max = 1; for (int i = 0; d != null && i < d.length(); i++) max = Math.max(max, d.optJSONObject(i).optInt("accounts"));
         String today = Ui.day(System.currentTimeMillis()), yest = Ui.day(System.currentTimeMillis() - 86400000L);
@@ -349,11 +349,11 @@ public class MoreActivity extends Activity {
     // ---------- Excel (v8.0) ----------
 
     private static final String[][] KINDS = { { "angel", "All Angel trades", "Only Angel in the file", "Angel trades" }, { "choice", "All Choice trades", "Only Choice in the file", "Choice trades" }, { "split", "Angel and Choice, separate", "1 file, 2 sheets, each with its own total", "Angel + Choice, 2 sheets" }, { "all", "Everything together", "1 sheet, all apps, line by line", "All trades" } };
-    private static final String[] DAYS = { "Today", "Yesterday", "Last 7 days", "This month", "Choose dates" };
+    private static final String[] DAYS = { "Today", "Yesterday", "Last 7 days", "This month", "Last month", "Customize" };
     private String kind = "angel", who = null, xFrom = "", xTo = "", counted = ""; private int day = 0;
     private String query() {
         long t = System.currentTimeMillis(); String now = Ui.day(t), a = now, b = now;
-        if (day == 1) a = b = Ui.day(t - 86400000L); else if (day == 2) a = Ui.day(t - 6 * 86400000L); else if (day == 3) a = now.substring(0, 8) + "01"; else if (day == 4) { a = xFrom; b = xTo; }
+        if (day == 1) a = b = Ui.day(t - 86400000L); else if (day == 2) a = Ui.day(t - 6 * 86400000L); else if (day == 3) a = now.substring(0, 8) + "01"; else if (day == 4) { b = Ui.day(t - Integer.parseInt(now.substring(8)) * 86400000L); a = b.substring(0, 8) + "01"; } else if (day == 5) { a = xFrom; b = xTo; }
         return "range=custom&from=" + a + "&to=" + b + "&key=trades:" + kind + (who.isEmpty() ? "" : "&member=" + Api.enc(who));
     }
     private void excelPage() {
@@ -375,10 +375,10 @@ public class MoreActivity extends Activity {
         wrap(v);
         head("3. Which day?");
         v.clear();
-        for (int i = 0; i < DAYS.length; i++) { final int k = i; TextView c = chip(i == 4 && day == 4 ? Glass.span(xFrom, xTo) : DAYS[i], day == i); c.setContentDescription(DAYS[i]); c.setOnClickListener(x -> { if (k == 4) Glass.pickRange(this, xFrom, xTo, (f, t) -> { xFrom = f; xTo = t; day = 4; excelPage(); }); else { day = k; excelPage(); } }); v.add(c); }
+        for (int i = 0; i < DAYS.length; i++) { final int k = i; TextView c = chip(i == 5 && day == 5 ? Glass.span(xFrom, xTo) : DAYS[i], day == i); c.setContentDescription(DAYS[i]); c.setOnClickListener(x -> { if (k == 5) Glass.pickRange(this, xFrom, xTo, (f, t) -> { xFrom = f; xTo = t; day = 5; excelPage(); }); else { day = k; excelPage(); } }); v.add(c); }
         wrap(v);
         String[] kd = KINDS[0]; for (String[] k : KINDS) if (k[0].equals(kind)) kd = k;
-        String title = (day == 4 ? Glass.span(xFrom, xTo) : DAYS[day]) + ", " + (who.isEmpty() ? "Everyone" : who) + ", " + kd[3];
+        String title = (day == 5 ? Glass.span(xFrom, xTo) : DAYS[day]) + ", " + (who.isEmpty() ? "Everyone" : who) + ", " + kd[3];
         View gap = new View(this); list.addView(gap, new LinearLayout.LayoutParams(-1, dp(14)));
         LinearLayout c = card();
         c.addView(Ui.text(this, "Your file", 12, 0xFFB5C1DB, false)); c.addView(Ui.text(this, title, 17, Glass.INK, true));
@@ -524,12 +524,13 @@ public class MoreActivity extends Activity {
     private JSONObject payOf(int back) { return pm == null ? null : pm.optJSONObject(back == 0 ? "cur" : "prev"); }
     /** "December", or "December (till 5 Jan)" when it does not end with the calendar. */
     private static String monthTill(JSONObject m) { String k = m.optString("month"), to = m.optString("to"), n = MONTHS[Integer.parseInt(k.substring(5, 7)) - 1]; Calendar c = Calendar.getInstance(); c.set(Integer.parseInt(k.substring(0, 4)), Integer.parseInt(k.substring(5, 7)) - 1, 1); return to.equals(String.format(java.util.Locale.US, "%s-%02d", k, c.getActualMaximum(Calendar.DAY_OF_MONTH))) ? n : n + " (till " + Glass.span(to, to) + ")"; }
-    private int pday = 0; // 0 today, 1 yesterday, 2 the day before, 3 this month, 4 last month, 5 own dates
+    private int pday = 0; // 0 today, 1 yesterday, 2 the day before, 3 this month, 4 last month, 5 own dates, 6 last 7 days
     private String[] fromTo() {
         long t = System.currentTimeMillis(), d = 86400000L; String now = Ui.day(t);
         if (pday == 1 || pday == 2) { String x = Ui.day(t - pday * d); return new String[]{ x, x }; }
         if (pday == 3) return new String[]{ now.substring(0, 8) + "01", now };
         if (pday == 4) { String x = Ui.day(t - Integer.parseInt(now.substring(8)) * d); return new String[]{ x.substring(0, 8) + "01", x }; }
+        if (pday == 6) return new String[]{ Ui.day(t - 6 * d), now };
         return pday == 5 ? new String[]{ xFrom, xTo } : new String[]{ now, now };
     }
     private String dates() { if (pday == 3 || pday == 4) return "range=pay&from=" + (pday - 3); String[] f = fromTo(); return "range=custom&from=" + f[0] + "&to=" + f[1]; }
@@ -538,8 +539,8 @@ public class MoreActivity extends Activity {
     private static String month(String d) { return MONTHS[Integer.parseInt(d.substring(5, 7)) - 1] + " " + d.substring(0, 4); }
     private void periods() {
         String before = Glass.span(Ui.day(System.currentTimeMillis() - 2 * 86400000L), Ui.day(System.currentTimeMillis() - 2 * 86400000L));
-        String[] n = { "Today", "Yesterday", before, payOf(0) == null ? "This month" : monthTill(payOf(0)), payOf(1) == null ? "Last month" : monthTill(payOf(1)), pday == 5 ? Glass.span(xFrom, xTo) : "Custom date" }; java.util.List<View> v = new java.util.ArrayList<>();
-        for (int i = 0; i < n.length; i++) { final int k = i; TextView c = chip(n[i], pday == i); c.setContentDescription("Show " + (i == 2 ? "day before" : i == 3 ? "This month" : i == 4 ? "Last month" : i == 5 ? "Custom date" : n[i])); c.setOnClickListener(x -> { if (k == 5) Glass.pickRange(this, xFrom, xTo, (f, t) -> { xFrom = f; xTo = t; pday = 5; reload(); }); else { pday = k; reload(); } }); v.add(c); }
+        String[] n = { "Today", "Yesterday", before, "Last 7 days", payOf(0) == null ? "This month" : monthTill(payOf(0)), payOf(1) == null ? "Last month" : monthTill(payOf(1)), pday == 5 ? Glass.span(xFrom, xTo) : "Customize" }, say = { "Today", "Yesterday", "day before", "Last 7 days", "This month", "Last month", "Customize" }; int[] key = { 0, 1, 2, 6, 3, 4, 5 }; java.util.List<View> v = new java.util.ArrayList<>();
+        for (int i = 0; i < n.length; i++) { final int k = key[i]; TextView c = chip(n[i], pday == k); c.setContentDescription("Show " + say[i]); c.setOnClickListener(x -> { if (k == 5) Glass.pickRange(this, xFrom, xTo, (f, t) -> { xFrom = f; xTo = t; pday = 5; reload(); }); else { pday = k; reload(); } }); v.add(c); }
         wrap(v);
     }
     /** The coloured card with the sum of these dates and the Excel button. */
@@ -656,7 +657,7 @@ public class MoreActivity extends Activity {
         String f = clock(j.optString("from")), t = clock(j.optString("to"));
         sub(n + (n == 1 ? " agent" : " agents") + " on duty  ·  " + (isToday ? "Today" : day.equals(next) ? "Tomorrow" : Glass.span(day, day)));
         row(button("Today", isToday ? Glass.ACCENT : 0, v -> { dutyDay = today; reload(); }), button("Tomorrow", day.equals(next) ? Glass.ACCENT : 0, v -> { dutyDay = next; reload(); }),
-            button(isToday || day.equals(next) ? "Date ▾" : Glass.span(day, day), isToday || day.equals(next) ? 0 : Glass.ACCENT, v -> { DatePickerDialog p = new DatePickerDialog(this, (q, y, m, d) -> { dutyDay = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m + 1, d); reload(); }, Integer.parseInt(day.substring(0, 4)), Integer.parseInt(day.substring(5, 7)) - 1, Integer.parseInt(day.substring(8, 10))); p.show(); }));
+            button(isToday || day.equals(next) ? "Customize" : Glass.span(day, day), isToday || day.equals(next) ? 0 : Glass.ACCENT, v -> { DatePickerDialog p = new DatePickerDialog(this, (q, y, m, d) -> { dutyDay = String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m + 1, d); reload(); }, Integer.parseInt(day.substring(0, 4)), Integer.parseInt(day.substring(5, 7)) - 1, Integer.parseInt(day.substring(8, 10))); p.show(); }));
         LinearLayout tc = card(); tc.setOrientation(LinearLayout.HORIZONTAL); tc.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL); tx.addView(Ui.text(this, f + " – " + t, 18, Glass.INK, true)); tx.addView(Ui.text(this, "Duty time for all days", 12, Glass.INK2, false)); tc.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         TextView ed = Ui.text(this, "Edit", 14, Glass.SOFT, true); ed.setPadding(dp(14), dp(7), dp(14), dp(6)); ed.setBackground(Ui.tile(this, 0xFF13203F, 0xFF27407A, 12)); ed.setContentDescription("Edit time"); ed.setOnClickListener(v -> time("Start time", j.optString("from"), x -> time("End time", j.optString("to"), y -> Api.post(this, "/api/admin/duty", body("day", day, "from", x, "to", y), answer(this::showDuty))))); tc.addView(ed);
@@ -711,48 +712,6 @@ public class MoreActivity extends Activity {
 
     // ---------- v6.8: my earnings (on the profile), breaks & fines, team earnings ----------
 
-    private LinearLayout pay; // the part of the profile that comes from the server
-    private void loadPay() { Api.get(this, "/api/earnings", answer(this::showPay)); }
-    /** An agent's profile: break, what he made and what was cut, his bank accounts. */
-    private void showPay(JSONObject j) {
-        if (pay == null) return;
-        LinearLayout whole = list; list = pay; pay.removeAllViews();
-        View b = Mine.offline(this, j.optJSONObject("duty"), this::loadPay); if (b != null) pay.addView(b);
-        head("My earnings"); sums(card(), j); 
-        head("My bank account"); final LinearLayout bc = card(); bc.addView(Ui.text(this, "Loading…", 14, Glass.INK2, false));
-        head("My UPI ID"); final LinearLayout uc = card(); uc.addView(Ui.text(this, "Loading…", 14, Glass.INK2, false));
-        Api.get(this, "/api/bank", new Api.Done<JSONObject>() {
-            public void ok(JSONObject o) { if (isFinishing()) return; myBank(bc, o.optJSONObject("bank")); myUpi(uc, o.optJSONObject("bank")); }
-            public void fail(Exception e) { if (isFinishing()) return; bc.removeAllViews(); bc.addView(Ui.text(MoreActivity.this, "Could not load: " + e.getMessage(), 14, Glass.INK2, false)); uc.removeAllViews(); uc.addView(Ui.text(MoreActivity.this, "Could not load", 14, Glass.INK2, false)); }
-        });
-        head("Received from admin"); final LinearLayout gc = card(); gc.addView(Ui.text(this, "Loading…", 14, Glass.INK2, false));
-        Api.get(this, "/api/payouts", new Api.Done<JSONObject>() {
-            public void ok(JSONObject o) { if (!isFinishing()) received(gc, o, 5); }
-            public void fail(Exception e) { if (isFinishing()) return; gc.removeAllViews(); gc.addView(Ui.text(MoreActivity.this, "Could not load: " + e.getMessage(), 14, Glass.INK2, false)); }
-        });
-        head("Payments to users");
-        JSONObject u = j.optJSONObject("upi"); int banks = u == null ? 0 : u.optInt("banks");
-        LinearLayout c = card(); c.setOrientation(LinearLayout.HORIZONTAL); c.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
-        t.addView(Ui.text(this, "UPI payments today: " + Mine.upiText(u), 15, Glass.INK, true)); t.addView(Ui.text(this, banks == 0 ? "How many bank accounts do you pay from?" : banks + (banks == 1 ? " bank account, " : " bank accounts, ") + "20 payments a day each", 12, Glass.INK2, false));
-        c.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView ed = Mine.small(this, banks == 0 ? "Set" : "Edit", 0xFF27407A, v -> new AlertDialog.Builder(this).setTitle("Your bank accounts").setItems(new String[]{ "1 account (20 payments a day)", "2 accounts (40)", "3 accounts (60)", "4 accounts (80)", "No limit" }, (d, i) -> Mine.post(this, "/api/pay-help", body("banks", i < 4 ? i + 1 : 0), x -> loadPay())).show());
-        ed.setContentDescription("Bank accounts"); c.addView(ed);
-        head("Trades and cuts"); earned(card(), j.optJSONArray("moves"));
-        list = whole;
-    }
-    private void sums(LinearLayout c, JSONObject j) {
-        final JSONArray pays = j.optJSONArray("pays");
-        for (String k : pays != null ? new String[]{ "today" } : new String[]{ "today", "month" }) {
-            JSONObject o = j.optJSONObject(k); if (o == null) continue; int made = o.optInt("made"), cut = o.optInt("cut");
-            LinearLayout r = new LinearLayout(this); r.setPadding(0, dp(k.equals("month") ? 13 : 0), 0, 0);
-            r.addView(fact(k.equals("today") ? "Today" : "This month", rs(made - cut), 0xFFFFFFFF), new LinearLayout.LayoutParams(0, -2, 1));
-            r.addView(fact("Earned (" + o.optInt("trades") + ")", rs(made), 0xFF5BE3A8), new LinearLayout.LayoutParams(0, -2, 1));
-            r.addView(fact("Cut", cut > 0 ? "−₹" + num(cut) : "₹0", cut > 0 ? 0xFFFF9DBB : Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
-            c.addView(r);
-        }
-        for (int i = 0; pays != null && i < pays.length(); i++) payBlock(c, pays.optJSONObject(i), true, true);
-    }
     /** v8.5: total earning, minus total advance, minus salary already sent = what is left; below it every date with its earning and advance. */
     private void payBlock(LinearLayout c, JSONObject p, boolean own, boolean table) {
         if (p == null) return; String to = p.optString("to"); int salary = p.optInt("salary"), left = p.optInt("left");
@@ -890,63 +849,12 @@ public class MoreActivity extends Activity {
             TextView t = Ui.text(this, name, 16, Glass.INK, true); t.setPadding(dp(11), 0, 0, 0); r.addView(t); c.addView(r); bankLines(c, o.optJSONObject("bank"), true);
         }
     }
-    private void myBank(LinearLayout c, JSONObject b) {
-        if (b != null && b.optString("account").isEmpty()) b = null;
-        c.removeAllViews(); bankLines(c, b, false);
-        final JSONObject now = b; TextView t = button(b == null ? "Add bank account" : "Change bank account", Glass.ACCENT, v -> bankForm(c, now)); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(12); c.addView(t, l);
-    }
-    private EditText line(LinearLayout box, String title, String hint, String now, int type) {
-        TextView l = Ui.text(this, title, 13, Glass.INK2, true); l.setPadding(0, dp(8), 0, 0); box.addView(l);
-        EditText e = new EditText(this); e.setInputType(type); e.setHint(hint); e.setHintTextColor(Skin.c(0xFF6B7A99)); e.setTextColor(Skin.c(Glass.INK)); e.setText(now); e.setSingleLine(true); e.setContentDescription(title); e.setSaveEnabled(false);
-        if (android.os.Build.VERSION.SDK_INT >= 26) e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        box.addView(e); return e;
-    }
-    private void bankForm(LinearLayout c, JSONObject b) {
-        int words = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, caps = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-        JSONObject o = b == null ? new JSONObject() : b; LinearLayout x = box();
-        final EditText holder = line(x, "Name in the bank", "As in the passbook", o.optString("holder"), words), bank = line(x, "Bank name", "e.g. State Bank of India", o.optString("bank"), words),
-            acc = line(x, "Account number", "9 to 18 digits", "", InputType.TYPE_CLASS_NUMBER), acc2 = line(x, "Account number again", "Type it once more", "", InputType.TYPE_CLASS_NUMBER),
-            ifsc = line(x, "IFSC code", "e.g. SBIN0001234", o.optString("ifsc"), caps);
-        final TextView bad = Ui.text(this, "", 13, 0xFFFF9DBB, true); bad.setPadding(0, dp(8), 0, 0); x.addView(bad);
-        ScrollView sv = new ScrollView(this); sv.addView(x);
-        final AlertDialog d = new AlertDialog.Builder(this).setTitle("My bank account").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create(); d.show();
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String n = acc.getText().toString().trim();
-            if (!n.equals(acc2.getText().toString().trim())) { bad.setText("The two account numbers are not the same"); return; }
-            bad.setText("Saving…"); v.setEnabled(false);
-            Api.post(this, "/api/bank", body("holder", holder.getText().toString(), "bank", bank.getText().toString(), "account", n, "ifsc", ifsc.getText().toString()), new Api.Done<JSONObject>() {
-                public void ok(JSONObject j) { if (isFinishing()) return; d.dismiss(); toast("Bank account saved ✓"); myBank(c, j.optJSONObject("bank")); }
-                public void fail(Exception e) { if (isFinishing()) return; v.setEnabled(true); bad.setText(e.getMessage()); }
-            });
-        });
-    }
-
     // ---------- v8.4: UPI ID, and what the admin sent to an agent ----------
 
     private static final int FUNDS = 0xFF5BE3C0, ADVANCE = 0xFFFFCF70, SHOT = 13;
     /** Goes up with every saved or deleted payment, so the screens behind read again. */
     private static int pays = 0; private int seenPays = pays;
 
-    private void myUpi(LinearLayout c, JSONObject b) {
-        c.removeAllViews(); final String now = b == null ? "" : b.optString("upi");
-        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
-        if (now.isEmpty()) t.addView(Ui.text(this, "Add your UPI ID. The admin can also pay you on it.", 14, 0xFFFFD58A, false));
-        else { t.addView(Ui.text(this, now, 16, Glass.INK, true)); if (b.optLong("upiAt") > 0) t.addView(Ui.text(this, "Saved " + Ui.at("d MMM yyyy, h:mm a", b.optLong("upiAt")), 12, Glass.INK2, false)); }
-        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView ed = Mine.small(this, now.isEmpty() ? "Add" : "Edit", Glass.ACCENT, v -> upiForm(c, now)); ed.setContentDescription("Edit UPI ID"); r.addView(ed); c.addView(r);
-    }
-    private void upiForm(LinearLayout c, String now) {
-        LinearLayout x = box(); final EditText e = line(x, "UPI ID", "e.g. name@okaxis", now, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        x.addView(Ui.text(this, "Check it well. The money goes to this UPI ID.", 12, Glass.INK2, false)); final TextView bad = Ui.text(this, "", 13, 0xFFFF9DBB, true); bad.setPadding(0, dp(8), 0, 0); x.addView(bad);
-        final AlertDialog d = new AlertDialog.Builder(this).setTitle("My UPI ID").setView(x).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create(); d.show();
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            bad.setText("Saving…"); v.setEnabled(false);
-            Api.post(this, "/api/bank", body("only", "upi", "upi", e.getText().toString()), new Api.Done<JSONObject>() {
-                public void ok(JSONObject j) { if (isFinishing()) return; d.dismiss(); toast("UPI ID saved ✓"); myUpi(c, j.optJSONObject("bank")); }
-                public void fail(Exception x) { if (isFinishing()) return; v.setEnabled(true); bad.setText(x.getMessage()); }
-            });
-        });
-    }
     private TextView tag(String k) { boolean funds = k.equals("funds"), sal = k.equals("salary"); TextView t = Ui.text(this, funds ? "Funds" : sal ? "Salary" : "Advance", 12, funds ? FUNDS : sal ? 0xFFD6E4FF : ADVANCE, true); t.setSingleLine(true); t.setPadding(dp(9), dp(3), dp(9), dp(2)); t.setBackground(Ui.round(funds ? 0xFF0F3D38 : sal ? 0xFF2F5FD0 : 0xFF45330D, dp(8))); return t; }
     /** The screenshot of a payment; a tap shows it in full. */
     private View shot(JSONObject o, int side, int h, boolean crop) {
@@ -961,20 +869,6 @@ public class MoreActivity extends Activity {
     private LinearLayout two(int funds, int advance) {
         LinearLayout r = new LinearLayout(this); r.addView(fact("Funds, this month", rs(funds), FUNDS), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(fact("Advance, this month", rs(advance), ADVANCE), new LinearLayout.LayoutParams(0, -2, 1)); return r;
     }
-    /** The agent's own view. */
-    private void received(LinearLayout c, JSONObject j, int most) {
-        c.removeAllViews(); JSONObject m = j.optJSONObject("month"); if (m == null) m = new JSONObject(); JSONArray l = j.optJSONArray("list"); int n = l == null ? 0 : l.length();
-        if (n == 0) { c.addView(Ui.text(this, "Nothing yet. Money the admin sends you will show here.", 14, Glass.INK2, false)); return; }
-        c.addView(two(m.optInt("funds"), m.optInt("advance")));
-        for (int i = 0; i < Math.min(n, most); i++) {
-            JSONObject o = l.optJSONObject(i); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(11), 0, 0);
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(46), dp(54)); sl.rightMargin = dp(12); r.addView(shot(o, 200, 54, true), sl);
-            LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, rs(o.optInt("amount")), 17, Glass.INK, true)); t.addView(Ui.text(this, Ui.at("d MMM, h:mm a", o.optLong("t")) + (o.optString("month").isEmpty() ? "" : "\nFor " + month(o.optString("month"))) + (o.optString("note").isEmpty() ? "" : "\n" + o.optString("note")), 12, Glass.INK2, false));
-            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); r.addView(tag(o.optString("kind"))); c.addView(r);
-        }
-        if (n > most) { TextView a = button("Show all " + n, 0, v -> received(c, j, 100)); LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(12); c.addView(a, al); }
-    }
-
     private LinearLayout foot;
     /** Buttons that stay at the bottom of the screen. */
     private void foot(View... v) {
@@ -1189,8 +1083,7 @@ public class MoreActivity extends Activity {
         row(button("Gallery", Glass.ACCENT, v -> { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), "Choose a photo"), GALLERY); } catch (Exception e) { toast("Could not open the gallery"); } }),
             button("Camera", Glass.ACCENT, v -> camera()));
         if (a.getChildCount() > 1) row(button("Remove photo", 0, v -> new AlertDialog.Builder(this).setMessage("Remove your photo?").setNegativeButton("No", null).setPositiveButton("Yes", (d, w) -> save("")).show()));
-        if (Mine.agent(this)) { if (pay == null) { pay = new LinearLayout(this); pay.setOrientation(LinearLayout.VERTICAL); } LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2); pl.bottomMargin = dp(12); list.addView(pay, pl); }
-        row(button("Log out", 0, v -> new AlertDialog.Builder(this).setMessage("Log out?").setNegativeButton("No", null).setPositiveButton("Yes", (d, w) -> {
+        if (Api.isMaster(this)) row(button("Log out", 0, v -> new AlertDialog.Builder(this).setMessage("Log out?").setNegativeButton("No", null).setPositiveButton("Yes", (d, w) -> {
             Api.clearSession(this); startActivity(new Intent(this, LoginActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish();
         }).show()));
     }

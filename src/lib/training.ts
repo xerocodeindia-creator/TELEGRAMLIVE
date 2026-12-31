@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError, privateJsonHeaders, trainee } from "@/lib/auth";
 import { cleanRules, getRules } from "@/lib/breaks";
-import { totals, type Earn } from "@/lib/earn";
+import { totals, type Earn, earnSum } from "@/lib/earn";
 import { TRADE_SAMPLE } from "@/lib/training-photo";
 import { getTemplates } from "@/lib/trade-templates";
 import { normApp, overall, type TradeMap } from "@/lib/trade-apps";
@@ -179,7 +179,11 @@ export async function act(s: State, path: string, post: boolean, b: any, q: URLS
       return ok({ ok: true, upi: upi(s) });
     }
     case "wallet": { const spent = -s.wallet.filter(m => m.kind === "pay").reduce((n, m) => n + m.amount, 0); return ok({ name: s.name, active: true, balance: balance(s), givenToday: 5000, spentToday: spent, given: 5000, spent, lastAdd: s.born, rates: await rates(), moves: [...s.wallet].reverse() }); }
-    case "earnings": return ok({ name: s.name, now, ...totals(s.earn, now), moves: [...s.earn].reverse(), rules: await getRules().catch(() => cleanRules(null)), duty: duty(now), upi: upi(s) });
+    case "earnings": if (q.get("range")) { // v8.6: everything of a practice login is from today
+      const d = new Date(now + 5.5 * 3600 * 1000).toISOString().slice(0, 10), on = q.get("range") === "pay" ? q.get("from") !== "1" : d >= String(q.get("from")) && d <= String(q.get("to")), l = on ? s.earn : [], p = earnSum(l);
+      return ok({ name: s.name, advance: 0, salary: 0, sent: [], from: q.get("range") === "pay" ? d : q.get("from"), to: q.get("range") === "pay" ? d : q.get("to"), p, days: l.length ? [{ day: d, ...p }] : [], moves: [...l].reverse() });
+    }
+    return ok({ name: s.name, now, ...totals(s.earn, now), moves: [...s.earn].reverse(), rules: await getRules().catch(() => cleanRules(null)), duty: duty(now), upi: upi(s) });
     case "duty": return ok(post ? { ok: true } : { name: s.name, now, ...duty(now) });
     case "bank": return post ? jsonError("Bank accounts are not saved in training", 400) : ok({ bank: null });
     case "payouts": return post ? jsonError("Not part of the training", 400) : ok({ month: { funds: 0, advance: 0, salary: 0, n: 0 }, list: [] });

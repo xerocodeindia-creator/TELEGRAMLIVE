@@ -68,7 +68,8 @@ android {
             // v8.3 (versionCode 48, 31 Dec 2026): agents add the bank account for their earnings on the profile; the admin sees and copies it.
             // v8.4 (versionCode 49, 31 Dec 2026): UPI ID on the profile, payments to agents (funds / advance) with screenshot, gallery, "ASHISH TEAM" in the Share list of the admin.
             // v8.5 (versionCode 50, 31 Dec 2026): own look (style, colour, animation), pay months (December till 5 January), salary, total earning minus advance, date by date.
-            versionCode 50; versionName "8.5"
+            // v8.6 (versionCode 51, 1 Jan 2027): new profile (today first, own pages), Customize at every date choice, hidden earnings on one ID, no moving backgrounds, Trade / Telecaller login with numbers and calls for telecallers.
+            versionCode 51; versionName "8.6"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

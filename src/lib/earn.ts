@@ -59,6 +59,16 @@ export function earnDone(chatId: string, user: string, apps: string[], closer: s
     if (out.length) console.log(`[earn] ${chatId} ${out.map(x => `${x.member} +${x.amount} ${x.app}`).join(", ")}`);
   });
 }
+/** v8.6: a trade of a telecaller, done by phone. Paid like every trade, once per person and app. */
+export function earnDirect(chatId: string, user: string, app: string, who: string, note: string) {
+  if (IS_AISHA) return Promise.resolve();
+  return line(async () => {
+    const all = await rows(), r = await getRules();
+    if (!r.trade || all.filter(x => x.chatId === chatId && x.kind !== "fine").reduce((n, x) => n + x.amount, 0) > 0) return;
+    await add([{ t: Date.now(), member: who, kind: "trade", amount: r.trade, app, chatId, user, note, by: who }]);
+    console.log(`[earn] ${chatId} ${who} +${r.trade} ${app}`);
+  });
+}
 /** The admin put a finished user back: the money of that trade goes back too. */
 export function earnUndo(chatId: string, apps: string[], by: string) {
   if (IS_AISHA) return Promise.resolve();

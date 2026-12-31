@@ -22,7 +22,7 @@ import java.util.List;
 /** Ashish Team v4.0 (25 Dec 2026), admin only: expected revenue. The 6-number password (v6.5: or the phone's own lock) is asked every time this screen opens;
  *  the server checks it (5 wrong tries = 10 min wait) and gives a short pass that is kept only while the screen is open. */
 public class RevenueActivity extends Activity {
-    private static final String[][] RANGES = { {"today", "Today"}, {"yesterday", "Yesterday"}, {"7d", "7 days"}, {"month", "Month"}, {"custom", "Custom"} };
+    private static final String[][] RANGES = { {"today", "Today"}, {"yesterday", "Yesterday"}, {"7d", "7 days"}, {"month", "Month"}, {"custom", "Customize"} };
     private String range = "today", from = "", to = "", pin = "";
     private LinearLayout root, body;
     private final List<View> dots = new ArrayList<>();

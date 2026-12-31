@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // ASHISH TEAM app, everybody logged in. GET → {code, name, notes, size, sha} ({code:0} = none). GET ?file=<code> → the APK.
 export async function GET(req: Request) {
   if (IS_AISHA) return jsonError("Not available", 404);
-  const s = await getSession();
+  const s = await getSession(true);
   if (!s && !(await trainee())) return jsonError("Unauthorized", 401);
   try {
     const u = await latestUpdate(s?.role === "master"), file = new URL(req.url).searchParams.get("file");

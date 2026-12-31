@@ -15,7 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** v8.5: choose the look. First the style, then its matching colours, then the animation. Every tap shows at once on this page; Save keeps it. */
+/** v8.5: choose the look. First the style, then its matching colours. Every tap shows at once on this page; Save keeps it. */
 public final class SkinActivity extends Activity {
     private ScrollView sv; private LinearLayout list; private boolean saved;
     private int dp(float v) { return Ui.dp(this, v); }
@@ -23,34 +23,32 @@ public final class SkinActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         int th = getResources().getIdentifier("GlassTheme", "style", getPackageName()); if (th != 0) setTheme(th);
         Ui.look(true); super.onCreate(b);
-        if (b != null) Skin.set(b.getInt("l"), b.getInt("t"), b.getInt("m"));
+        if (b != null) Skin.set(b.getInt("l"), b.getInt("t"));
         paint(0);
     }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("l", Skin.look); b.putInt("t", Skin.tone); b.putInt("m", Skin.move); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("l", Skin.look); b.putInt("t", Skin.tone); }
     @Override protected void onResume() { super.onResume(); Ui.look(true); }
     @Override public void finish() { if (!saved) Skin.undo(); super.finish(); Fx.out(this); }
-    private void take(int l, int t, int m) { int y = sv.getScrollY(); Skin.set(l, t, m); paint(y); }
+    private void take(int l, int t) { int y = sv.getScrollY(); Skin.set(l, t); paint(y); }
 
     private void paint(int y) {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); Skin.page(root, Glass.NAVY);
         getWindow().setStatusBarColor(Looks.PAGE[Skin.look][0]); getWindow().setNavigationBarColor(Looks.PAGE[Skin.look][1]);
         LinearLayout top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(dp(16), dp(14), dp(16), dp(8));
         View back = Glass.circle(this, "a_back", Glass.RAISED, Glass.INK, 44); back.setContentDescription("Back"); back.setOnClickListener(v -> finish()); top.addView(back);
-        LinearLayout tc = new LinearLayout(this); tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0); tc.addView(Ui.text(this, "Make it yours", 21, Glass.INK, true)); tc.addView(Ui.text(this, Looks.NAME[Skin.look] + (Skin.move > 0 ? ", " + Sky.NAME[Skin.move] : "") + "  ·  only on this phone", 13, Glass.INK2, false)); top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1)); root.addView(top);
+        LinearLayout tc = new LinearLayout(this); tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0); tc.addView(Ui.text(this, "Make it yours", 21, Glass.INK, true)); tc.addView(Ui.text(this, Looks.NAME[Skin.look] + "  ·  only on this phone", 13, Glass.INK2, false)); top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1)); root.addView(top);
         sv = new ScrollView(this); sv.setVerticalScrollBarEnabled(false); list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); list.setPadding(dp(16), 0, dp(16), dp(20)); sv.addView(list); root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         head("1.  Style"); LinearLayout r = null;
-        for (int i = 0; i < Looks.NAME.length; i++) { final int k = i; if (i % 3 == 0) r = row(); tile(r, i % 3, Looks.NAME[i], i == Skin.look, new Mini(this, i, i == Skin.look ? Skin.tone : 0), 104, "Style " + Looks.NAME[i], v -> take(k, 0, Looks.MOVE[k])); }
+        for (int i = 0; i < Looks.NAME.length; i++) { final int k = i; if (i % 3 == 0) r = row(); tile(r, i % 3, Looks.NAME[i], i == Skin.look, new Mini(this, i, i == Skin.look ? Skin.tone : 0), 104, "Style " + Looks.NAME[i], v -> take(k, 0)); }
         head("2.  Colour"); LinearLayout c = new LinearLayout(this); c.setPadding(dp(10), dp(12), dp(10), dp(12)); c.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 20)); list.addView(c, new LinearLayout.LayoutParams(-1, -2));
         for (int i = 0; i < 6; i++) {
-            final int k = i; boolean on = i == Skin.tone; LinearLayout f = new LinearLayout(this); f.setGravity(Gravity.CENTER); f.setContentDescription("Colour " + (i + 1)); f.setSelected(on); f.setOnClickListener(v -> take(Skin.look, k, Skin.move));
+            final int k = i; boolean on = i == Skin.tone; LinearLayout f = new LinearLayout(this); f.setGravity(Gravity.CENTER); f.setContentDescription("Colour " + (i + 1)); f.setSelected(on); f.setOnClickListener(v -> take(Skin.look, k));
             TextView t = new TextView(this); t.setGravity(Gravity.CENTER); t.setText(on ? "✓" : ""); t.setTextColor(0xFFFFFFFF); t.setTextSize(18); android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(); g.setShape(android.graphics.drawable.GradientDrawable.OVAL); g.setColor(Looks.COLOR[Skin.look][i]); g.setStroke(dp(on ? 3 : 1), on ? 0xFFFFFFFF : 0x40FFFFFF); t.setBackground(g);
             f.addView(t, new LinearLayout.LayoutParams(dp(40), dp(40))); c.addView(f, new LinearLayout.LayoutParams(0, dp(48), 1));
         }
-        head("3.  Animation");
-        for (int i = 0; i < Sky.NAME.length; i++) { final int k = i; if (i % 3 == 0) r = row(); View s = new View(this); s.setBackground(new Sky(this, Skin.look, Skin.tone, i, Glass.NAVY)); s.setClipToOutline(true); s.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(13)); } }); tile(r, i % 3, Sky.NAME[i], i == Skin.move, s, 76, "Animation " + Sky.NAME[i], v -> take(Skin.look, Skin.tone, k)); }
-        TextView tip = Ui.text(this, "Only you see this look. The animation uses a little more battery and stands still while the battery saver is on.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(6), dp(4), 0); list.addView(tip);
+        TextView tip = Ui.text(this, "Only you see this look.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(6), dp(4), 0); list.addView(tip);
         LinearLayout foot = new LinearLayout(this); foot.setPadding(dp(16), dp(10), dp(16), dp(16));
-        TextView no = big("Original", Ui.tile(this, 0xFF13203F, 0xFF27407A, 15)), ok = big("Save", Ui.round(Glass.ACCENT, dp(15))); no.setOnClickListener(v -> take(0, 0, 0));
+        TextView no = big("Original", Ui.tile(this, 0xFF13203F, 0xFF27407A, 15)), ok = big("Save", Ui.round(Glass.ACCENT, dp(15))); no.setOnClickListener(v -> take(0, 0));
         ok.setOnClickListener(v -> { Skin.save(this); saved = true; Toast.makeText(this, "Saved ✓", Toast.LENGTH_SHORT).show(); finish(); });
         foot.addView(no, new LinearLayout.LayoutParams(0, -2, 1)); LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(0, -2, 1.8f); ol.leftMargin = dp(8); foot.addView(ok, ol); root.addView(foot);
         setContentView(root); final ScrollView s = sv; if (y > 0) s.post(() -> s.scrollTo(0, y));

@@ -69,7 +69,7 @@ final class Mine {
     /** Top of his list, always on the screen. */
     static void panel(Activity a, LinearLayout to, JSONObject now, Runnable again) {
         me = now; news(a);
-        praised(a, now.optJSONObject("praise")); noted(a, now.optJSONObject("notify"));
+        told(a, now);
         to.removeAllViews(); to.setVisibility(View.VISIBLE);
         LinearLayout r = new LinearLayout(a);
         if (now.has("wallet")) {
@@ -95,7 +95,7 @@ final class Mine {
         }
     }
     private static String what(JSONObject o) { return o.optString("user") + ", " + o.optString("appName") + (o.optInt("rs") > 0 ? " ₹" + o.optInt("rs") : ""); }
-    static void profile(Activity a) { a.startActivity(new Intent(a, MoreActivity.class).putExtra("mode", "profile")); Fx.in(a); }
+    static void profile(Activity a) { a.startActivity(Api.isMaster(a) ? new Intent(a, MoreActivity.class).putExtra("mode", "profile") : new Intent(a, MeActivity.class)); Fx.in(a); }
     private static void open(Activity a, JSONObject o) {
         a.startActivity(new Intent(a, ChatActivity.class).putExtra("id", o.optString("chatId")).putExtra("name", o.optString("user")).putExtra("helpFrom", o.optString("from")).putExtra("helpApp", o.optString("app"))); Fx.in(a);
     }
@@ -149,6 +149,9 @@ final class Mine {
             public void fail(Exception e) { if (!a.isFinishing()) Toast.makeText(a, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
         })).setNegativeButton("Cancel", null).show();
     }
+
+    /** Messages of the admin, each shown once. */
+    static void told(Activity a, JSONObject now) { praised(a, now.optJSONObject("praise")); noted(a, now.optJSONObject("notify")); }
 
     /** v7.3: the admin pressed the heart on his card. Shown once. */
     private static void praised(Activity a, JSONObject p) {

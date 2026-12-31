@@ -77,6 +77,7 @@ public class TeamActivity extends Activity {
         if (AdminActivity.now != null && AdminActivity.now.optJSONArray("members") != null) members = AdminActivity.now.optJSONArray("members");
         if (mode.equals("transfer")) transferShell(); else { scrollShell(); if (mode.equals("give")) giveShell(); }
         setContentView(root);
+        if ("caller".equals(getIntent().getStringExtra("new")) && b == null) newId("", "", "", "", true);
         reload();
     }
 
@@ -414,7 +415,7 @@ public class TeamActivity extends Activity {
         list.addView(add, al);
         JSONObject tr = null; for (int i = 0; i < n; i++) if (arr.optJSONObject(i).optString("name").toLowerCase(Locale.US).startsWith("training")) { tr = arr.optJSONObject(i); break; }
         if (BuildConfig.IS_AAROHI && tr == null) { // v7.1: one ID for everybody who learns, with invented users only
-            TextView t = small("Make a training ID (demo users)", v -> create("Training", "", ""));
+            TextView t = small("Make a training ID (demo users)", v -> create("Training", "", "", false));
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.bottomMargin = dp(12); list.addView(t, tl);
         }
         for (int i = 0; i < n; i++) {
@@ -435,7 +436,8 @@ public class TeamActivity extends Activity {
             c.addView(b, bl);
         }
     }
-    private static String under(JSONObject a) { return "ID: " + a.optString("id") + (a.has("open") && !training(a) ? "  ·  " + a.optInt("open") + " open users" : ""); }
+    private static String under(JSONObject a) { return "ID: " + a.optString("id") + (caller(a) ? "  ·  Telecaller" : "") + (a.has("open") && !training(a) ? "  ·  " + a.optInt("open") + (caller(a) ? " numbers" : " open users") : ""); }
+    private static boolean caller(JSONObject a) { return a.optString("kind").equals("caller"); }
     private static boolean training(JSONObject a) { return a.optString("name").toLowerCase(Locale.US).startsWith("training"); }
 
     // ---------- deleting an ID (v7.3, 27 Dec 2026) ----------
@@ -471,7 +473,7 @@ public class TeamActivity extends Activity {
     private void sure(JSONObject a) {
         String name = a.optString("name"); int open = a.optInt("open"); boolean users = !training(a) && (open > 0 || !a.has("open"));
         List<JSONObject> to = new ArrayList<>();
-        for (int i = 0; ids != null && i < ids.length(); i++) { JSONObject o = ids.optJSONObject(i); if (!o.optString("id").equals(a.optString("id")) && o.optBoolean("active") && !training(o)) to.add(o); }
+        for (int i = 0; ids != null && i < ids.length(); i++) { JSONObject o = ids.optJSONObject(i); if (!o.optString("id").equals(a.optString("id")) && o.optBoolean("active") && !training(o) && caller(o) == caller(a)) to.add(o); }
         to.sort((x, y) -> x.optInt("open") - y.optInt("open")); // the one with the fewest users is suggested
         final String[] pick = { to.isEmpty() ? "" : to.get(0).optString("name") };
         LinearLayout b = new LinearLayout(this); android.app.Dialog d = sheet(b);
@@ -484,10 +486,10 @@ public class TeamActivity extends Activity {
         if (users && !to.isEmpty()) {
             TextView s = Ui.text(this, pick[0] + "  ▾", 13, 0xFFFFFFFF, true); s.setSingleLine(true); s.setPadding(dp(11), dp(6), dp(11), dp(5)); s.setBackground(Ui.tile(this, 0xFF1B2B59, 0xFF3B5AAE, 10)); s.setContentDescription("Who gets the users");
             String[] n = new String[to.size()]; for (int i = 0; i < n.length; i++) n[i] = to.get(i).optString("name") + (to.get(i).has("open") ? "   (" + to.get(i).optInt("open") + " open)" : "");
-            s.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Who gets the users?").setItems(n, (x, i) -> { pick[0] = to.get(i).optString("name"); s.setText(pick[0] + "  ▾"); }).setNegativeButton("Cancel", null).show());
-            info(f, a.has("open") ? open + " open users go to" : "Open users go to", s);
+            s.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(caller(a) ? "Who gets the numbers?" : "Who gets the users?").setItems(n, (x, i) -> { pick[0] = to.get(i).optString("name"); s.setText(pick[0] + "  ▾"); }).setNegativeButton("Cancel", null).show());
+            info(f, caller(a) ? open + " numbers go to" : a.has("open") ? open + " open users go to" : "Open users go to", s);
         }
-        if (!training(a)) info(f, "Old trades and earnings", Ui.text(this, "Stay saved", 14, 0xFF5BE3A8, true));
+        if (!training(a)) info(f, caller(a) ? "Old calls and earnings" : "Old trades and earnings", Ui.text(this, "Stay saved", 14, 0xFF5BE3A8, true));
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2); fl.bottomMargin = dp(15); b.addView(f, fl);
         LinearLayout q = new LinearLayout(this);
         TextView no = Ui.text(this, "Cancel", 15, 0xFFFFFFFF, true), yes = Ui.text(this, "Yes, delete", 15, 0xFFFFFFFF, true);
@@ -524,7 +526,7 @@ public class TeamActivity extends Activity {
                     Api.post(this, "/api/admin/accounts", json("action", "delete", "id", a.optString("id"), "code", in.toString(), "to", to), new Api.Done<JSONObject>() {
                         public void ok(JSONObject j) {
                             if (isFinishing()) return; d.dismiss(); Api.needFresh = true; AdminActivity.now = null;
-                            showIds(j.optJSONArray("accounts")); gone(name, j.optInt("moved"), j.optString("to"));
+                            showIds(j.optJSONArray("accounts")); gone(name, j.optInt("moved"), j.optString("to"), caller(a));
                         }
                         public void fail(Exception e) {
                             if (isFinishing()) return;
@@ -539,11 +541,11 @@ public class TeamActivity extends Activity {
         }
         d.show();
     }
-    private void gone(String name, int moved, String to) {
+    private void gone(String name, int moved, String to, boolean calls) {
         LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(dp(15), dp(12), dp(15), dp(12)); r.setBackground(Ui.tile(this, 0xFF123B2C, 0xFF2E8E66, 18));
         TextView k = Ui.text(this, "✓", 15, 0xFF04220F, true); k.setGravity(Gravity.CENTER); k.setIncludeFontPadding(false); k.setBackground(Ui.round(0xFF3DDC84, dp(15))); LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(dp(30), dp(30)); kl.rightMargin = dp(11); r.addView(k, kl);
         LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, name + "'s ID deleted", 14, 0xFFFFFFFF, true));
-        if (moved > 0) t.addView(Ui.text(this, moved + " open users moved to " + (to.isEmpty() ? "nobody, everyone sees them" : to), 12, 0xFFA8DCC5, false)); r.addView(t);
+        if (moved > 0) t.addView(Ui.text(this, moved + (calls ? " numbers" : " open users") + " moved to " + (to.isEmpty() ? calls ? "nobody, share them on the Telecallers page" : "nobody, everyone sees them" : to), 12, 0xFFA8DCC5, false)); r.addView(t);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.bottomMargin = dp(11); list.addView(r, 0, l);
     }
 
@@ -562,29 +564,32 @@ public class TeamActivity extends Activity {
     }
     private LinearLayout box() { LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(22), dp(8), dp(22), 0); return b; }
 
-    private void newId() { newId("", "", "", ""); }
+    private void newId() {
+        if (!BuildConfig.IS_AAROHI) { newId("", "", "", "", false); return; }
+        new AlertDialog.Builder(this).setTitle("What will he do?").setItems(new String[]{ "Trade (chats and trades)", "Telecaller (calls people)" }, (d, i) -> newId("", "", "", "", i == 1)).setNegativeButton("Cancel", null).show(); // v8.6
+    }
     /** v7.1: only the name is needed. After an error the form comes back with what was written. */
-    private void newId(String n0, String i0, String p0, String error) {
+    private void newId(String n0, String i0, String p0, String error, boolean calls) {
         LinearLayout b = box();
         if (!error.isEmpty()) b.addView(Ui.text(this, error, 14, 0xFFFF9DBB, true));
         EditText name = field(b, "Name (e.g. Rahul)"), id = field(b, "Login ID (leave empty: made for you)"), pw = field(b, "Password (leave empty: made for you)");
         name.setText(n0); id.setText(i0); pw.setText(p0);
-        TextView tip = Ui.text(this, "Write only the name. For an old member use the same name, so the users stay with them.", 12, Glass.INK2, false); tip.setPadding(0, dp(8), 0, 0);
+        TextView tip = Ui.text(this, calls ? "Write only the name. On the login page he chooses Telecaller." : "Write only the name. For an old member use the same name, so the users stay with them.", 12, Glass.INK2, false); tip.setPadding(0, dp(8), 0, 0);
         b.addView(tip);
-        new AlertDialog.Builder(this).setTitle("New member").setView(b).setNegativeButton("Cancel", null)
-            .setPositiveButton("Create", (d, w) -> create(name.getText().toString().trim(), id.getText().toString().trim(), pw.getText().toString())).show();
+        new AlertDialog.Builder(this).setTitle(calls ? "New telecaller" : "New member").setView(b).setNegativeButton("Cancel", null)
+            .setPositiveButton("Create", (d, w) -> create(name.getText().toString().trim(), id.getText().toString().trim(), pw.getText().toString(), calls)).show();
     }
-    private void create(String name, String id, String pw) {
-        if (name.isEmpty()) { newId(name, id, pw, "Write the name"); return; }
-        Api.post(this, "/api/admin/accounts", json("action", "create", "name", name, "id", id, "password", pw), new Api.Done<JSONObject>() {
-            public void ok(JSONObject j) { if (isFinishing()) return; showIds(j.optJSONArray("accounts")); login(j.optJSONObject("login")); }
-            public void fail(Exception e) { if (isFinishing()) return; if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; } newId(name, id, pw, String.valueOf(e.getMessage())); }
+    private void create(String name, String id, String pw, boolean calls) {
+        if (name.isEmpty()) { newId(name, id, pw, "Write the name", calls); return; }
+        Api.post(this, "/api/admin/accounts", json("action", "create", "name", name, "id", id, "password", pw, "kind", calls ? "caller" : "trade"), new Api.Done<JSONObject>() {
+            public void ok(JSONObject j) { if (isFinishing()) return; showIds(j.optJSONArray("accounts")); login(j.optJSONObject("login"), calls); }
+            public void fail(Exception e) { if (isFinishing()) return; if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; } newId(name, id, pw, String.valueOf(e.getMessage()), calls); }
         });
     }
     /** The new login, ready to send. The password is shown only now. */
-    private void login(JSONObject o) {
+    private void login(JSONObject o, boolean calls) {
         if (o == null) { toast("Saved ✓"); return; }
-        String s = "ASHISH TEAM login\n\n" + (o.optString("link").isEmpty() ? "" : "App: " + o.optString("link") + "\n") + "ID: " + o.optString("id") + "\nPassword: " + o.optString("password");
+        String s = "ASHISH TEAM login\n\n" + (o.optString("link").isEmpty() ? "" : "App: " + o.optString("link") + "\n") + "ID: " + o.optString("id") + "\nPassword: " + o.optString("password") + (BuildConfig.IS_AAROHI ? "\nOn the login page choose: " + (calls ? "Telecaller" : "Trade") : "");
         LinearLayout b = box(); b.addView(Ui.text(this, "ID: " + o.optString("id"), 18, Glass.INK, true)); b.addView(Ui.text(this, "Password: " + o.optString("password"), 18, Glass.INK, true));
         TextView tip = Ui.text(this, "Send it now. The password is not shown again.", 12, Glass.INK2, false); tip.setPadding(0, dp(10), 0, 0); b.addView(tip);
         new AlertDialog.Builder(this).setTitle(o.optString("name") + " can log in ✓").setView(b).setCancelable(false).setNegativeButton("Done", null)
@@ -595,7 +600,7 @@ public class TeamActivity extends Activity {
         LinearLayout b = box();
         EditText pw = field(b, "New password (leave empty: made for you)");
         new AlertDialog.Builder(this).setTitle("New password for " + a.optString("name")).setView(b).setNegativeButton("Cancel", null)
-            .setPositiveButton("Save", (d, w) -> Api.post(this, "/api/admin/accounts", json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), answer(j -> { showIds(j.optJSONArray("accounts")); login(j.optJSONObject("login")); }))).show();
+            .setPositiveButton("Save", (d, w) -> Api.post(this, "/api/admin/accounts", json("action", "password", "id", a.optString("id"), "password", pw.getText().toString()), answer(j -> { showIds(j.optJSONArray("accounts")); login(j.optJSONObject("login"), caller(a)); }))).show();
     }
     private void account(JSONObject body, String ok) {
         Api.post(this, "/api/admin/accounts", body, answer(j -> { toast(ok); showIds(j.optJSONArray("accounts")); }));

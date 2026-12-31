@@ -32,9 +32,8 @@ final class Layers extends View {
     private static final Map<String, Integer> BEFORE = new HashMap<>(); // counts of today at the last look
     private final List<App> apps = new ArrayList<>();
     private final long from, to; private final boolean today;
-    private int all, steps; private float grown = 1, beat, float_ = 1;
+    private int all, steps; private float grown = 1, float_ = 1;
     private final List<App> plusApp = new ArrayList<>(); private final List<Integer> plusN = new ArrayList<>();
-    private ValueAnimator pulse; private long last;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final List<Path> fills = new ArrayList<>(), lines = new ArrayList<>();
     private float left, right, top, base, endY;
@@ -65,18 +64,6 @@ final class Layers extends View {
     private static int end(App x) { return x.v[x.v.length - 1]; }
     private float d(float v) { return v * getResources().getDisplayMetrics().density; }
     private static int fade(int c, int a) { return (c & 0xFFFFFF) | (a << 24); }
-
-    // The ring around the last point breathes only while the page can be seen.
-    private void run(boolean on) {
-        if (pulse != null) { pulse.cancel(); pulse = null; }
-        if (!on || !today || all == 0) return;
-        pulse = ValueAnimator.ofFloat(0, 1); pulse.setDuration(1800); pulse.setRepeatCount(ValueAnimator.INFINITE); pulse.setInterpolator(new LinearInterpolator());
-        pulse.addUpdateListener(x -> { long t = android.os.SystemClock.uptimeMillis(); if (t - last < 40) return; last = t; beat = (float) x.getAnimatedValue(); postInvalidateOnAnimation(); });
-        pulse.start();
-    }
-    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); run(getWindowVisibility() == VISIBLE); }
-    @Override protected void onDetachedFromWindow() { run(false); super.onDetachedFromWindow(); }
-    @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(v); run(v == VISIBLE); }
 
     private float y(int n) { return base - (base - top) * n / Math.max(1f, all * 1.02f); }
     private float x(int i) { return left + (right - left) * i / steps; }
@@ -124,7 +111,7 @@ final class Layers extends View {
 
         labels(c);
         int col = apps.get(apps.size() - 1).color;
-        if (today) for (int i = 0; i < 2; i++) { float q = (beat + i * .5f) % 1; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.5f)); p.setColor(Skin.c(fade(col, (int) (150 * (1 - q))))); c.drawCircle(right, endY, d(5) + q * d(13), p); }
+        if (today) for (int i = 0; i < 2; i++) { float q = .25f + i * .4f; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.5f)); p.setColor(Skin.c(fade(col, (int) (150 * (1 - q))))); c.drawCircle(right, endY, d(5) + q * d(13), p); }
         p.setStyle(Paint.Style.FILL); p.setColor(Skin.c(fade(col, 0x55))); c.drawCircle(right, endY, d(8), p); p.setColor(Skin.c(0xFFFFFFFF)); c.drawCircle(right, endY, d(5), p); p.setColor(Skin.c(col)); c.drawCircle(right, endY, d(2.5f), p);
         for (int i = 0; i < plusApp.size() && float_ < 1; i++) {
             float q = Math.max(0, Math.min(1, float_ * (1 + .25f * (plusApp.size() - 1)) - i * .25f)); if (q <= 0 || q >= 1) continue;

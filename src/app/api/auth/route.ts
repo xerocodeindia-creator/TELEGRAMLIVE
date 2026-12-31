@@ -51,11 +51,14 @@ export async function POST(req: Request) {
   else if (ACCOUNTS_ON && body.app === true && name) {
     // Ashish Team (2 Dec 2026): the "name" box is the member's own ID; his password is checked against his ID.
     const acc = await accountLogin(name, given).catch(() => null);
-    if (acc) { role = "member"; who = acc.name; }
+    // v8.6: the app asks first, Trade or Telecaller. An ID opens only on its own side.
+    const side = body.side === "caller" ? "caller" : "trade";
+    if (acc && acc.kind !== side) return NextResponse.json({ error: acc.kind === "caller" ? "This is a telecaller ID. Go back and choose Telecaller" : "This is a trade ID. Go back and choose Trade" }, { status: 401 });
+    if (acc) { role = acc.kind === "caller" ? "caller" : "member"; who = acc.name; }
     else {
       const ids = await listAccounts().catch(() => []);
       if (ids.length || (await deletedNames().catch(() => [])).length) return NextResponse.json({ error: "Wrong ID or password. Ask the admin for your ID." }, { status: 401 });
-      if (same(password, given)) role = "member"; // no IDs made yet: old team login still works
+      if (side === "trade" && same(password, given)) role = "member"; // no IDs made yet: old team login still works
     }
   }
   else if (same(password, given)) role = name && body.app === true ? "member" : "web";

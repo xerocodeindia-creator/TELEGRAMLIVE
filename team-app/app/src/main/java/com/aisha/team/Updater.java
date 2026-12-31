@@ -48,7 +48,7 @@ final class Updater {
 
     /** Every page behind the login except an open chat and Revenue. */
     static void look(Activity a) {
-        if (!BuildConfig.IS_AAROHI || !(a instanceof AdminActivity || a instanceof ListActivity || a instanceof MoreActivity || a instanceof TeamActivity || a instanceof AdminListActivity) || !Api.hasSession(a)) return;
+        if (!BuildConfig.IS_AAROHI || !(a instanceof AdminActivity || a instanceof ListActivity || a instanceof MoreActivity || a instanceof TeamActivity || a instanceof AdminListActivity || a instanceof Page) || !Api.hasSession(a)) return;
         on = a; Api.MAIN.removeCallbacks(again); Api.MAIN.postDelayed(again, EVERY + 1000);
         if (found == null) try { found = newer(new JSONObject(prefs(a).getString("need", "{}"))); } catch (Exception ignored) { }
         if (allow) { allow = false; if (found != null) { show(a); if (may(a)) load(a); } return; }

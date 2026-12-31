@@ -8,7 +8,8 @@ import { IS_AISHA } from "@/lib/brand";
 import { dropFromDuty } from "@/lib/duty";
 import { moveOpen } from "@/lib/member-delete";
 import { isTraining } from "@/lib/training-name";
-import { ACCOUNTS_ON, DELETE_CODE, removeAccount, listAccounts, saveAccount, hashPassword, normId, validId, freeId, newPassword } from "@/lib/accounts";
+import { moveLeads, openLeads } from "@/lib/calls";
+import { type Kind, ACCOUNTS_ON, DELETE_CODE, removeAccount, listAccounts, saveAccount, hashPassword, normId, validId, freeId, newPassword } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -16,13 +17,15 @@ export const dynamic = "force-dynamic";
 // GET → { accounts: [{ id, name, active }] }   (passwords are never sent)
 // POST { action: "create", id, name, password } | { action: "password", id, password } | { action: "disable"|"enable", id }
 // v7.3 (27 Dec 2026): { action: "delete", id, code, to } → his open users go to `to` (a member with an active ID, "" = to nobody), then the ID is gone.
-const shape = (list: { id: string; name: string; active: boolean }[]) => list.map(a => ({ id: a.id, name: a.name, active: a.active }));
+type Acc = { id: string; name: string; active: boolean; kind: Kind };
+const shape = (list: Acc[]) => list.map(a => ({ id: a.id, name: a.name, active: a.active, kind: a.kind }));
 /** Open users per member, the same number as on the home page. */
-async function withOpen(list: { id: string; name: string; active: boolean }[]) {
+async function withOpen(list: Acc[]) {
   const l = shape(list);
   if (IS_AISHA) return l;
   const m = await Promise.race([adminView(rangeFor("today")).then(v => v.body.members, () => null), new Promise<null>(r => setTimeout(() => r(null), 3000))]); // right after a start the numbers are not ready yet
-  return m ? l.map(a => ({ ...a, open: m.find(x => x.name.toLowerCase() === a.name.toLowerCase())?.openAll || 0 })) : l;
+  const calls = new Map(await Promise.all(l.filter(a => a.kind === "caller").map(async a => [a.id, await openLeads(a.name).catch(() => 0)] as const)));
+  return m ? l.map(a => ({ ...a, open: a.kind === "caller" ? calls.get(a.id) || 0 : m.find(x => x.name.toLowerCase() === a.name.toLowerCase())?.openAll || 0 })) : l;
 }
 export async function GET() {
   const s = await getSession();
@@ -57,7 +60,9 @@ export async function POST(req: Request) {
       if (!name) return jsonError("Write the member's name");
       if (list.some(a => a.name.toLowerCase() === name.toLowerCase())) return jsonError("A member with this name already has an ID");
       if (pw.length < 6) return jsonError("Password: at least 6 characters");
-      await saveAccount(id, { name, pass_hash: hashPassword(pw), active: "1" }, by);
+      const caller = !IS_AISHA && b.kind === "caller";
+      if (caller && isTraining(name)) return jsonError("The training ID works only for trade");
+      await saveAccount(id, { name, pass_hash: hashPassword(pw), active: "1", ...(IS_AISHA ? {} : { kind: caller ? "caller" as const : "trade" as const }) }, by);
     } else if (action === "password") {
       if (!existing) return jsonError("ID not found", 404);
       if (pw.length < 6) return jsonError("Password: at least 6 characters");
@@ -86,12 +91,12 @@ async function remove(b: any, by: string) {
   try {
     const list = await listAccounts(true), a = list.find(x => x.id === normId(b.id)), want = String(b.to || "").trim();
     if (!a) return jsonError("ID not found", 404);
-    const to = want ? list.find(x => x.id !== a.id && x.active && !isTraining(x.name) && x.name.toLowerCase() === want.toLowerCase()) : undefined;
+    const to = want ? list.find(x => x.id !== a.id && x.active && x.kind === a.kind && !isTraining(x.name) && x.name.toLowerCase() === want.toLowerCase()) : undefined;
     if (want && !to) return jsonError("Choose another agent for the users");
-    if (!isTraining(a.name) && !list.some(x => x.id !== a.id && !isTraining(x.name))) return jsonError("This is the only ID of the team. Make another one first");
+    if (a.kind === "trade" && !isTraining(a.name) && !list.some(x => x.id !== a.id && x.kind === "trade" && !isTraining(x.name))) return jsonError("This is the only ID of the team. Make another one first");
     // Off first: from now on he can answer nobody, so no user is taken in between.
     if (a.active) await saveAccount(a.id, { active: "0" }, by);
-    const r = isTraining(a.name) ? { moved: 0, failed: 0 } : await moveOpen(a.name, to?.name || "", by);
+    const r = isTraining(a.name) ? { moved: 0, failed: 0 } : a.kind === "caller" ? await moveLeads(a.name, to ? [to.name] : [], "open", 0, by) : await moveOpen(a.name, to?.name || "", by);
     if (r.failed) return jsonError(`${r.failed} users could not be moved. The ID is off, press Delete again`, 502);
     await dropFromDuty(a.name, by);
     await removeAccount(a.id, by);

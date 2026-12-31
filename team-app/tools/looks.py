@@ -34,11 +34,10 @@ def surface(l, x):
     r = rgb(x); h, li, s = colorsys.rgb_to_hls(*r); return like((l[1] % 360) / 360, min(1, s * l[2]), lum(*r) * l[3])
 def accent(x, a):
     h, li, s = colorsys.rgb_to_hls(*rgb(a)); return like(h, s, lum(*rgb(x)))
-j = ["package com.aisha.team;", "", "/** Written by team-app/tools/looks.py. Name, hue, colour and light of the surfaces, page top and bottom, first animation, six matching colours. */", "final class Looks {",
+j = ["package com.aisha.team;", "", "/** Written by team-app/tools/looks.py. Name, hue, colour and light of the surfaces, page top and bottom, six matching colours. */", "final class Looks {",
      "    static final String[] NAME = { " + ", ".join('"%s"' % l[0] for l in L) + " };",
      "    static final float[][] SURFACE = { " + ", ".join("{ %sf, %sf, %sf }" % (l[1], l[2], l[3]) for l in L) + " };",
      "    static final int[][] PAGE = { " + ", ".join("{ 0xFF%s, 0xFF%s }" % (l[4], l[5]) for l in L) + " };",
-     "    static final int[] MOVE = { " + ", ".join(str(l[6]) for l in L) + " };",
      "    static final int[][] COLOR = { " + ",\n        ".join("{ " + ", ".join("0xFF" + c for c in l[7].split()) + " }" for l in L) + " };", "}", ""]
 open(R + "main/java/com/aisha/team/Looks.java", "w").write("\n".join(j))
 x = ["<resources>", "    <!-- Written by team-app/tools/looks.py: dialogs, switches and text cursors of every look -->"]

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const practice = await training(req); if (practice) return practice;
   if (IS_AISHA) return jsonError("Not available", 404);
-  const s = await getSession();
+  const s = await getSession(true);
   if (!s) return jsonError("Unauthorized", 401);
   if (s.role !== "master" && (s.role !== "member" || !s.name)) return jsonError("Not available", 403);
   try {

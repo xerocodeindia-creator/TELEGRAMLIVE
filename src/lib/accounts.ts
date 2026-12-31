@@ -10,7 +10,9 @@ import { IS_AISHA } from "@/lib/brand";
 // Team Dhruv v2.4 (6 Dec 2026): same, in aisha_team_accounts.
 export const ACCOUNTS_TABLE = IS_AISHA ? "5kleY7haHJ4OUUHO" : "CHUd2yYZAH2nUYbZ";
 export const ACCOUNTS_ON = true;
-export type Account = { id: string; name: string; active: boolean; hash: string };
+/** v8.6 (1 Jan 2027): "trade" = agent of the Telegram chats, "caller" = telecaller. A name has only one ID, so it is only one of them. */
+export type Kind = "trade" | "caller";
+export type Account = { id: string; name: string; active: boolean; hash: string; kind: Kind };
 
 let cache: { at: number; list: Account[]; gone: string[]; rows: number } | null = null;
 // v7.3 (27 Dec 2026): a deleted ID keeps its row with active = "deleted" and no password. It is in no list and can never log in; the name is
@@ -21,7 +23,7 @@ export async function listAccounts(fresh = false): Promise<Account[]> {
   if (!ACCOUNTS_ON) return [];
   if (!fresh && cache && Date.now() - cache.at < 60_000) return cache.list;
   const rows = await readRows(ACCOUNTS_TABLE, { max: 500 });
-  const list = rows.filter((r: Row) => String(r.active) !== GONE).map((r: Row) => ({ id: String(r.client_id || "").toLowerCase(), name: String(r.name || "").trim(), active: String(r.active || "1") !== "0", hash: String(r.pass_hash || "") }))
+  const list = rows.filter((r: Row) => String(r.active) !== GONE).map((r: Row) => ({ id: String(r.client_id || "").toLowerCase(), name: String(r.name || "").trim(), active: String(r.active || "1") !== "0", hash: String(r.pass_hash || ""), kind: (String(r.kind || "") === "caller" ? "caller" : "trade") as Kind }))
     .filter(a => a.id && a.name).sort((a, b) => a.name.localeCompare(b.name));
   const gone = [...new Set(rows.filter((r: Row) => String(r.active) === GONE).map((r: Row) => String(r.name || "").trim()))].filter(n => n && !list.some(a => a.name.toLowerCase() === n.toLowerCase()));
   cache = { at: Date.now(), list, gone, rows: rows.length };
@@ -56,7 +58,7 @@ export function checkPassword(pw: string, stored: string) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-export async function saveAccount(id: string, data: Partial<{ name: string; pass_hash: string; active: string }>, by: string) {
+export async function saveAccount(id: string, data: Partial<{ name: string; pass_hash: string; active: string; kind: Kind }>, by: string) {
   await upsertByClientId(ACCOUNTS_TABLE, id, { ...data, updated_by: by });
   cache = null;
 }
@@ -67,12 +69,15 @@ export async function accountLogin(id: string, pw: string): Promise<Account | nu
   return a && a.active && checkPassword(pw, a.hash) ? a : null;
 }
 
+/** Telecallers whose ID is on. */
+export async function listCallers(): Promise<string[]> { return (await listAccounts()).filter(a => a.kind === "caller" && a.active).map(a => a.name); }
+
 /** A member session is still allowed: no IDs made yet (old login), or his ID exists and is active. */
-export async function memberAllowed(name: string): Promise<boolean> {
+export async function memberAllowed(name: string, kind: Kind = "trade"): Promise<boolean> {
   if (!ACCOUNTS_ON) return true;
   try {
     const list = await listAccounts();
-    if (!list.length && !cache?.rows) return true;
-    return list.some(a => a.active && a.name.toLowerCase() === name.trim().toLowerCase());
+    if (!list.length && !cache?.rows) return kind === "trade";
+    return list.some(a => a.active && a.kind === kind && a.name.toLowerCase() === name.trim().toLowerCase());
   } catch { return true; } // n8n down: don't lock the whole team out
 }

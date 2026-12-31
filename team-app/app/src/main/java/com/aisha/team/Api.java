@@ -57,17 +57,20 @@ public final class Api {
     }
     public static void clearSession(Context c) {
         prefs(c).edit().remove("cookie").remove("role").apply();
-        Unlock.forget(c); if (BuildConfig.IS_AAROHI) { News.stop(c); ShareActivity.ready(c, false); }
+        Unlock.forget(c); earnPin = ""; if (BuildConfig.IS_AAROHI) { News.stop(c); Recall.plan(c, null); ShareActivity.ready(c, false); }
         // Logged out: nothing of the chats stays on the phone.
         chatCache.clear(); ListActivity.lastUsers = null;
         final java.io.File files = c.getApplicationContext().getFilesDir();
         DISK.execute(() -> { wipe(new java.io.File(files, "chats")); wipe(new java.io.File(files, "img")); new java.io.File(files, "list.json").delete(); new java.io.File(files, "pay_shot.jpg").delete(); });
     }
     private static void wipe(java.io.File d) { java.io.File[] l = d.listFiles(); if (l != null) for (java.io.File f : l) f.delete(); }
-    /** "master" (admin), "member" (team member) or "web". */
+    /** "master" (admin), "member" (agent), "caller" (telecaller, v8.6) or "web". */
     public static String role(Context c) { return prefs(c).getString("role", "member"); }
     public static boolean isMaster(Context c) { return BuildConfig.TEAM_ADMIN && role(c).equals("master"); }
-    public static boolean isMember(Context c) { return BuildConfig.TEAM_ADMIN && !isMaster(c); }
+    public static boolean isMember(Context c) { return BuildConfig.TEAM_ADMIN && !isMaster(c) && !isCaller(c); }
+    public static boolean isCaller(Context c) { return BuildConfig.IS_AAROHI && role(c).equals("caller"); }
+    /** The 4 digits that show the earnings on the one ID that hides them. Only in memory, gone when the profile closes or the app is put away. */
+    static volatile String earnPin = "";
     public static String memberName(Context c) { return prefs(c).getString("member", ""); }
     public static void setMemberName(Context c, String n) { prefs(c).edit().putString("member", n).apply(); }
     /** Set after a trade status change so the list skips the server's short cache. */
@@ -139,6 +142,7 @@ public final class Api {
         h.setReadTimeout(60000);
         h.setRequestProperty("Accept", "application/json");
         if (!revenueToken.isEmpty() && path.contains("revenue")) h.setRequestProperty("X-Revenue-Token", revenueToken);
+        if (!earnPin.isEmpty() && path.startsWith("/api/earnings")) h.setRequestProperty("X-Earn-Pin", earnPin);
         String cookie = prefs(c).getString("cookie", "");
         if (!cookie.isEmpty()) h.setRequestProperty("Cookie", COOKIE_NAME + "=" + cookie);
         return h;
@@ -241,16 +245,16 @@ public final class Api {
         return s.toString();
     }
 
-    public static void login(Context c, String password, Done<Boolean> done) { login(c, password, memberName(c), done); }
+    public static void login(Context c, String password, Done<Boolean> done) { login(c, password, memberName(c), "", done); }
 
-    public static void login(Context c, String password, String name, Done<Boolean> done) {
+    public static void login(Context c, String password, String name, String side, Done<Boolean> done) {
         IO.execute(() -> {
             try {
                 clearSession(c);
                 HttpURLConnection h = open(c, "/api/auth", "POST");
                 h.setDoOutput(true);
                 h.setRequestProperty("Content-Type", "application/json");
-                byte[] b = new JSONObject().put("password", password).put("name", name).put("app", true).toString().getBytes(StandardCharsets.UTF_8);
+                byte[] b = new JSONObject().put("password", password).put("name", name).put("app", true).put("side", side).toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream o = h.getOutputStream()) { o.write(b); }
                 int code = h.getResponseCode();
                 if (code != 200) {
@@ -269,7 +273,7 @@ public final class Api {
                 try { JSONObject r = new JSONObject(new String(readAll(h.getInputStream()), StandardCharsets.UTF_8)); role = r.optString("role", "member"); shown = r.optString("name", ""); } catch (Exception ignored) { }
                 android.content.SharedPreferences.Editor ed = prefs(c).edit().putString("cookie", token).putString("role", role).putInt("auth_v", AUTH_V).remove("tq_cache");
                 // Ashish Team (2 Dec 2026): members log in with their ID — the server answers with the name to show.
-                if (BuildConfig.V24 && role.equals("member") && !shown.isEmpty()) ed.putString("member", shown);
+                if (BuildConfig.V24 && (role.equals("member") || role.equals("caller")) && !shown.isEmpty()) ed.putString("member", shown);
                 ed.apply();
                 Duty.login(c);
                 MAIN.post(() -> done.ok(true));

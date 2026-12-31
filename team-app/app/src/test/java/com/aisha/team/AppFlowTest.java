@@ -227,7 +227,7 @@ public class AppFlowTest {
     }
 
     @Test public void login_savesSessionAndName_wrongPasswordShowsError() throws Exception {
-        LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get();
+        LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get(); if (BuildConfig.IS_AAROHI) { assertNotNull(findText(a.getWindow().getDecorView(), "Telecaller")); ((View) findText(a.getWindow().getDecorView(), "Trade").getParent().getParent()).performClick(); }
         View root = a.getWindow().getDecorView();
         List<EditText> edits = new ArrayList<>();
         for (TextView t : texts(root)) if (t instanceof EditText) edits.add((EditText) t);
@@ -686,7 +686,7 @@ public class AppFlowTest {
     @Test public void aarohi_memberLogsInWithId_andAdminCreatesIds() throws Exception {
         if (!BuildConfig.V24) return;
         // Member: ID + password → name shown in the app comes from the server
-        LoginActivity la = Robolectric.buildActivity(LoginActivity.class).setup().get();
+        LoginActivity la = Robolectric.buildActivity(LoginActivity.class).setup().get(); if (BuildConfig.IS_AAROHI) { assertNotNull(findText(la.getWindow().getDecorView(), "Telecaller")); ((View) findText(la.getWindow().getDecorView(), "Trade").getParent().getParent()).performClick(); }
         View root = la.getWindow().getDecorView();
         List<EditText> edits = new ArrayList<>();
         for (TextView t : texts(root)) if (t instanceof EditText) edits.add((EditText) t);
@@ -708,7 +708,7 @@ public class AppFlowTest {
             assertEquals("ids", ti.getStringExtra("mode"));
             View tr = Robolectric.buildActivity(TeamActivity.class, ti).setup().get().getWindow().getDecorView();
             waitFor("ID screen", () -> findText(tr, "+  Add new member") != null);
-            findText(tr, "+  Add new member").performClick();
+            findText(tr, "+  Add new member").performClick(); if (BuildConfig.IS_AAROHI) { AlertDialog what = (AlertDialog) org.robolectric.shadows.ShadowAlertDialog.getLatestDialog(); what.getListView().performItemClick(null, 0, 0); }
         } else {
         waitFor("ID list", () -> ShadowAlertDialog.getLatestDialog() != null && ShadowAlertDialog.getLatestDialog().isShowing());
         AlertDialog l = (AlertDialog) ShadowAlertDialog.getLatestDialog();
@@ -797,7 +797,7 @@ public class AppFlowTest {
 
         // Admin password → admin dashboard
         Api.clearSession(ctx);
-        LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get();
+        LoginActivity a = Robolectric.buildActivity(LoginActivity.class).setup().get(); if (BuildConfig.IS_AAROHI) { assertNotNull(findText(a.getWindow().getDecorView(), "Telecaller")); ((View) findText(a.getWindow().getDecorView(), "Trade").getParent().getParent()).performClick(); }
         View root = a.getWindow().getDecorView();
         List<EditText> edits = new ArrayList<>();
         for (TextView t : texts(root)) if (t instanceof EditText) edits.add((EditText) t);

@@ -1,7 +1,7 @@
 import { n8nConfig, readRows, findByColumn, upsertByClientId, type Row } from "@/lib/n8n";
 import { getSession } from "@/lib/auth";
 import { waitUntil } from "@vercel/functions";
-import { deletedNames, listAccounts } from "@/lib/accounts";
+import { deletedNames, listAccounts, listCallers } from "@/lib/accounts";
 import { isTraining } from "@/lib/training-name";
 
 // Ashish Team (Aarohi) team members: name, daily target, last login. n8n data table aarohi_team_members.
@@ -26,8 +26,15 @@ export async function listMembers(fresh = false): Promise<Member[]> {
   // 24 Dec 2026: a member whose ID was just made shows at once, not only after his first login (Ansh and Sana were missing).
   for (const a of await listAccounts(fresh).catch(() => [])) if (a.active && !isTraining(a.name) && !seen.has(a.name.toLowerCase())) seen.set(a.name.toLowerCase(), { name: a.name, target: 0, lastLogin: "" });
   for (const n of await deletedNames().catch(() => [])) seen.delete(n.toLowerCase()); // v7.3
+  for (const a of await listAccounts().catch(() => [])) if (a.kind === "caller") seen.delete(a.name.toLowerCase()); // v8.6: telecallers get no Telegram chats
   cache = { at: Date.now(), list: [...seen.values()].sort((a, b) => a.name.localeCompare(b.name)) };
   return cache.list;
+}
+
+/** v8.6: everybody who earns: the agents and the telecallers. For money, bank accounts and payments, never for chats. */
+export async function listPeople(): Promise<Member[]> {
+  const [m, c] = await Promise.all([listMembers(), listCallers().catch(() => [])]);
+  return [...m, ...c.map(name => ({ name, target: 0, lastLogin: "" }))].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function upsertByName(name: string, data: Row) {
