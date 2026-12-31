@@ -255,8 +255,8 @@ public class ShotTest {
     }
     @Test @Config(sdk = 34, qualifiers = "w411dp-h914dp-xhdpi") public void boardDates() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;
-        long k = Ui.parse("2027-01-01T03:40:00+05:30"); assertEquals("2026-12-01 2026-12-31", String.join(" ", AdminActivity.lastMonth(k)));
-        assertEquals("2027-02-01 2027-02-28", String.join(" ", AdminActivity.lastMonth(Ui.parse("2027-03-31T23:00:00+05:30"))));
+        long k = Ui.parse("2026-12-31T22:10:00Z"); assertEquals("2026-12-01 2026-12-31", String.join(" ", AdminActivity.lastMonth(k)));
+        assertEquals("2027-02-01 2027-02-28", String.join(" ", AdminActivity.lastMonth(Ui.parse("2027-03-31T17:30:00Z"))));
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx); server.goal = 1000; server.big = true;
         AdminActivity a = Robolectric.buildActivity(AdminActivity.class).setup().get(); View r = a.getWindow().getDecorView(); idle(90);
         bothOn(r, "Today");
