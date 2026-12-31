@@ -550,6 +550,23 @@ public class ShotTest {
         r = more(ctx, "profile"); assertNotNull(find(r, "₹1,375")); assertNotNull(find(r, "−₹75")); assertNotNull(find(r, "Offline 18 min without permission")); assertNotNull(find(r, "Asked for 30 min")); if (out != null) v0(r, 720, 2300, out + "/v68_profile.png");
     }
 
+    /** v8.3: the agent adds his bank account on his profile, the admin copies it. */
+    @Test public void bankAccount() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); member(server, ctx);
+        View r = more(ctx, "profile"); assertNotNull(find(r, "Add your bank account. Your earnings are sent to it.")); if (out != null) v0(r, 720, 1700, out + "/v83_profile_empty.png");
+        find(r, "Add bank account").performClick(); idle(3); View f = dialog().getWindow().getDecorView(); android.widget.Button save = dialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        ((EditText) desc(f, "Name in the bank")).setText("Rahul Kumar"); ((EditText) desc(f, "Bank name")).setText("State Bank of India"); ((EditText) desc(f, "Account number")).setText("123456789012"); ((EditText) desc(f, "Account number again")).setText("123456789013"); ((EditText) desc(f, "IFSC code")).setText("SBIN");
+        save.performClick(); idle(5); assertNotNull(find(f, "The two account numbers are not the same")); assertNull(server.bank);
+        ((EditText) desc(f, "Account number again")).setText("123456789012"); save.performClick(); idle(15); assertNotNull("the server's reason", find(f, "The IFSC code is not right. Example: SBIN0001234")); assertTrue(save.isEnabled()); if (out != null) v0(f, 720, 1300, out + "/v83_form.png");
+        ((EditText) desc(f, "IFSC code")).setText("SBIN0001234"); save.performClick(); idle(15); assertEquals("123456789012", server.bank.getString("account"));
+        assertNotNull(find(r, "•••• 9012")); assertNotNull(find(r, "Change bank account")); assertNull("not in full on his screen", find(r, "123456789012")); if (out != null) v0(r, 720, 1900, out + "/v83_profile.png");
+        login(server, ctx); r = more(ctx, "banks"); assertNotNull(find(r, "1 of 2 agents added")); assertNotNull(find(r, "Not added yet. The agent adds it on his profile.")); desc(r, "Copy Account number").performClick();
+        assertEquals("123456789012", String.valueOf(((android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE)).getPrimaryClip().getItemAt(0).getText())); if (out != null) v0(r, 720, 1200, out + "/v83_banks.png");
+        r = more(ctx, "earnings"); assertNotNull(find(r, "Bank accounts"));
+        MoreActivity eo = Robolectric.buildActivity(MoreActivity.class, new Intent(ctx, MoreActivity.class).putExtra("mode", "earnof").putExtra("name", "Rahul")).setup().get(); idle(15); assertNotNull(find(eo.getWindow().getDecorView(), "SBIN0001234"));
+    }
+
     @Test public void breaksAndFines() throws Exception {
         if (!BuildConfig.IS_AAROHI) return;
         Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); String out = System.getenv("SHOT_DIR"); FakeServer server = new FakeServer(); login(server, ctx);

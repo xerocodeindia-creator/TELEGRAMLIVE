@@ -1,0 +1,11 @@
+import crypto from "node:crypto";const B="http://127.0.0.1:3055",F="http://127.0.0.1:7001",ok=(n,x)=>{console.log((x?"ok   ":"FAIL ")+n);if(!x)process.exitCode=1};
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Admin"),R=tok("member","Rahul"),H=tok("member","Abhay");
+const q=async(w,u="",b)=>{const r=await fetch(B+"/api/bank"+u,{method:b?"POST":"GET",body:b&&JSON.stringify(b),headers:{"Content-Type":"application/json",...(w?{Cookie:"aarohi_admin_session="+w}:{})}});return{s:r.status,...(await r.json())}};
+const good={holder:"Rahul Kumar",bank:"SBI",account:"0123 4567 8901",ifsc:"sbin0001234",upi:""};
+ok("logged out refused",(await q("")).s===401);ok("empty at first",(await q(R)).bank===null);
+for(const [k,v] of [["account","12345"],["ifsc","SBI1234"],["holder","1"],["upi","abc"],["bank",""]]) ok("wrong "+k+" refused",(await q(R,"",{...good,[k]:v})).s===400);
+let j=await q(R,"",good);ok("saved, last 4 only",j.ok&&j.bank.account==="•••• 8901"&&j.bank.ifsc==="SBIN0001234");
+ok("own view masked",(await q(R)).bank.account==="•••• 8901");ok("another agent sees nothing",(await q(H,"?name=Rahul")).bank===null);
+ok("admin sees it in full, first 0 kept",(await q(A,"?name=Rahul")).bank.account==="012345678901");j=await q(A);ok("admin list "+j.agents.map(a=>a.name+":"+!!a.bank),j.agents[0].name==="Rahul"&&!!j.agents[0].bank);ok("admin cannot write",(await q(A,"",good)).s===403);
+process.exit();

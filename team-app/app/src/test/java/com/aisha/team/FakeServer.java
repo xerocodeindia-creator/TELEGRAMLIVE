@@ -90,6 +90,7 @@ class FakeServer {
     /** v7.7: answers of the live line; off = 404 as on an older server. */
     volatile boolean liveOn, partFirst; final java.util.concurrent.BlockingQueue<JSONObject> liveChat = new java.util.concurrent.LinkedBlockingQueue<>(), liveList = new java.util.concurrent.LinkedBlockingQueue<>();
     final java.util.concurrent.BlockingQueue<JSONObject> news = new java.util.concurrent.LinkedBlockingQueue<>(); volatile int newsCode = 200, tradeN = 1; final java.util.List<String> newsBg = new java.util.concurrent.CopyOnWriteArrayList<>();
+    volatile JSONObject bank;
     volatile JSONArray tqUsers; volatile JSONObject tqMe;
     boolean big; JSONObject liveNow; // more agents for the pictures
     JSONObject live() throws Exception {
@@ -236,6 +237,12 @@ class FakeServer {
                     if (!"1".equals(ex.getHeader("X-Background"))) dutyCalls.add("NOT-BACKGROUND");
                     if (method.equals("POST")) { dutyCalls.add(body); return send(200, new JSONObject().put("ok", true)); }
                     return send(200, new JSONObject().put("from", "00:00").put("to", "23:59").put("days", new JSONObject().put(Ui.day(System.currentTimeMillis()), dutyOn).put(Ui.day(System.currentTimeMillis() + 86400000L), false)));
+                }
+                case "/api/bank": { // v8.3
+                    if (method.equals("POST")) { JSONObject b = new JSONObject(body); if (b.getString("ifsc").length() != 11) return send(400, o("error", "The IFSC code is not right. Example: SBIN0001234")); bank = b.put("at", now); return send(200, o("ok", true, "bank", new JSONObject(b.toString()).put("account", "•••• " + b.getString("account").substring(b.getString("account").length() - 4)))); }
+                    JSONObject one = bank == null ? null : new JSONObject(bank.toString());
+                    if (url.queryParameter("name") != null) return send(200, new JSONObject().put("name", url.queryParameter("name")).put("bank", one));
+                    return send(200, new JSONObject().put("bank", one).put("agents", new JSONArray().put(new JSONObject().put("name", "Rahul").put("bank", one)).put(o("name", "Neon"))));
                 }
                 case "/api/admin/duty": {
                     if (method.equals("POST")) { JSONObject q = new JSONObject(body); adminDuty.add(q); if (q.has("switch")) switches.put(q.getString("switch"), o("on", q.getBoolean("on"), "until", q.getBoolean("on") || !q.getBoolean("today") ? 0L : now + 3600000L)); }
