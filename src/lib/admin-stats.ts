@@ -1,3 +1,4 @@
+import { isOld } from "@/lib/old-chats";
 import type { Row } from "@/lib/n8n";
 import { sameName } from "@/lib/auth";
 import { TEAM_APPS, IS_AISHA } from "@/lib/brand";
@@ -82,7 +83,7 @@ export function buildAdmin(d: Data, r: Range, members: Member[]) {
     info: [replied(c) ? "Replied" : "No reply", status(c) ? EVENT_NAME[status(c)] || status(c) : "Open", String(c.assigned_to || "") ? "👤 " + c.assigned_to : ""].filter(Boolean).join(" · "),
     t: sentAt(c) });
   const open = bonusIn.filter(c => !["done", "not_interested"].includes(status(c)));
-  const openAll = bonusAll.filter(c => !["done", "not_interested"].includes(status(c)));
+  const openAll = bonusAll.filter(c => !["done", "not_interested"].includes(status(c)) && !isOld(c.client_id));
   const gotFunds = new Set(d.history.filter(h => h.event === "payment_sent").map(h => String(h.client_id)));
   const bonus = {
     total: put("bonus:sent", bonusIn.map(bRow)),
