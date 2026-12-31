@@ -2,7 +2,7 @@ import { readReportToken } from "@/lib/report-token";
 import { BOT_NAME, IS_AISHA, TEAM_APPS } from "@/lib/brand";
 import { adminView } from "@/lib/admin-view";
 import { boardWorkbook } from "@/lib/board";
-import { earningsWorkbook, walletWorkbook } from "@/lib/money-xlsx";
+import { earningsWorkbook, payoutsWorkbook, walletWorkbook } from "@/lib/money-xlsx";
 import { sameName } from "@/lib/auth";
 import { computeRevenue, countByDay, loadSettings } from "@/lib/revenue";
 import { listWorkbook, memberWorkbook, revenueWorkbook, teamWorkbook, TRADE_FILES, tradesWorkbook } from "@/lib/report-xlsx";
@@ -29,9 +29,9 @@ export async function GET(req: Request) {
     } catch (e) { console.log("[report] " + (e instanceof Error ? e.message : e)); return new Response("The report could not be made. Please try again from the app.", { status: 502 }); }
   }
   const r = rangeFor(tok.range, tok.from, tok.to);
-  if ((tok.kind === "wallet" || tok.kind === "earnings") && !IS_AISHA) { // v8.1: needs none of the clients
+  if ((tok.kind === "wallet" || tok.kind === "earnings" || tok.kind === "payouts") && !IS_AISHA) { // v8.1: needs none of the clients
     try {
-      const b = tok.kind === "wallet" ? await walletWorkbook(r, tok.member || "") : await earningsWorkbook(r, tok.member || "");
+      const b = tok.kind === "wallet" ? await walletWorkbook(r, tok.member || "") : tok.kind === "payouts" ? await payoutsWorkbook(r, tok.member || "") : await earningsWorkbook(r, tok.member || "");
       return new Response(new Uint8Array(b), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${(tok.member || "Team").replace(/[^A-Za-z0-9_-]+/g, "_")}_${tok.kind}_${r.from}${r.from === r.to ? "" : "_to_" + r.to}.xlsx"` } });
     } catch (e) { console.log("[report] " + (e instanceof Error ? e.message : e)); return new Response("The report could not be made. Please try again from the app.", { status: 502 }); }
   }

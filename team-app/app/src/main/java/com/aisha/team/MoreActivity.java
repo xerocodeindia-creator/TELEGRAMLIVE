@@ -50,7 +50,7 @@ public class MoreActivity extends Activity {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
     /** This screen has the blue look for everybody; the team's other screens keep theirs. */
     private void look() { Ui.look(true); }
-    @Override protected void onResume() { super.onResume(); look(); if (mode != null && mode.equals("agents")) { Api.MAIN.removeCallbacks(again); Api.MAIN.postDelayed(again, 10000); } }
+    @Override protected void onResume() { super.onResume(); look(); if (mode != null && seenPays != pays && (mode.equals("paid") || mode.equals("payof") || mode.equals("gallery"))) { seenPays = pays; reload(); } if (mode != null && mode.equals("agents")) { Api.MAIN.removeCallbacks(again); Api.MAIN.postDelayed(again, 10000); } }
     @Override protected void onPause() { super.onPause(); Api.MAIN.removeCallbacks(again); }
     /** All agents: looks again by itself every 10 seconds while open. */
     private final Runnable again = new Runnable() { public void run() { Api.get(MoreActivity.this, "/api/admin/agents", new Api.Done<JSONObject>() { public void ok(JSONObject j) { if (!isFinishing()) showAgents(j); } public void fail(Exception e) { } }); Api.MAIN.postDelayed(this, 10000); } };
@@ -62,7 +62,7 @@ public class MoreActivity extends Activity {
         super.onCreate(b);
         mode = String.valueOf(getIntent().getStringExtra("mode"));
         if (!Api.hasSession(this) || (!mode.equals("profile") && !mode.equals("mywallet") && !Api.isMaster(this))) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
-        pday = getIntent().getIntExtra("pday", 0); if (getIntent().hasExtra("from")) { xFrom = getIntent().getStringExtra("from"); xTo = getIntent().getStringExtra("to"); }
+        pday = getIntent().getIntExtra("pday", mode.equals("paid") || mode.equals("gallery") ? 3 : 0); if (getIntent().hasExtra("from")) { xFrom = getIntent().getStringExtra("from"); xTo = getIntent().getStringExtra("to"); }
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Glass.NAVY);
@@ -74,11 +74,11 @@ public class MoreActivity extends Activity {
         top.addView(back);
         LinearLayout tc = new LinearLayout(this);
         tc.setOrientation(LinearLayout.VERTICAL); tc.setPadding(dp(12), 0, 0, 0);
-        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("banks") ? "Bank accounts" : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
+        tc.addView(Ui.text(this, mode.equals("profile") ? (Mine.agent(this) ? "My profile" : "My photo") : mode.equals("breaks") ? "Breaks & fines" : mode.equals("earnings") ? "Team earnings" : mode.equals("compare") ? "Account open" : mode.equals("alerts") ? "Alerts" : mode.equals("agents") ? "Online / Offline" : mode.equals("excel") ? "Download Excel" : mode.equals("banks") ? "Bank accounts" : mode.equals("paid") ? "Paid to agents" : mode.equals("gallery") ? "Payment gallery" : mode.equals("paypick") ? "Send screenshot to" : mode.equals("payform") ? "Payment to " + getIntent().getStringExtra("name") : mode.endsWith("of") ? String.valueOf(getIntent().getStringExtra("name")) : mode.equals("wallet") ? "Agent wallet" : mode.equals("mywallet") ? "My wallet" : mode.equals("duty") ? "Duty & alarm" : "Transfer history", 21, Glass.INK, true));
         sub = Ui.text(this, "", 13, Glass.INK2, false); sub.setVisibility(View.GONE);
         tc.addView(sub);
         top.addView(tc, new LinearLayout.LayoutParams(0, -2, 1));
-        if (!mode.equals("profile") && !mode.equals("excel")) {
+        if (!mode.equals("profile") && !mode.equals("excel") && !mode.equals("payform")) {
             LinearLayout rf = Glass.circle(this, "refresh", Glass.RAISED, Glass.INK, 44);
             rf.setContentDescription("Refresh"); turn = rf.getChildAt(0);
             rf.setOnClickListener(v -> reload());
@@ -93,7 +93,7 @@ public class MoreActivity extends Activity {
         sv.addView(list);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        if (mode.equals("profile")) { profile(); if (Mine.agent(this)) loadPay(); } else if (mode.equals("excel")) excelPage(); else reload();
+        if (mode.equals("profile")) { profile(); if (Mine.agent(this)) loadPay(); } else if (mode.equals("excel")) excelPage(); else if (mode.equals("payform")) payForm(b); else reload();
     }
 
     private void sub(String s) { sub.setText(s); sub.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); }
@@ -119,6 +119,9 @@ public class MoreActivity extends Activity {
         else if (mode.equals("breaks")) Api.get(this, "/api/admin/breaks", answer(this::showBreaks));
         else if (mode.equals("earnings")) Api.get(this, "/api/admin/earnings?" + dates(), answer(this::showTeamPay));
         else if (mode.equals("banks")) Api.get(this, "/api/bank", answer(this::showBanks));
+        else if (mode.equals("paid") || mode.equals("paypick")) Api.get(this, "/api/payouts?" + dates(), answer(mode.equals("paid") ? this::showPaid : this::showPick));
+        else if (mode.equals("gallery")) Api.get(this, "/api/payouts?" + dates(), answer(this::showGallery));
+        else if (mode.equals("payof")) Api.get(this, "/api/payouts?name=" + Api.enc(getIntent().getStringExtra("name")), answer(this::showPayOf));
         else if (mode.equals("mywallet")) Api.get(this, "/api/wallet", answer(this::showMine));
         else if (mode.equals("duty")) Api.get(this, "/api/admin/duty?day=" + dutyDay, answer(this::showDuty));
         else Api.get(this, "/api/admin/transfers", answer(this::showHistory));
@@ -570,16 +573,16 @@ public class MoreActivity extends Activity {
     private void pair(LinearLayout to, String a, String b, int left, int right, float size) { LinearLayout r = new LinearLayout(this); r.setPadding(0, dp(3), 0, dp(3)); r.addView(Ui.text(this, a, size, left, false), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(Ui.text(this, b, size, right, true)); to.addView(r); }
     private LinearLayout inner(LinearLayout to) { LinearLayout f = new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setPadding(dp(12), dp(7), dp(12), dp(7)); f.setBackground(Ui.round(0xFF16213F, dp(13))); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(10); to.addView(f, l); return f; }
     private void showEarnOf(JSONObject j) {
-        list.removeAllViews(); String name = j.optString("name"); final JSONObject p = j.optJSONObject("p") == null ? new JSONObject() : j.optJSONObject("p"); JSONArray days = j.optJSONArray("days"); int net = p.optInt("made") - p.optInt("cut");
+        list.removeAllViews(); String name = j.optString("name"); final JSONObject p = j.optJSONObject("p") == null ? new JSONObject() : j.optJSONObject("p"); JSONArray days = j.optJSONArray("days"); final int net = p.optInt("made") - p.optInt("cut"), adv = j.optInt("advance"); try { p.put("advance", adv); } catch (Exception ignored) { }
         sub("Earnings"); periods();
-        total("To pay, " + when(), rs(net), num(p.optInt("trades")) + (p.optInt("trades") == 1 ? " trade" : " trades"), "Cut " + rs(p.optInt("cut")), () -> Glass.download(this, dates() + "&kind=earnings&member=" + Api.enc(name), name + " earnings, " + when()));
-        final LinearLayout bk = card(); bk.addView(Ui.text(this, "Bank account", 15, Glass.INK, true)); final TextView wait = Ui.text(this, "Loading…", 13, Glass.INK2, false); bk.addView(wait);
+        total(adv > 0 ? "Left to pay, " + when() : "To pay, " + when(), rs(net - adv), num(p.optInt("trades")) + (p.optInt("trades") == 1 ? " trade" : " trades"), "Cut " + rs(p.optInt("cut")), () -> Glass.download(this, dates() + "&kind=earnings&member=" + Api.enc(name), name + " earnings, " + when()));
+        final LinearLayout bk = card(); bk.addView(Ui.text(this, "Bank and UPI", 15, Glass.INK, true)); final TextView wait = Ui.text(this, "Loading…", 13, Glass.INK2, false); bk.addView(wait);
         Api.get(this, "/api/bank?name=" + Api.enc(name), new Api.Done<JSONObject>() {
             public void ok(JSONObject o) { if (isFinishing()) return; bk.removeView(wait); bankLines(bk, o.optJSONObject("bank"), true); }
             public void fail(Exception e) { wait.setText("Could not load. Press refresh."); }
         });
         TextView sl = button("Salary slip (photo)", Glass.ACCENT, v -> slip(name, p)); LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2); ll.bottomMargin = dp(12); list.addView(sl, ll);
-        LinearLayout c = card(); c.addView(Ui.text(this, "How it is made", 15, Glass.INK, true)); LinearLayout f = inner(c); made(f, p, Glass.INK, Glass.INK, 14); pair(f, "Total to pay", rs(net), 0xFF5BE3A8, 0xFF5BE3A8, 15);
+        LinearLayout c = card(); c.addView(Ui.text(this, "How it is made", 15, Glass.INK, true)); LinearLayout f = inner(c); made(f, p, Glass.INK, Glass.INK, 14); if (adv > 0) { pair(f, "Total earned", rs(net), Glass.INK, Glass.INK, 14); pair(f, "Advance given", rs(-adv), Glass.INK, 0xFFFFCF70, 14); } pair(f, adv > 0 ? "Left to pay" : "Total to pay", rs(net - adv), 0xFF5BE3A8, 0xFF5BE3A8, 15);
         c = card(); cells(c, Glass.INK2, false, "Date", "Trades", "Cut", "Earning");
         for (int i = 0; days != null && i < days.length(); i++) { JSONObject d = days.optJSONObject(i); cells(c, Glass.INK, false, Glass.span(d.optString("day"), d.optString("day")), num(d.optInt("trades")), rs(d.optInt("cut")), rs(d.optInt("made") - d.optInt("cut"))); }
         cells(c, 0xFF5BE3A8, true, "Total", num(p.optInt("trades")), rs(p.optInt("cut")), rs(net));
@@ -594,7 +597,8 @@ public class MoreActivity extends Activity {
         b.addView(Ui.text(this, name, 22, ink, true)); TextView t = Ui.text(this, num(p.optInt("trades")) + (p.optInt("trades") == 1 ? " trade" : " trades"), 13, soft, false); t.setPadding(0, 0, 0, dp(10)); b.addView(t);
         made(b, p, ink, ink, 15); if (p.optInt("cut") == 0) pair(b, "Cut (fine)", "₹0", ink, ink, 15);
         View line = new View(this); line.setBackgroundColor(0xFFD5DCEB); LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(1)); ll.topMargin = ll.bottomMargin = dp(9); b.addView(line, ll);
-        pair(b, "Total", rs(p.optInt("made") - p.optInt("cut")), ink, 0xFF14804A, 21);
+        if (p.optInt("advance") > 0) { pair(b, "Total earned", rs(p.optInt("made") - p.optInt("cut")), ink, ink, 15); pair(b, "Advance given", rs(-p.optInt("advance")), ink, 0xFFB45309, 15); }
+        pair(b, p.optInt("advance") > 0 ? "Left to pay" : "Total", rs(p.optInt("made") - p.optInt("cut") - p.optInt("advance")), ink, 0xFF14804A, 21);
         TextView d = Ui.text(this, "Made on " + Ui.at("d MMM yyyy, h:mm a", System.currentTimeMillis()), 11, soft, false); d.setPadding(0, dp(8), 0, 0); b.addView(d);
         int w = dp(340); s.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED); s.layout(0, 0, w, s.getMeasuredHeight());
         Bitmap m = Bitmap.createBitmap(w, s.getMeasuredHeight(), Bitmap.Config.ARGB_8888); s.draw(new android.graphics.Canvas(m)); return m;
@@ -610,7 +614,7 @@ public class MoreActivity extends Activity {
                 try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { photo = m.compress(Bitmap.CompressFormat.PNG, 100, o); }
                 i.setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); i.setClipData(android.content.ClipData.newRawUri("", u));
             } catch (Exception e) { photo = false; }
-            if (!photo) i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, name + ", " + when() + "\n" + num(p.optInt("trades")) + " trades\nTotal " + rs(p.optInt("made") - p.optInt("cut")));
+            if (!photo) i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, name + ", " + when() + "\n" + num(p.optInt("trades")) + " trades\nTotal " + rs(p.optInt("made") - p.optInt("cut")) + (p.optInt("advance") > 0 ? "\nAdvance given " + rs(p.optInt("advance")) + "\nLeft to pay " + rs(p.optInt("made") - p.optInt("cut") - p.optInt("advance")) : ""));
             try { startActivity(Intent.createChooser(i, "Send the salary slip")); } catch (Exception e) { toast("Could not open the share screen"); }
         }).show();
     }
@@ -707,9 +711,15 @@ public class MoreActivity extends Activity {
         View b = Mine.offline(this, j.optJSONObject("duty"), this::loadPay); if (b != null) pay.addView(b);
         head("My earnings"); sums(card(), j); 
         head("My bank account"); final LinearLayout bc = card(); bc.addView(Ui.text(this, "Loading…", 14, Glass.INK2, false));
+        head("My UPI ID"); final LinearLayout uc = card(); uc.addView(Ui.text(this, "Loading…", 14, Glass.INK2, false));
         Api.get(this, "/api/bank", new Api.Done<JSONObject>() {
-            public void ok(JSONObject o) { if (!isFinishing()) myBank(bc, o.optJSONObject("bank")); }
-            public void fail(Exception e) { if (isFinishing()) return; bc.removeAllViews(); bc.addView(Ui.text(MoreActivity.this, "Could not load: " + e.getMessage(), 14, Glass.INK2, false)); }
+            public void ok(JSONObject o) { if (isFinishing()) return; myBank(bc, o.optJSONObject("bank")); myUpi(uc, o.optJSONObject("bank")); }
+            public void fail(Exception e) { if (isFinishing()) return; bc.removeAllViews(); bc.addView(Ui.text(MoreActivity.this, "Could not load: " + e.getMessage(), 14, Glass.INK2, false)); uc.removeAllViews(); uc.addView(Ui.text(MoreActivity.this, "Could not load", 14, Glass.INK2, false)); }
+        });
+        head("Received from admin"); final LinearLayout gc = card(); gc.addView(Ui.text(this, "Loading…", 14, Glass.INK2, false));
+        Api.get(this, "/api/payouts", new Api.Done<JSONObject>() {
+            public void ok(JSONObject o) { if (!isFinishing()) received(gc, o, 5); }
+            public void fail(Exception e) { if (isFinishing()) return; gc.removeAllViews(); gc.addView(Ui.text(MoreActivity.this, "Could not load: " + e.getMessage(), 14, Glass.INK2, false)); }
         });
         head("Payments to users");
         JSONObject u = j.optJSONObject("upi"); int banks = u == null ? 0 : u.optInt("banks");
@@ -730,6 +740,7 @@ public class MoreActivity extends Activity {
             r.addView(fact("Earned (" + o.optInt("trades") + ")", rs(made), 0xFF5BE3A8), new LinearLayout.LayoutParams(0, -2, 1));
             r.addView(fact("Cut", cut > 0 ? "−₹" + num(cut) : "₹0", cut > 0 ? 0xFFFF9DBB : Glass.INK), new LinearLayout.LayoutParams(0, -2, 1));
             c.addView(r);
+            int adv = j.optInt("advance"); if (k.equals("month") && adv > 0) { LinearLayout x = inner(c); pair(x, "Advance taken this month", rs(-adv), Glass.INK, 0xFFFFCF70, 14); pair(x, "Left to get", rs(made - cut - adv), Glass.INK, 0xFF5BE3A8, 14); }
         }
     }
     private void earned(LinearLayout to, JSONArray m) {
@@ -804,7 +815,7 @@ public class MoreActivity extends Activity {
     }
 
     private void showTeamPay(JSONObject j) {
-        list.removeAllViews(); JSONArray a = j.optJSONArray("agents"); int net = 0; for (int i = 0; a != null && i < a.length(); i++) { JSONObject m = a.optJSONObject(i).optJSONObject("month"); net += m.optInt("made") - m.optInt("cut"); }
+        list.removeAllViews(); JSONArray a = j.optJSONArray("agents"); int net = 0; for (int i = 0; a != null && i < a.length(); i++) { JSONObject m = a.optJSONObject(i).optJSONObject("month"); net += m.optInt("made") - m.optInt("cut") - a.optJSONObject(i).optInt("monthAdvance"); }
         sub("This month to pay: " + rs(net)); periods();
         int sum = 0, cut = 0, trades = 0; for (int i = 0; a != null && i < a.length(); i++) { JSONObject p = a.optJSONObject(i).optJSONObject("p"); if (p != null) { sum += p.optInt("made") - p.optInt("cut"); cut += p.optInt("cut"); trades += p.optInt("trades"); } }
         total("Team earning, " + when(), rs(sum), num(trades) + (trades == 1 ? " trade" : " trades"), "Cut " + rs(cut), () -> Glass.download(this, dates() + "&kind=earnings", "Team earnings, " + when()));
@@ -817,7 +828,7 @@ public class MoreActivity extends Activity {
             t.addView(Ui.text(this, pday == 0 ? "Today's earning" : pday == 1 ? "Yesterday's earning" : "Earning, " + when(), 12, Glass.INK2, false)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             r.addView(Ui.text(this, rs(got), 25, got < 0 ? 0xFFFF9DBB : 0xFF5BE3A8, true)); c.addView(r);
             made(inner(c), p, 0xFFC7D2E6, Glass.INK, 14);
-            LinearLayout e = new LinearLayout(this); e.setPadding(0, dp(9), 0, 0); e.addView(Ui.text(this, "This month " + rs(m == null ? 0 : m.optInt("made") - m.optInt("cut")), 13, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 1)); e.addView(Ui.text(this, "Details  ›", 13, Glass.SOFT, true)); c.addView(e);
+            LinearLayout e = new LinearLayout(this); e.setPadding(0, dp(9), 0, 0); final int ma = o.optInt("monthAdvance"), mn = m == null ? 0 : m.optInt("made") - m.optInt("cut"); e.addView(Ui.text(this, "This month " + rs(mn) + (ma > 0 ? "\nAdvance " + rs(ma) + ", left to pay " + rs(mn - ma) : ""), 13, Glass.INK2, false), new LinearLayout.LayoutParams(0, -2, 1)); e.addView(Ui.text(this, "Details  ›", 13, Glass.SOFT, true)); c.addView(e);
             c.setContentDescription("Earnings of " + name); c.setOnClickListener(v -> one("earnof", name));
         }
         TextView tip = Ui.text(this, "Only a record of what each agent made. It is separate from the wallet. Tap a name for every trade and the salary slip.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
@@ -826,9 +837,9 @@ public class MoreActivity extends Activity {
     // ---------- v8.3: the bank account an agent gets his earnings on ----------
 
     private void bankLines(LinearLayout c, JSONObject b, boolean copy) {
-        if (b == null) { TextView t = Ui.text(this, copy ? "Not added yet. The agent adds it on his profile." : "Add your bank account. Your earnings are sent to it.", 14, 0xFFFFD58A, false); t.setPadding(0, dp(6), 0, 0); c.addView(t); return; }
+        if (b == null || !copy && b.optString("account").isEmpty()) { TextView t = Ui.text(this, copy ? "Not added yet. The agent adds it on his profile." : "Add your bank account. Your earnings are sent to it.", 14, 0xFFFFD58A, false); t.setPadding(0, dp(6), 0, 0); c.addView(t); return; }
         for (String[] k : new String[][]{ { "holder", "Name" }, { "bank", "Bank" }, { "account", "Account number" }, { "ifsc", "IFSC" }, { "upi", "UPI ID" } }) {
-            final String v = b.optString(k[0]), what = k[1]; if (v.isEmpty()) continue;
+            final String v = b.optString(k[0]), what = k[1]; if (v.isEmpty() || !copy && k[0].equals("upi")) continue;
             LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(8), 0, 0);
             LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, what, 12, Glass.INK2, false)); t.addView(Ui.text(this, v, 16, Glass.INK, true)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             if (copy && !k[0].equals("bank")) { TextView x = Mine.small(this, "Copy", 0xFF27407A, q -> { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText(what, v)); toast(what + " copied ✓"); }); x.setContentDescription("Copy " + what); r.addView(x); }
@@ -845,8 +856,9 @@ public class MoreActivity extends Activity {
         }
     }
     private void myBank(LinearLayout c, JSONObject b) {
+        if (b != null && b.optString("account").isEmpty()) b = null;
         c.removeAllViews(); bankLines(c, b, false);
-        TextView t = button(b == null ? "Add bank account" : "Change bank account", Glass.ACCENT, v -> bankForm(c, b)); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(12); c.addView(t, l);
+        final JSONObject now = b; TextView t = button(b == null ? "Add bank account" : "Change bank account", Glass.ACCENT, v -> bankForm(c, now)); LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(12); c.addView(t, l);
     }
     private EditText line(LinearLayout box, String title, String hint, String now, int type) {
         TextView l = Ui.text(this, title, 13, Glass.INK2, true); l.setPadding(0, dp(8), 0, 0); box.addView(l);
@@ -859,7 +871,7 @@ public class MoreActivity extends Activity {
         JSONObject o = b == null ? new JSONObject() : b; LinearLayout x = box();
         final EditText holder = line(x, "Name in the bank", "As in the passbook", o.optString("holder"), words), bank = line(x, "Bank name", "e.g. State Bank of India", o.optString("bank"), words),
             acc = line(x, "Account number", "9 to 18 digits", "", InputType.TYPE_CLASS_NUMBER), acc2 = line(x, "Account number again", "Type it once more", "", InputType.TYPE_CLASS_NUMBER),
-            ifsc = line(x, "IFSC code", "e.g. SBIN0001234", o.optString("ifsc"), caps), upi = line(x, "UPI ID (optional)", "e.g. name@okaxis", o.optString("upi"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            ifsc = line(x, "IFSC code", "e.g. SBIN0001234", o.optString("ifsc"), caps);
         final TextView bad = Ui.text(this, "", 13, 0xFFFF9DBB, true); bad.setPadding(0, dp(8), 0, 0); x.addView(bad);
         ScrollView sv = new ScrollView(this); sv.addView(x);
         final AlertDialog d = new AlertDialog.Builder(this).setTitle("My bank account").setView(sv).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create(); d.show();
@@ -867,9 +879,205 @@ public class MoreActivity extends Activity {
             String n = acc.getText().toString().trim();
             if (!n.equals(acc2.getText().toString().trim())) { bad.setText("The two account numbers are not the same"); return; }
             bad.setText("Saving…"); v.setEnabled(false);
-            Api.post(this, "/api/bank", body("holder", holder.getText().toString(), "bank", bank.getText().toString(), "account", n, "ifsc", ifsc.getText().toString(), "upi", upi.getText().toString()), new Api.Done<JSONObject>() {
+            Api.post(this, "/api/bank", body("holder", holder.getText().toString(), "bank", bank.getText().toString(), "account", n, "ifsc", ifsc.getText().toString()), new Api.Done<JSONObject>() {
                 public void ok(JSONObject j) { if (isFinishing()) return; d.dismiss(); toast("Bank account saved ✓"); myBank(c, j.optJSONObject("bank")); }
                 public void fail(Exception e) { if (isFinishing()) return; v.setEnabled(true); bad.setText(e.getMessage()); }
+            });
+        });
+    }
+
+    // ---------- v8.4: UPI ID, and what the admin sent to an agent ----------
+
+    private static final int FUNDS = 0xFF5BE3C0, ADVANCE = 0xFFFFCF70, SHOT = 13;
+    /** Goes up with every saved or deleted payment, so the screens behind read again. */
+    private static int pays = 0; private int seenPays = pays;
+
+    private void myUpi(LinearLayout c, JSONObject b) {
+        c.removeAllViews(); final String now = b == null ? "" : b.optString("upi");
+        LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
+        if (now.isEmpty()) t.addView(Ui.text(this, "Add your UPI ID. The admin can also pay you on it.", 14, 0xFFFFD58A, false));
+        else { t.addView(Ui.text(this, now, 16, Glass.INK, true)); if (b.optLong("upiAt") > 0) t.addView(Ui.text(this, "Saved " + Ui.at("d MMM yyyy, h:mm a", b.optLong("upiAt")), 12, Glass.INK2, false)); }
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView ed = Mine.small(this, now.isEmpty() ? "Add" : "Edit", Glass.ACCENT, v -> upiForm(c, now)); ed.setContentDescription("Edit UPI ID"); r.addView(ed); c.addView(r);
+    }
+    private void upiForm(LinearLayout c, String now) {
+        LinearLayout x = box(); final EditText e = line(x, "UPI ID", "e.g. name@okaxis", now, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        x.addView(Ui.text(this, "Check it well. The money goes to this UPI ID.", 12, Glass.INK2, false)); final TextView bad = Ui.text(this, "", 13, 0xFFFF9DBB, true); bad.setPadding(0, dp(8), 0, 0); x.addView(bad);
+        final AlertDialog d = new AlertDialog.Builder(this).setTitle("My UPI ID").setView(x).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create(); d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            bad.setText("Saving…"); v.setEnabled(false);
+            Api.post(this, "/api/bank", body("only", "upi", "upi", e.getText().toString()), new Api.Done<JSONObject>() {
+                public void ok(JSONObject j) { if (isFinishing()) return; d.dismiss(); toast("UPI ID saved ✓"); myUpi(c, j.optJSONObject("bank")); }
+                public void fail(Exception x) { if (isFinishing()) return; v.setEnabled(true); bad.setText(x.getMessage()); }
+            });
+        });
+    }
+    private TextView tag(boolean funds) { TextView t = Ui.text(this, funds ? "Funds" : "Advance", 12, funds ? FUNDS : ADVANCE, true); t.setSingleLine(true); t.setPadding(dp(9), dp(3), dp(9), dp(2)); t.setBackground(Ui.round(funds ? 0xFF0F3D38 : 0xFF45330D, dp(8))); return t; }
+    /** The screenshot of a payment; a tap shows it in full. */
+    private View shot(JSONObject o, int side, int h, boolean crop) {
+        FrameLayout f = new FrameLayout(this); f.setBackground(Ui.round(0xFF16213F, dp(12))); f.setClipToOutline(true); f.setMinimumHeight(dp(h));
+        if (!o.optBoolean("shot")) { LinearLayout n = new LinearLayout(this); n.setOrientation(LinearLayout.VERTICAL); n.setGravity(Gravity.CENTER); n.addView(Glass.icon(this, "rupee", 0xFF6E7FA8, h > 60 ? 24 : 18)); if (h > 60) { TextView no = Ui.text(this, "No screenshot", 12, Glass.INK2, false); no.setGravity(Gravity.CENTER); n.addView(no, new LinearLayout.LayoutParams(-1, -2)); } f.addView(n, new FrameLayout.LayoutParams(-1, dp(h))); return f; }
+        final android.widget.ImageView v = new android.widget.ImageView(this); v.setScaleType(crop ? android.widget.ImageView.ScaleType.CENTER_CROP : android.widget.ImageView.ScaleType.FIT_CENTER); f.addView(v, new FrameLayout.LayoutParams(-1, dp(h)));
+        final String id = "pay:" + o.optString("id"); f.setContentDescription("Screenshot " + rs(o.optInt("amount")));
+        Api.image(this, id, side, new Api.Done<Bitmap>() { public void ok(Bitmap b) { v.setImageBitmap(b); } public void fail(Exception e) { v.setScaleType(android.widget.ImageView.ScaleType.CENTER); v.setImageResource(getResources().getIdentifier("ic_image", "drawable", getPackageName())); } });
+        f.setOnClickListener(q -> startActivity(new Intent(this, PhotoActivity.class).putExtra("fileId", id)));
+        return f;
+    }
+    private LinearLayout two(int funds, int advance) {
+        LinearLayout r = new LinearLayout(this); r.addView(fact("Funds, this month", rs(funds), FUNDS), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(fact("Advance, this month", rs(advance), ADVANCE), new LinearLayout.LayoutParams(0, -2, 1)); return r;
+    }
+    /** The agent's own view. */
+    private void received(LinearLayout c, JSONObject j, int most) {
+        c.removeAllViews(); JSONObject m = j.optJSONObject("month"); if (m == null) m = new JSONObject(); JSONArray l = j.optJSONArray("list"); int n = l == null ? 0 : l.length();
+        if (n == 0) { c.addView(Ui.text(this, "Nothing yet. Money the admin sends you will show here.", 14, Glass.INK2, false)); return; }
+        c.addView(two(m.optInt("funds"), m.optInt("advance")));
+        for (int i = 0; i < Math.min(n, most); i++) {
+            JSONObject o = l.optJSONObject(i); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(11), 0, 0);
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(46), dp(54)); sl.rightMargin = dp(12); r.addView(shot(o, 200, 54, true), sl);
+            LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, rs(o.optInt("amount")), 17, Glass.INK, true)); t.addView(Ui.text(this, Ui.at("d MMM, h:mm a", o.optLong("t")) + (o.optString("note").isEmpty() ? "" : "\n" + o.optString("note")), 12, Glass.INK2, false));
+            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); r.addView(tag(o.optString("kind").equals("funds"))); c.addView(r);
+        }
+        if (n > most) { TextView a = button("Show all " + n, 0, v -> received(c, j, 100)); LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(12); c.addView(a, al); }
+    }
+
+    private LinearLayout foot;
+    /** Buttons that stay at the bottom of the screen. */
+    private void foot(View... v) {
+        if (foot == null) { foot = new LinearLayout(this); foot.setPadding(dp(16), dp(10), dp(16), dp(16)); root.addView(foot, new LinearLayout.LayoutParams(-1, -2)); }
+        foot.removeAllViews();
+        for (int i = 0; i < v.length; i++) { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, i == 0 && v.length > 1 ? 1.7f : 1); if (i > 0) l.leftMargin = dp(8); foot.addView(v[i], l); }
+    }
+    private void go(String m, String name) { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", m).putExtra("name", name)); Fx.in(this); }
+    private LinearLayout sent(String label, int funds, int advance, int n, String member) {
+        LinearLayout c = total(label, rs(funds + advance), "Funds " + rs(funds), "Advance " + rs(advance), () -> Glass.download(this, dates() + "&kind=payouts" + (member.isEmpty() ? "" : "&member=" + Api.enc(member)), "Paid to " + (member.isEmpty() ? "agents" : member) + ", " + when()));
+        c.setBackground(Ui.vgrad(this, 0xFF1A47C4, 0xFF12296B, 0, 20)); c.addView(Ui.text(this, num(n) + (n == 1 ? " payment" : " payments"), 12, 0xFFCFDCFF, false), 1); return c;
+    }
+    /** Every agent: how much funds, how much advance. */
+    private void showPaid(JSONObject j) {
+        list.removeAllViews(); JSONArray a = j.optJSONArray("agents"); JSONObject s = j.optJSONObject("sum"); if (s == null) s = new JSONObject();
+        sub("Tap a name to pay"); periods(); sent("Total paid, " + when(), s.optInt("funds"), s.optInt("advance"), s.optInt("n"), "");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i); final String name = o.optString("name"), upi = o.optString("upi"); LinearLayout c = card(), r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.addView(Fx.avatar(this, name, name, 42));
+            LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.setPadding(dp(11), 0, dp(6), 0); TextView nm = Ui.text(this, name, 16, Glass.INK, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(nm);
+            t.addView(Ui.text(this, o.optLong("last") > 0 ? "Last payment " + Ui.at("d MMM, h:mm a", o.optLong("last")) : upi.isEmpty() && !o.optBoolean("bank") ? "UPI and bank not added" : "No payment yet", 12, Glass.INK2, false)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            r.addView(Ui.text(this, "Open  ›", 13, Glass.SOFT, true)); c.addView(r);
+            LinearLayout f = new LinearLayout(this); f.setPadding(0, dp(10), 0, 0); f.addView(fact("Funds", rs(o.optInt("funds")), FUNDS), new LinearLayout.LayoutParams(0, -2, 1)); f.addView(fact("Advance", rs(o.optInt("advance")), ADVANCE), new LinearLayout.LayoutParams(0, -2, 1)); c.addView(f);
+            c.setContentDescription("Pay " + name); c.setOnClickListener(v -> go("payof", name));
+        }
+        TextView tip = Ui.text(this, "Funds: money for the users, added to the agent's wallet. Advance: his own money, taken off what is still to pay. You send the real money yourself.", 12, Glass.INK2, false); tip.setPadding(dp(4), dp(4), dp(4), 0); list.addView(tip);
+        foot(button("Open gallery", Glass.ACCENT, v -> go("gallery", "")));
+    }
+    /** One agent: his UPI ID and bank account, and every payment with its screenshot, the newest first. */
+    private void showPayOf(JSONObject j) {
+        list.removeAllViews(); final String name = j.optString("name"); JSONObject b = j.optJSONObject("bank"), m = j.optJSONObject("month"); if (m == null) m = new JSONObject(); JSONArray l = j.optJSONArray("list");
+        final String upi = b == null ? "" : b.optString("upi"), acc = b == null ? "" : b.optString("account"), holder = b == null ? "" : b.optString("holder");
+        sub(upi.isEmpty() && acc.isEmpty() ? "UPI and bank not added" : upi.isEmpty() ? "Only bank added" : acc.isEmpty() ? "Only UPI added" : "UPI and bank added");
+        card().addView(two(m.optInt("funds"), m.optInt("advance")));
+        LinearLayout c = card(), r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
+        t.addView(Ui.text(this, "UPI ID", 12, Glass.INK2, false)); t.addView(Ui.text(this, upi.isEmpty() ? "Not added yet" : upi, 16, upi.isEmpty() ? 0xFFFFD58A : Glass.INK, true)); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        if (!upi.isEmpty()) {
+            TextView cp = Mine.small(this, "Copy", 0xFF27407A, v -> { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("UPI ID", upi)); toast("UPI ID copied ✓"); }); cp.setContentDescription("Copy UPI ID"); r.addView(cp);
+            TextView py = Mine.small(this, "Pay", Glass.ACCENT, v -> { try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, new Uri.Builder().scheme("upi").authority("pay").appendQueryParameter("pa", upi).appendQueryParameter("pn", holder.isEmpty() ? name : holder).appendQueryParameter("cu", "INR").build()), "Pay with")); } catch (Exception e) { toast("No payment app found. Copy the UPI ID"); } }); py.setContentDescription("Pay with UPI"); r.addView(py);
+        }
+        c.addView(r);
+        if (!acc.isEmpty()) try { bankLines(c, new JSONObject(b.toString()).put("upi", "").put("at", 0), true); } catch (Exception ignored) { }
+        String last = ""; int n = l == null ? 0 : l.length();
+        for (int i = 0; i < Math.min(n, 60); i++) {
+            JSONObject o = l.optJSONObject(i); String day = Ui.day(o.optLong("t")); boolean funds = o.optString("kind").equals("funds");
+            if (!day.equals(last)) { TextView d = Ui.text(this, Ui.dayLabel(o.optLong("t")), 12, Glass.INK2, true); d.setGravity(Gravity.CENTER); d.setPadding(0, dp(8), 0, dp(8)); list.addView(d, new LinearLayout.LayoutParams(-1, -2)); last = day; }
+            LinearLayout u = new LinearLayout(this); u.setOrientation(LinearLayout.VERTICAL); u.setPadding(dp(8), dp(8), dp(8), dp(9)); u.setBackground(Ui.round(0xFF143067, dp(18)));
+            if (o.optBoolean("shot")) u.addView(shot(o, 480, 210, false), new LinearLayout.LayoutParams(-1, dp(210)));
+            LinearLayout h = new LinearLayout(this); h.setGravity(Gravity.CENTER_VERTICAL); h.setPadding(dp(5), dp(8), dp(5), 0); h.addView(Ui.text(this, rs(o.optInt("amount")), 21, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, -2, 1)); h.addView(tag(funds)); u.addView(h);
+            if (!o.optString("note").isEmpty()) { TextView x = Ui.text(this, o.optString("note"), 13, Glass.INK, false); x.setPadding(dp(5), dp(2), dp(5), 0); u.addView(x); }
+            LinearLayout e = new LinearLayout(this); e.setGravity(Gravity.CENTER_VERTICAL); e.setPadding(dp(5), dp(3), 0, 0); e.addView(Ui.text(this, Ui.time(o.optLong("t")), 12, 0xFFC4D3F3, false), new LinearLayout.LayoutParams(0, -2, 1));
+            TextView dl = Ui.text(this, "Delete", 12, 0xFFFFB3C7, true); dl.setPadding(dp(10), dp(6), dp(6), dp(6)); dl.setContentDescription("Delete payment " + rs(o.optInt("amount"))); dl.setOnClickListener(v -> drop(o, name)); e.addView(dl); u.addView(e);
+            LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-1, -2); ul.leftMargin = dp(84); ul.bottomMargin = dp(10); list.addView(u, ul);
+        }
+        if (n == 0) { TextView e = Ui.text(this, "No payment yet. After you pay, share the screenshot from your payment app to ASHISH TEAM, or press Add payment.", 14, Glass.INK2, false); e.setPadding(dp(4), dp(10), dp(4), 0); list.addView(e); }
+        else if (n > 60) list.addView(Ui.text(this, "Older payments are in the gallery.", 12, Glass.INK2, false));
+        foot(button("Add payment", Glass.ACCENT, v -> { ShareActivity.file(this).delete(); go("payform", name); }), button("Gallery", 0, v -> go("gallery", name)));
+    }
+    private void drop(JSONObject o, String name) {
+        boolean funds = o.optString("kind").equals("funds");
+        new AlertDialog.Builder(this).setTitle("Delete this entry of " + rs(o.optInt("amount")) + "?").setMessage(funds ? rs(o.optInt("amount")) + " also leaves " + name + "'s wallet in the app. The real money does not come back." : "It will no longer be taken off " + name + "'s earnings. The real money does not come back.")
+            .setNegativeButton("No", null).setPositiveButton("Delete", (d, w) -> Api.post(this, "/api/payouts", body("remove", o.optString("id")), answer(j -> { pays++; seenPays = pays; toast("Deleted ✓"); reload(); }))).show();
+    }
+
+    private String gWho, gKind = ""; private int gMost = 30;
+    /** Only the admin: all screenshots with their sums. */
+    private void showGallery(JSONObject j) {
+        if (gWho == null) gWho = String.valueOf(getIntent().getStringExtra("name")).replace("null", "");
+        list.removeAllViews(); sub("Only you can see this"); periods(); JSONArray l = j.optJSONArray("list"), a = j.optJSONArray("agents"); int f = 0, ad = 0, n = 0; java.util.List<JSONObject> show = new java.util.ArrayList<>();
+        for (int i = 0; l != null && i < l.length(); i++) { JSONObject o = l.optJSONObject(i); if (!gWho.isEmpty() && !o.optString("member").equalsIgnoreCase(gWho)) continue; n++; if (o.optString("kind").equals("funds")) f += o.optInt("amount"); else ad += o.optInt("amount"); if (gKind.isEmpty() || gKind.equals(o.optString("kind"))) show.add(o); }
+        java.util.List<View> v = new java.util.ArrayList<>(); java.util.List<String> names = new java.util.ArrayList<>(); names.add(""); for (int i = 0; a != null && i < a.length(); i++) names.add(a.optJSONObject(i).optString("name"));
+        for (String x : names) { TextView c = chip(x.isEmpty() ? "All agents" : x, x.equalsIgnoreCase(gWho)); c.setContentDescription(x.isEmpty() ? "All agents" : "Only " + x); c.setOnClickListener(q -> { gWho = x; gMost = 30; showGallery(j); }); v.add(c); } wrap(v);
+        sent((gWho.isEmpty() ? "Total paid, " : gWho + ", ") + when(), f, ad, n, gWho);
+        v.clear(); for (String[] k : new String[][]{ { "", "All" }, { "funds", "Funds" }, { "advance", "Advance" } }) { TextView c = chip(k[1], gKind.equals(k[0])); c.setContentDescription("Type " + k[1]); c.setOnClickListener(q -> { gKind = k[0]; gMost = 30; showGallery(j); }); v.add(c); } wrap(v);
+        LinearLayout r = null;
+        for (int i = 0; i < Math.min(show.size(), gMost); i++) {
+            JSONObject o = show.get(i); final String name = o.optString("member");
+            if (i % 2 == 0) { r = new LinearLayout(this); LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.bottomMargin = dp(10); list.addView(r, rl); }
+            LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(8), dp(8), dp(8), dp(9)); c.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 18)); c.addView(shot(o, 360, 170, true), new LinearLayout.LayoutParams(-1, dp(170)));
+            LinearLayout h = new LinearLayout(this); h.setGravity(Gravity.CENTER_VERTICAL); h.setPadding(dp(3), dp(8), 0, 0); h.addView(Ui.text(this, rs(o.optInt("amount")), 17, Glass.INK, true), new LinearLayout.LayoutParams(0, -2, 1)); h.addView(tag(o.optString("kind").equals("funds"))); c.addView(h);
+            TextView t = Ui.text(this, name + "\n" + Ui.at("d MMM, h:mm a", o.optLong("t")), 12, Glass.INK2, false); t.setPadding(dp(3), dp(2), 0, 0); t.setOnClickListener(q -> go("payof", name)); c.addView(t);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1); if (i % 2 == 1) cl.leftMargin = dp(10); r.addView(c, cl);
+        }
+        if (r != null && r.getChildCount() == 1) { LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, 1, 1); cl.leftMargin = dp(10); r.addView(new View(this), cl); }
+        if (show.isEmpty()) list.addView(Ui.text(this, "No payment in these dates.", 14, Glass.INK2, false));
+        if (show.size() > gMost) row(button("Show more", 0, q -> { gMost += 30; showGallery(j); }));
+    }
+
+    /** After Share: for which agent is the screenshot? */
+    private void showPick(JSONObject j) {
+        list.removeAllViews(); sub("Choose the agent"); JSONArray a = j.optJSONArray("agents");
+        LinearLayout p = card(); p.setOrientation(LinearLayout.HORIZONTAL); p.setGravity(Gravity.CENTER_VERTICAL); android.widget.ImageView v = new android.widget.ImageView(this); v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); v.setImageBitmap(waiting(2)); LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(dp(84), dp(120)); vl.rightMargin = dp(14); p.addView(v, vl);
+        LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL); t.addView(Ui.text(this, "Payment screenshot", 16, Glass.INK, true)); t.addView(Ui.text(this, "Shared just now", 12, Glass.INK2, false)); p.addView(t);
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i); final String name = o.optString("name"), upi = o.optString("upi"); LinearLayout c = card(); c.setOrientation(LinearLayout.HORIZONTAL); c.setGravity(Gravity.CENTER_VERTICAL); c.addView(Fx.avatar(this, name, name, 42));
+            LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(dp(11), 0, dp(6), 0); x.addView(Ui.text(this, name, 16, Glass.INK, true)); x.addView(Ui.text(this, !upi.isEmpty() ? upi : o.optBoolean("bank") ? "Bank account only" : "UPI and bank not added", 12, Glass.INK2, false)); c.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
+            c.addView(Ui.text(this, "›", 20, Glass.SOFT, true)); c.setContentDescription("Send to " + name); c.setOnClickListener(q -> { startActivity(new Intent(this, MoreActivity.class).putExtra("mode", "payform").putExtra("name", name).putExtra("shot", true)); finish(); });
+        }
+    }
+    private Bitmap waiting(int sample) { BitmapFactory.Options o = new BitmapFactory.Options(); o.inSampleSize = sample; return BitmapFactory.decodeFile(ShareActivity.file(this).getPath(), o); }
+
+    private String payId; private boolean withShot; private String kindNow = ""; private FrameLayout shotBox; private EditText rsBox, noteBox;
+    private void payForm(Bundle b) {
+        final String name = getIntent().getStringExtra("name"); payId = b != null && b.getString("payId") != null ? b.getString("payId") : java.util.UUID.randomUUID().toString(); withShot = b != null ? b.getBoolean("withShot") : getIntent().getBooleanExtra("shot", false);
+        sub(Ui.at("d MMM, h:mm a", System.currentTimeMillis()));
+        shotBox = new FrameLayout(this); LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.bottomMargin = dp(8); list.addView(shotBox, sl); shotView();
+        head("Amount"); LinearLayout c = card(); rsBox = number(c, "₹ amount", ""); rsBox.setTextSize(28); rsBox.setBackground(null); rsBox.setSaveEnabled(false);
+        head("What is it for?"); final LinearLayout k = new LinearLayout(this); LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2); kl.bottomMargin = dp(6); list.addView(k, kl); kinds(k);
+        head("Note (optional)"); c = card(); noteBox = new EditText(this); noteBox.setHint("e.g. For today's Choice trades"); noteBox.setHintTextColor(0xFF6B7A99); noteBox.setTextColor(Glass.INK); noteBox.setTextSize(15); noteBox.setBackground(null); noteBox.setSaveEnabled(false); noteBox.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(200) }); noteBox.setContentDescription("Note"); c.addView(noteBox);
+        final TextView s = button("Save and send to " + name, Glass.ACCENT, null); s.setOnClickListener(v -> savePay(s, name)); foot(s);
+    }
+    private void kinds(LinearLayout k) {
+        k.removeAllViews(); String[][] o = { { "funds", "Funds", "To send to users for trades. Added to his wallet." }, { "advance", "Advance", "His own money. Taken off his earnings." } };
+        for (int i = 0; i < 2; i++) {
+            final String id = o[i][0]; boolean on = kindNow.equals(id); LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(14), dp(12), dp(12), dp(12)); c.setBackground(Ui.tile(this, on ? i == 0 ? 0xFF0B3A35 : 0xFF3A2C10 : Glass.CARD, on ? i == 0 ? 0xFF22B795 : 0xFFE2A03A : Glass.LINE, 18));
+            c.addView(Ui.text(this, (on ? "✓ " : "") + o[i][1], 17, i == 0 ? FUNDS : ADVANCE, true)); c.addView(Ui.text(this, o[i][2], 12, 0xFFB5C1DB, false)); c.setContentDescription("Type " + o[i][1]); c.setSelected(on); c.setOnClickListener(v -> { kindNow = id; kinds(k); });
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -1, 1); if (i > 0) l.leftMargin = dp(10); k.addView(c, l);
+        }
+    }
+    private void shotView() {
+        if (shotBox == null) return; shotBox.removeAllViews(); Bitmap b = withShot ? waiting(1) : null; if (b == null) withShot = false;
+        View.OnClickListener pick = v -> { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), "Payment screenshot"), SHOT); } catch (Exception e) { toast("Could not open the gallery"); } };
+        if (b != null) { android.widget.ImageView v = new android.widget.ImageView(this); v.setImageBitmap(b); v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER); v.setContentDescription("Payment screenshot"); v.setOnClickListener(pick); shotBox.addView(v, new FrameLayout.LayoutParams(-1, dp(230))); }
+        else { TextView t = button("+  Add screenshot", 0, pick); t.setPadding(dp(10), dp(26), dp(10), dp(26)); shotBox.addView(t, new FrameLayout.LayoutParams(-1, -2)); }
+    }
+    private void savePay(TextView s, String name) {
+        final int n = value(rsBox); if (n < 1) { toast("Enter the amount"); return; } if (kindNow.isEmpty()) { toast("Choose Funds or Advance"); return; }
+        final String note = noteBox.getText().toString(), kind = kindNow; final boolean photo = withShot; s.setEnabled(false); s.setText("Saving…");
+        Api.IO.execute(() -> {
+            String img = ""; boolean bad = false;
+            if (photo) try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(ShareActivity.file(this)))) { byte[] d = new byte[(int) ShareActivity.file(this).length()]; in.readFully(d); img = Base64.encodeToString(d, Base64.NO_WRAP); } catch (Exception e) { bad = true; }
+            final JSONObject o = body("id", payId, "name", name, "kind", kind, "amount", n, "note", note, "imageBase64", img); final boolean no = bad;
+            Api.MAIN.post(() -> {
+                if (isFinishing()) return;
+                if (no) { s.setEnabled(true); s.setText("Save and send to " + name); withShot = false; shotView(); toast("The screenshot is gone. Add it again"); return; }
+                Api.post(this, "/api/payouts", o, new Api.Done<JSONObject>() {
+                    public void ok(JSONObject j) { pays++; ShareActivity.file(MoreActivity.this).delete(); if (isFinishing()) return; toast("Saved and sent to " + name + " ✓"); if (getIntent().getBooleanExtra("shot", false)) startActivity(new Intent(MoreActivity.this, MoreActivity.class).putExtra("mode", "payof").putExtra("name", name)); finish(); }
+                    public void fail(Exception e) { if (isFinishing()) return; s.setEnabled(true); s.setText("Save and send to " + name); if (e instanceof Api.Unauthorized) { startActivity(new Intent(MoreActivity.this, LoginActivity.class)); finish(); return; } toast("Not saved: " + e.getMessage()); }
+                });
             });
         });
     }
@@ -940,11 +1148,12 @@ public class MoreActivity extends Activity {
     }
     private void dropShot() { if (shot != null) { try { getContentResolver().delete(shot, null, null); } catch (Exception ignored) { } shot = null; } }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (shot != null) b.putString("shot", shot.toString()); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (payId != null) { b.putString("payId", payId); b.putBoolean("withShot", withShot); } if (shot != null) b.putString("shot", shot.toString()); }
     @Override protected void onRestoreInstanceState(Bundle b) { super.onRestoreInstanceState(b); if (b.getString("shot") != null) shot = Uri.parse(b.getString("shot")); }
 
     @Override protected void onActivityResult(int req, int res, Intent d) {
         super.onActivityResult(req, res, d);
+        if (req == SHOT) { if (res == RESULT_OK && d != null && d.getData() != null) { final Uri p = d.getData(); Api.IO.execute(() -> { try { ShareActivity.copy(this, p); Api.MAIN.post(() -> { if (!isFinishing()) { withShot = true; shotView(); } }); } catch (Exception | OutOfMemoryError e) { Api.MAIN.post(() -> toast("Could not open the photo")); } }); } return; }
         if (res != RESULT_OK) { if (req == CAMERA) dropShot(); return; }
         final Uri u = req == GALLERY ? (d == null ? null : d.getData()) : shot;
         final Bitmap small = req == CAMERA && u == null && d != null && d.getExtras() != null ? (Bitmap) d.getExtras().get("data") : null;

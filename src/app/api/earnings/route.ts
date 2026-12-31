@@ -6,6 +6,7 @@ import { getRules } from "@/lib/breaks";
 import { dutyFor } from "@/lib/duty";
 import { rangeFor } from "@/lib/admin-data";
 import { earnedIn, earningsOf } from "@/lib/earn";
+import { advanceIn, thisMonth } from "@/lib/payouts";
 import { upi } from "@/lib/pay-help";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +21,9 @@ export async function GET(req: Request) {
   // v8.1: ?range=custom&from=&to= → only these dates, with every day and how the sum is made.
   const q = new URL(req.url).searchParams;
   if (q.get("range")) {
-    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), x = await earnedIn(name.replace(/ \(deleted\)$/, ""), r); return NextResponse.json({ name, from: r.from, to: r.to, p: x.p, days: x.days, moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
+    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), n = name.replace(/ \(deleted\)$/, ""), [x, advance] = await Promise.all([earnedIn(n, r), advanceIn(n, r)]); return NextResponse.json({ name, advance, from: r.from, to: r.to, p: x.p, days: x.days, moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
     catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
   }
-  try { const [e, rules, duty, u] = await Promise.all([earningsOf(name), getRules(), dutyFor(name), upi(name)]); return NextResponse.json({ name, now: Date.now(), ...e, rules, duty, upi: u }, { headers: privateJsonHeaders }); }
+  try { const [e, rules, duty, u, advance] = await Promise.all([earningsOf(name), getRules(), dutyFor(name), upi(name), advanceIn(name, thisMonth())]); return NextResponse.json({ name, advance, now: Date.now(), ...e, rules, duty, upi: u }, { headers: privateJsonHeaders }); }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }

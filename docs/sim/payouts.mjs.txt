@@ -1,0 +1,25 @@
+import crypto from "node:crypto";const B="http://127.0.0.1:3055",ok=(n,x)=>{console.log((x?"ok   ":"FAIL ")+n);if(!x)process.exitCode=1};
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Admin"),R=tok("member","Rahul"),H=tok("member","Abhay");
+const raw=(w,u,b)=>fetch(B+u,{method:b?"POST":"GET",body:b&&JSON.stringify(b),headers:{"Content-Type":"application/json",...(w?{Cookie:"aarohi_admin_session="+w}:{})}});
+const q=async(w,u,b)=>{const r=await raw(w,u,b);return{s:r.status,...(await r.json().catch(()=>({})))}};
+const P="/api/payouts",img=Buffer.concat([Buffer.from([255,216,255,224]),crypto.randomBytes(60000)]).toString("base64"),id=()=>crypto.randomUUID();
+// UPI ID
+ok("upi wrong",(await q(R,"/api/bank",{only:"upi",upi:"rahul"})).s===400);let j=await q(R,"/api/bank",{only:"upi",upi:"rahul@okaxis"});ok("upi saved without a bank",j.ok&&j.bank.upi==="rahul@okaxis"&&j.bank.account==="");
+j=await q(R,"/api/bank",{holder:"Rahul K",bank:"SBI",account:"012345678901",ifsc:"SBIN0001234"});ok("bank saved, upi stays",j.ok&&j.bank.upi==="rahul@okaxis");j=await q(R,"/api/bank",{only:"upi",upi:"new@ybl"});ok("upi changed, bank stays masked",j.bank.upi==="new@ybl"&&j.bank.account==="•••• 8901");
+j=await q(A,"/api/bank?name=Rahul");ok("admin sees both",j.bank.upi==="new@ybl"&&j.bank.account==="012345678901");ok("another agent sees nothing",(await q(H,"/api/bank?name=Rahul")).bank===null);
+j=await q(R,"/api/bank",{holder:"Rahul K",bank:"SBI",account:"012345678901",ifsc:"SBIN0001234",upi:"old@app"});ok("app v8.3 still works",j.ok&&j.bank.upi==="old@app");
+// payments
+const good={id:id(),name:"Rahul",kind:"funds",amount:5000,note:"Choice",imageBase64:img};
+ok("logged out",(await q("",P)).s===401);ok("agent cannot write",(await q(R,P,good)).s===403);
+for(const [k,v] of [["amount",0],["amount",1.5],["amount",300000],["kind","x"],["name","Nobody"],["id","1"],["imageBase64","PHN2Zz4="]]) ok("wrong "+k,(await q(A,P,{...good,[k]:v})).s===400);
+const w=async()=>(await q(A,"/api/wallet?name=Rahul")).balance,w0=await w();
+const [a,b]=await Promise.all([q(A,P,good),q(A,P,good)]);ok("pressed twice, saved once",a.ok&&b.ok&&(await q(A,P+"?name=Rahul")).list.length===1);ok("funds in the wallet once",await w()===w0+5000);
+const adv={id:id(),name:"Rahul",kind:"advance",amount:1000,note:"",imageBase64:""};ok("advance",(await q(A,P,adv)).ok);ok("advance not in the wallet",await w()===w0+5000);
+j=await q(R,P);ok("agent sees his own",j.month.funds===5000&&j.month.advance===1000&&j.list.length===2&&!("bank" in j));ok("other agent sees none",(await q(H,P+"?name=Rahul")).list.length===0);
+let r=await raw(R,P+"/photo?id="+good.id);ok("own photo is the same",Buffer.from(await r.arrayBuffer()).toString("base64")===img);ok("other agent no photo",(await raw(H,P+"/photo?id="+good.id)).status===404);ok("logged out no photo",(await raw("",P+"/photo?id="+good.id)).status===401);
+ok("earnings know the advance",(await q(R,"/api/earnings")).advance===1000);const e=(await q(A,"/api/admin/earnings")).agents.find(x=>x.name==="Rahul");ok("team earnings too",e.advance===1000&&e.monthAdvance===1000);
+j=await q(A,P+"?range=today");ok("admin list",j.sum.funds===5000&&j.sum.advance===1000&&j.agents[0].name==="Rahul"&&j.agents.length===2);ok("other dates empty",(await q(A,P+"?range=custom&from=2026-01-01&to=2026-01-02")).sum.n===0);
+for(const k of ["payouts","earnings"]){const u=(await q(A,"/api/admin/report-link?range=today&kind="+k)).url;r=await fetch(u.replace(/^https?:\/\/[^/]+/,B));const f=Buffer.from(await r.arrayBuffer());ok("Excel "+k,r.status===200&&f.slice(0,2).toString()==="PK"&&f.length>1500)}
+ok("agent cannot delete",(await q(R,P,{remove:good.id})).s===403);ok("deleted",(await q(A,P,{remove:good.id})).ok);ok("wallet back",await w()===w0);ok("deleted twice",(await q(A,P,{remove:good.id})).s===404);ok("photo gone",(await raw(R,P+"/photo?id="+good.id)).status===404);
+process.exit();

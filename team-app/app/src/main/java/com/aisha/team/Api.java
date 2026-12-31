@@ -57,11 +57,11 @@ public final class Api {
     }
     public static void clearSession(Context c) {
         prefs(c).edit().remove("cookie").remove("role").apply();
-        Unlock.forget(c); if (BuildConfig.IS_AAROHI) News.stop(c);
+        Unlock.forget(c); if (BuildConfig.IS_AAROHI) { News.stop(c); ShareActivity.ready(c, false); }
         // Logged out: nothing of the chats stays on the phone.
         chatCache.clear(); ListActivity.lastUsers = null;
         final java.io.File files = c.getApplicationContext().getFilesDir();
-        DISK.execute(() -> { wipe(new java.io.File(files, "chats")); wipe(new java.io.File(files, "img")); new java.io.File(files, "list.json").delete(); });
+        DISK.execute(() -> { wipe(new java.io.File(files, "chats")); wipe(new java.io.File(files, "img")); new java.io.File(files, "list.json").delete(); new java.io.File(files, "pay_shot.jpg").delete(); });
     }
     private static void wipe(java.io.File d) { java.io.File[] l = d.listFiles(); if (l != null) for (java.io.File f : l) f.delete(); }
     /** "master" (admin), "member" (team member) or "web". */
@@ -393,7 +393,7 @@ public final class Api {
                 java.io.File file = BuildConfig.IS_AAROHI ? imageFile(c, fileId) : null;
                 byte[] raw = file != null && file.exists() ? readAll(new java.io.FileInputStream(file)) : null;
                 if (raw == null) {
-                    HttpURLConnection h = open(c, "/api/telegram-file?file_id=" + URLEncoder.encode(fileId, "UTF-8"), "GET");
+                    HttpURLConnection h = open(c, fileId.startsWith("pay:") ? "/api/payouts/photo?id=" + enc(fileId.substring(4)) : "/api/telegram-file?file_id=" + URLEncoder.encode(fileId, "UTF-8"), "GET");
                     h.setRequestProperty("Accept", "image/*");
                     int code = h.getResponseCode();
                     if (code == 401) { clearSession(c); throw new Unauthorized(); }

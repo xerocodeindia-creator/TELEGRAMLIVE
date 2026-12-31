@@ -37,6 +37,7 @@ public class AdminActivity extends Activity {
         Ui.use(this);
         super.onCreate(b);
         if (!Api.hasSession(this) || !Api.isMaster(this)) { startActivity(new Intent(this, LoginActivity.class)); finish(); return; }
+        ShareActivity.ready(this, true);
         if (Ui.G) { glassShell(); return; }
         getWindow().setStatusBarColor(Ui.A_HERO_TOP);
         getWindow().setNavigationBarColor(Ui.A_BG);
@@ -609,6 +610,12 @@ public class AdminActivity extends Activity {
         g[3].addView(act("wallet", "Wallet", "Agent wallet", 0xFF1FB0B8, 0, v -> more("wallet")));
         g[3].addView(act("rupee", "Earnings", "Team earnings", 0xFF4CC38A, 0, v -> more("earnings")));
         body.addView(c, below(2));
+        if (BuildConfig.IS_AAROHI) { // v8.4
+            LinearLayout pr = new LinearLayout(this); pr.setGravity(Gravity.CENTER_VERTICAL); pr.setPadding(dp(15), dp(12), dp(15), dp(12)); pr.setBackground(new MemberCard.Back(this, 0));
+            android.widget.ImageView pi = Glass.icon(this, "image", Glass.SOFT, 20); ((LinearLayout.LayoutParams) pi.getLayoutParams()).rightMargin = dp(11); pr.addView(pi);
+            TextView pt = Ui.text(this, "Paid to agents", 16, Glass.INK, true); pt.setSingleLine(true); pr.addView(pt, new LinearLayout.LayoutParams(0, -2, 1));
+            pr.addView(Ui.text(this, "Funds, advance  ›", 13, Glass.SOFT, true)); pr.setContentDescription("Paid to agents"); pr.setOnClickListener(v -> more("paid")); body.addView(pr, below(9));
+        }
     }
     private static int mix(int c, int with, float part) { int o = 0xFF; for (int i = 16; i >= 0; i -= 8) o = o << 8 | Math.round(((c >> i) & 255) * (1 - part) + ((with >> i) & 255) * part); return o; }
     /** One button: a coloured square with its icon, the name below. count = the green number (agents online now). */
