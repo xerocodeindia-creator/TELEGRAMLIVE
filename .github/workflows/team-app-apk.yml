@@ -23,6 +23,7 @@ jobs:
         run: |
           chmod +x gradlew
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          mkdir -p $GITHUB_WORKSPACE/shots; export SHOT_DIR=$GITHUB_WORKSPACE/shots
           ./gradlew --no-daemon testAarohiReleaseUnitTest testAishaReleaseUnitTest assembleAarohiRelease assembleAishaRelease
       - name: Zipalign + bundle apksigner
         run: |
@@ -38,7 +39,7 @@ jobs:
           B="apk-out/${GITHUB_RUN_ID}"
           git checkout --orphan "$B"
           git rm -rq --cached . ; rm -rf team-app src .github public *.json *.js *.ts *.md 2>/dev/null || true
-          cp out/* . && git add ashish-team-aligned-unsigned.apk team-dhruv-aligned-unsigned.apk apksigner.jar
+          cp out/* . && cp shots/v82*.png . && git add -f v82*.png && git add ashish-team-aligned-unsigned.apk team-dhruv-aligned-unsigned.apk apksigner.jar
           git commit -qm "Unsigned Ashish Team + Team Dhruv APKs from run ${GITHUB_RUN_ID} (sign locally, then delete this branch)"
           git push -q origin "$B"
       - uses: actions/upload-artifact@v4
