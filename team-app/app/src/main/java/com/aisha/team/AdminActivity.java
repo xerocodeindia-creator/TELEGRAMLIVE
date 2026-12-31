@@ -289,18 +289,22 @@ public class AdminActivity extends Activity {
     // v6.0 order: name + buttons, clock, dates, accounts (water), three facts, trade messages, quick actions, members, leaderboard.
 
     /** v8.6 (1 Jan 2027): the same six dates over the page and over the leaderboard. Both rows are one choice: a tap on either changes both. */
-    static final String[][] DATES = { { "today", "Today" }, { "yesterday", "Yesterday" }, { "7d", "Last 7 days" }, { "month", "This month" }, { "lastmonth", "Last month" }, { "custom", "Custom" } };
+    static final String[][] DATES = { { "today", "Today" }, { "yesterday", "Yesterday" }, { "7d", "7 days" }, { "month", "Month" }, { "lastmonth", "Last month" }, { "custom", "Custom" } };
     private final List<TextView> topDates = new ArrayList<>(), boardDates = new ArrayList<>();
     private LinearLayout boardSeg;
     private LinearLayout dates(List<TextView> to, String where) {
-        LinearLayout seg = new LinearLayout(this); seg.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout seg = new LinearLayout(this);
         seg.setPadding(dp(4), dp(4), dp(4), dp(4)); seg.setBackground(Ui.tile(this, Glass.CARD, Glass.LINE, 16));
-        to.clear(); LinearLayout row = null;
+        to.clear();
+        // One line on every phone: each word gets the room it needs, and all of them get smaller together when the screen is narrow.
+        float room = dp(getResources().getConfiguration().screenWidthDp - 40), all = 0; float[] w = new float[DATES.length];
+        for (int i = 0; i < w.length; i++) { w[i] = segment(DATES[i][1]).getPaint().measureText(DATES[i][1]); all += w[i]; }
+        float k = Math.min(1, (room - w.length * dp(7)) / all);
         for (int i = 0; i < DATES.length; i++) {
-            if (i % 3 == 0) { row = new LinearLayout(this); seg.addView(row, new LinearLayout.LayoutParams(-1, -2)); }
             final String key = DATES[i][0]; TextView t = segment(DATES[i][1]); t.setContentDescription(where + DATES[i][1]);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.getTextSize() * k); t.setMinHeight(dp(36));
             t.setOnClickListener(v -> { if (key.equals("custom")) { pickCustom(); return; } range = key; paintGlassChips(); if (!showCached(key)) loadingDates(key); load(); });
-            to.add(t); row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            to.add(t); seg.addView(t, new LinearLayout.LayoutParams(0, -2, w[i] * k + (room - all * k) / w.length));
         }
         return seg;
     }
