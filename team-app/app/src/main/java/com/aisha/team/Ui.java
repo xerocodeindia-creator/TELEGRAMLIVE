@@ -61,11 +61,11 @@ final class Ui {
     static final int A_AMBER = 0xFFF2B84B;
 
     static GradientDrawable tile(Context c, int fill, int line, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(); g.setColor(fill); g.setCornerRadius(dp(c, radiusDp)); g.setStroke(Math.max(1, dp(c, 1)), line); return g;
+        GradientDrawable g = new GradientDrawable(); g.setColor(Skin.s(fill)); g.setCornerRadius(dp(c, radiusDp)); g.setStroke(Math.max(1, dp(c, 1)), Skin.c(line)); return g;
     }
     static GradientDrawable vgrad(Context c, int top, int bottom, int line, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ top, bottom }); g.setCornerRadius(dp(c, radiusDp));
-        if (line != 0) g.setStroke(Math.max(1, dp(c, 1)), line);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Skin.all(top, bottom)); g.setCornerRadius(dp(c, radiusDp));
+        if (line != 0) g.setStroke(Math.max(1, dp(c, 1)), Skin.c(line));
         return g;
     }
 
@@ -74,14 +74,14 @@ final class Ui {
 
     static int dp(Context c, float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics())); }
 
-    static GradientDrawable round(int color, float radiusPx) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(radiusPx); return g; }
+    static GradientDrawable round(int color, float radiusPx) { GradientDrawable g = new GradientDrawable(); g.setColor(Skin.c(color)); g.setCornerRadius(radiusPx); return g; }
 
     /** Whole-screen background: gradient in the glass theme, one colour otherwise. */
-    static void root(android.view.View v) { if (G) v.setBackground(Glass.background()); else v.setBackgroundColor(BG); }
+    static void root(android.view.View v) { Skin.page(v, G ? Glass.NAVY : BG); }
 
     static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
+        t.setText(s); t.setTextSize(sp); t.setTextColor(Skin.c(color));
         if (G) t.setTypeface(Glass.font(c, bold)); else if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
@@ -157,7 +157,7 @@ final class Ui {
         for (int i = s.indexOf("[✅"); i >= 0; i = s.indexOf("[✅", i + 1)) {
             int e = s.indexOf(']', i);
             if (e < 0) break;
-            sp.setSpan(new android.text.style.ForegroundColorSpan(GREEN_TEXT), i, e + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sp.setSpan(new android.text.style.ForegroundColorSpan(Skin.c(GREEN_TEXT)), i, e + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return sp;
     }

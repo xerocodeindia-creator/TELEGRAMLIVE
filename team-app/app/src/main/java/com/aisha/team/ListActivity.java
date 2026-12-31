@@ -123,7 +123,7 @@ public class ListActivity extends Activity {
         int p = Ui.dp(this, 14);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        Ui.root(root); if (cards) root.setBackgroundColor(ChatCard.BG);
+        Ui.root(root); if (cards) Skin.page(root, ChatCard.BG);
 
         if (BuildConfig.IS_AAROHI) {
             root.addView(nameRow()); // v6.0: photo, name and the big Refresh button at the very top
@@ -138,14 +138,14 @@ public class ListActivity extends Activity {
         header = Ui.text(this, "", 1, Ui.TEXT, false);
         search = new EditText(this);
         search.setHint(Ui.t("🔍  Name, phone or ID", "🔍  Naam, phone ya ID"));
-        search.setHintTextColor(Ui.MUTED);
-        search.setTextColor(Ui.TEXT);
+        search.setHintTextColor(Skin.c(Ui.MUTED));
+        search.setTextColor(Skin.c(Ui.TEXT));
         search.setTextSize(14);
         search.setSingleLine(true);
         search.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 10)));
         search.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         if (cards) {
-            search.setHint("Name, phone or ID"); search.setTypeface(Glass.font(this, false)); search.setHintTextColor(ChatCard.MUTED); search.setTextColor(ChatCard.INK); search.setBackground(null); search.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 8), 0);
+            search.setHint("Name, phone or ID"); search.setTypeface(Glass.font(this, false)); search.setHintTextColor(Skin.c(ChatCard.MUTED)); search.setTextColor(Skin.c(ChatCard.INK)); search.setBackground(null); search.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 8), 0);
             LinearLayout box = new LinearLayout(this); box.setGravity(Gravity.CENTER_VERTICAL); box.setPadding(Ui.dp(this, 13), 0, 0, 0); box.setBackground(ChatCard.tile(this, ChatCard.CARD, ChatCard.LINE, 14));
             box.addView(Glass.icon(this, "a_search", ChatCard.MUTED, 18)); box.addView(search, new LinearLayout.LayoutParams(0, -1, 1)); top.addView(box, new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1));
         } else top.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
@@ -224,7 +224,7 @@ public class ListActivity extends Activity {
         info.addView(clearBtn);
         if (cards) { // the numbers stand under the title; this line is only there while a filter is on
             info.removeView(status); what = ChatCard.text(this, "", 12, ChatCard.MUTED, false); what.setSingleLine(true); what.setEllipsize(TextUtils.TruncateAt.END); info.addView(what, 0, new LinearLayout.LayoutParams(0, -2, 1));
-            status.setTypeface(Glass.font(this, false)); status.setTextColor(ChatCard.MUTED); status.setTextSize(11.5f); titleBox.addView(status, new LinearLayout.LayoutParams(-1, -2)); infoRow = info; info.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 14), Ui.dp(this, 6)); clearBtn.setTypeface(Glass.font(this, true));
+            status.setTypeface(Glass.font(this, false)); status.setTextColor(Skin.c(ChatCard.MUTED)); status.setTextSize(11.5f); titleBox.addView(status, new LinearLayout.LayoutParams(-1, -2)); infoRow = info; info.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 14), Ui.dp(this, 6)); clearBtn.setTypeface(Glass.font(this, true));
         }
         root.addView(info);
 
@@ -288,8 +288,9 @@ public class ListActivity extends Activity {
         LinearLayout nc = new LinearLayout(this); nc.setOrientation(LinearLayout.VERTICAL); nc.addView(n);
         r.addView(nc, new LinearLayout.LayoutParams(0, -2, 1));
         if (cards) {
-            r.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), 0); titleBox = nc; n.setTypeface(Glass.font(this, true)); n.setIncludeFontPadding(false); n.setPadding(0, 0, 0, 0); n.setTextColor(ChatCard.INK); nc.setPadding(Ui.dp(this, 10), 0, 0, 0);
+            r.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), 0); titleBox = nc; n.setTypeface(Glass.font(this, true)); n.setIncludeFontPadding(false); n.setPadding(0, 0, 0, 0); n.setTextColor(Skin.c(ChatCard.INK)); nc.setPadding(Ui.dp(this, 10), 0, 0, 0);
             if (Api.isMaster(this)) r.addView(ChatCard.button(this, "bars", "Admin home", v -> startActivity(new Intent(this, AdminActivity.class))));
+            if (asMember == null) r.addView(ChatCard.button(this, "palette", "Change the look", v -> { startActivity(new Intent(this, SkinActivity.class)); Fx.in(this); }));
             leave = ChatCard.button(this, "power", "Log out", null); r.addView(leave);
         }
         refresh = new Fx.Refresh(this, 0xFF2563EB, () -> { Api.needFresh = true; loading = false; ready.clear(); lastText = ""; load(); loadPhotos(); });
@@ -560,12 +561,12 @@ public class ListActivity extends Activity {
             boolean on = TABS[i][0].equals(tab);
             if (cards) { ChatCard.tab(this, tabViews.get(i), TABS[i][1].replace("🚀 ", ""), tabCount[i], on); continue; }
             tabViews.get(i).setText(TABS[i][1] + "  " + tabCount[i]);
-            tabViews.get(i).setTextColor(on ? Ui.SEL_TEXT : Ui.MUTED);
+            tabViews.get(i).setTextColor(Skin.c(on ? Ui.SEL_TEXT : Ui.MUTED));
             tabViews.get(i).setBackground(on ? Ui.round(Ui.SEL, Ui.dp(this, 8)) : null);
         }
         for (int i = 0; i < dateChips.size(); i++) {
             boolean on = DATES[i][0].equals(dateKey);
-            dateChips.get(i).setTextColor(on ? 0xFFFFFFFF : Ui.TEXT);
+            dateChips.get(i).setTextColor(Skin.c(on ? 0xFFFFFFFF : Ui.TEXT));
             dateChips.get(i).setBackground(Ui.round(on ? Ui.ACCENT : Ui.CARD, Ui.dp(this, 14)));
         }
         List<User> base = new ArrayList<>();
@@ -595,14 +596,14 @@ public class ListActivity extends Activity {
         clearBtn.setVisibility(active ? View.VISIBLE : View.GONE);
         int nActive = (filterKey.equals("all") ? 0 : 1) + (dateKey.equals(DEFAULT_DATE) ? 0 : 1);
         filterBtn.setText(nActive > 0 ? "Filter " + nActive : "Filter");
-        filterBtn.setTextColor(nActive > 0 ? Ui.SEL_TEXT : Ui.TEXT);
+        filterBtn.setTextColor(Skin.c(nActive > 0 ? Ui.SEL_TEXT : Ui.TEXT));
         filterBtn.setBackground(Ui.round(nActive > 0 ? Ui.SEL : Ui.CARD, Ui.dp(this, 10)));
         for (int i = 0; i < chips.size(); i++) {
             String key = FILTERS[i][0];
             int n = 0; for (User u : base) if (matches(u, key)) n++;
             boolean on = key.equals(filterKey);
             chips.get(i).setText(FILTERS[i][1] + "  " + n);
-            chips.get(i).setTextColor(on ? 0xFFFFFFFF : Ui.TEXT);
+            chips.get(i).setTextColor(Skin.c(on ? 0xFFFFFFFF : Ui.TEXT));
             chips.get(i).setBackground(on ? Ui.round(Ui.OUT, Ui.dp(this, 16)) : Ui.round(Ui.CARD, Ui.dp(this, 16)));
         }
         updateBanner();
@@ -656,11 +657,11 @@ public class ListActivity extends Activity {
             Holder h;
             if (convert == null) { h = new Holder(); convert = h.build(); convert.setTag(h); } else h = (Holder) convert.getTag();
             User u = shown.get(pos);
-            ((GradientDrawable) h.avatar.getBackground()).setColor(Ui.avatarColor(u.id));
+            ((GradientDrawable) h.avatar.getBackground()).setColor(Skin.c(Ui.avatarColor(u.id)));
             h.avatar.setText(Ui.initials(u.name));
             h.name.setText(u.name);
             h.time.setText(Ui.listTime(u.lastTime));
-            h.time.setTextColor(u.unread > 0 ? Ui.GREEN_TEXT : Ui.MUTED);
+            h.time.setTextColor(Skin.c(u.unread > 0 ? Ui.GREEN_TEXT : Ui.MUTED));
             if (BuildConfig.V24) {
                 // Ashish Team (2 Dec 2026): last message always visible; app trade tags + status on their own line.
                 // Only what this user's message / trade is for — no app list, no reply status (2 Dec 2026, admin: keep it simple).

@@ -10,6 +10,7 @@ j=await q(R,"/api/bank",{holder:"Rahul K",bank:"SBI",account:"012345678901",ifsc
 j=await q(A,"/api/bank?name=Rahul");ok("admin sees both",j.bank.upi==="new@ybl"&&j.bank.account==="012345678901");ok("another agent sees nothing",(await q(H,"/api/bank?name=Rahul")).bank===null);
 j=await q(R,"/api/bank",{holder:"Rahul K",bank:"SBI",account:"012345678901",ifsc:"SBIN0001234",upi:"old@app"});ok("app v8.3 still works",j.ok&&j.bank.upi==="old@app");
 // payments
+await fetch("http://127.0.0.1:7001/api/v1/data-tables/HM8cLFtJ4PcDx3aH/rows",{method:"POST",body:JSON.stringify({data:Array.from({length:10},(_,i)=>({at:new Date(Date.now()-i*36e5).toISOString(),member:"Rahul",kind:"trade",amount:25,app:"choice",chat_id:String(i),user_name:"U",note:"",by_name:"Rahul"}))})});
 const good={id:id(),name:"Rahul",kind:"funds",amount:5000,note:"Choice",imageBase64:img};
 ok("logged out",(await q("",P)).s===401);ok("agent cannot write",(await q(R,P,good)).s===403);
 for(const [k,v] of [["amount",0],["amount",1.5],["amount",300000],["kind","x"],["name","Nobody"],["id","1"],["imageBase64","PHN2Zz4="]]) ok("wrong "+k,(await q(A,P,{...good,[k]:v})).s===400);
@@ -20,6 +21,13 @@ j=await q(R,P);ok("agent sees his own",j.month.funds===5000&&j.month.advance===1
 let r=await raw(R,P+"/photo?id="+good.id);ok("own photo is the same",Buffer.from(await r.arrayBuffer()).toString("base64")===img);ok("other agent no photo",(await raw(H,P+"/photo?id="+good.id)).status===404);ok("logged out no photo",(await raw("",P+"/photo?id="+good.id)).status===401);
 ok("earnings know the advance",(await q(R,"/api/earnings")).advance===1000);const e=(await q(A,"/api/admin/earnings")).agents.find(x=>x.name==="Rahul");ok("team earnings too",e.advance===1000&&e.monthAdvance===1000);
 j=await q(A,P+"?range=today");ok("admin list",j.sum.funds===5000&&j.sum.advance===1000&&j.agents[0].name==="Rahul"&&j.agents.length===2);ok("other dates empty",(await q(A,P+"?range=custom&from=2026-01-01&to=2026-01-02")).sum.n===0);
-for(const k of ["payouts","earnings"]){const u=(await q(A,"/api/admin/report-link?range=today&kind="+k)).url;r=await fetch(u.replace(/^https?:\/\/[^/]+/,B));const f=Buffer.from(await r.arrayBuffer());ok("Excel "+k,r.status===200&&f.slice(0,2).toString()==="PK"&&f.length>1500)}
+// v8.5: pay months and salary (HM8c… = earnings table of the simulation)
+j=(await q(A,P+"?name=Rahul")).pays[0];ok("pay month "+j.month+" "+j.from+" "+j.to,j.month==="2026-12"&&j.from==="2026-12-01"&&j.to==="2027-01-05");ok("total earning stays, advance below, left",j.earned===250&&j.advance===1000&&j.left===-750&&j.trades===10&&j.days.some(d=>d.advance===1000));
+ok("salary needs a month",(await q(A,P,{id:id(),name:"Rahul",kind:"salary",amount:100})).s===400);const sal={id:id(),name:"Rahul",kind:"salary",amount:200,month:"2026-12"};ok("salary",(await q(A,P,sal)).ok);ok("salary not in the wallet",await w()===w0+5000);
+j=await q(R,"/api/earnings");ok("agent sees it",j.pays[0].salary===200&&j.pays[0].left===-950&&j.pays[0].earned===250&&j.month.made===250);
+j=await q(A,"/api/admin/earnings?range=pay&from=0");ok("date button December till 5 Jan",j.from==="2026-12-01"&&j.to==="2027-01-05"&&j.pm.prev.month==="2026-11"&&j.agents.find(x=>x.name==="Rahul").pay.left===-950);
+j=await q(A,"/api/earnings?name=Rahul&range=pay&from=0");ok("one agent",j.salary===200&&j.advance===1000&&j.sent.length===1);ok("wallet too",(await q(A,"/api/admin/wallet?range=pay&from=0")).to==="2027-01-05");
+ok("agent cannot move the end",(await q(R,"/api/admin/earnings",{month:"2026-12",end:"2027-01-10"})).s===403);ok("wrong end",(await q(A,"/api/admin/earnings",{month:"2026-12",end:"2027-03-01"})).s===400);j=await q(A,"/api/admin/earnings",{month:"2026-12",end:"2027-01-07"});ok("end moved",j.pm.cur.to==="2027-01-07");await q(A,"/api/admin/earnings",{month:"2026-12",end:"2027-01-05"});
+for(const k of ["payouts","earnings","wallet"]){const u=(await q(A,"/api/admin/report-link?range=pay&from=0&kind="+k)).url;r=await fetch(u.replace(/^https?:\/\/[^/]+/,B));const f=Buffer.from(await r.arrayBuffer());ok("Excel "+k,r.status===200&&f.slice(0,2).toString()==="PK"&&f.length>1500)}
 ok("agent cannot delete",(await q(R,P,{remove:good.id})).s===403);ok("deleted",(await q(A,P,{remove:good.id})).ok);ok("wallet back",await w()===w0);ok("deleted twice",(await q(A,P,{remove:good.id})).s===404);ok("photo gone",(await raw(R,P+"/photo?id="+good.id)).status===404);
 process.exit();

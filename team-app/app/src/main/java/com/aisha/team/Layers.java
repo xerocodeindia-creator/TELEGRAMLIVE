@@ -102,9 +102,9 @@ final class Layers extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth();
-        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1, d(.8f))); p.setColor(0x12FFFFFF);
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(1, d(.8f))); p.setColor(Skin.c(0x12FFFFFF));
         for (int i = 0; i <= 4; i++) { float q = base - (base - top) * i / 4; c.drawLine(left, q, w, q, p); }
-        p.setStyle(Paint.Style.FILL); p.setTypeface(Glass.font(getContext(), false)); p.setTextSize(d(9.5f)); p.setColor(0xFF9DB0DA); times(c);
+        p.setStyle(Paint.Style.FILL); p.setTypeface(Glass.font(getContext(), false)); p.setTextSize(d(9.5f)); p.setColor(Skin.c(0xFF9DB0DA)); times(c);
         if (all == 0 || steps == 0) { p.setTypeface(Glass.font(getContext(), true)); p.setTextSize(d(13)); p.setTextAlign(Paint.Align.CENTER); c.drawText("No accounts yet", w / 2, (top + base) / 2, p); return; }
 
         c.save(); c.clipRect(0, 0, left + (right - left + d(6)) * grown, getHeight());
@@ -116,16 +116,16 @@ final class Layers extends View {
         for (int i = 0; i < apps.size(); i++) {
             int col = apps.get(i).color; boolean first = i == apps.size() - 1;
             float[][] s = first ? new float[][]{ { 11, 0x1E }, { 7, 0x3C }, { 3, 0xFF } } : new float[][]{ { 6, 0x26 }, { 2, 0xFF } };
-            for (float[] z : s) { p.setStrokeWidth(d(z[0])); p.setColor(fade(col, (int) z[1])); c.drawPath(lines.get(i), p); }
-            if (first) { p.setStrokeWidth(d(1)); p.setColor(0x99FFFFFF); c.drawPath(lines.get(i), p); }
+            for (float[] z : s) { p.setStrokeWidth(d(z[0])); p.setColor(Skin.c(fade(col, (int) z[1]))); c.drawPath(lines.get(i), p); }
+            if (first) { p.setStrokeWidth(d(1)); p.setColor(Skin.c(0x99FFFFFF)); c.drawPath(lines.get(i), p); }
         }
         c.restore();
         if (grown < 0.98f) return;
 
         labels(c);
         int col = apps.get(apps.size() - 1).color;
-        if (today) for (int i = 0; i < 2; i++) { float q = (beat + i * .5f) % 1; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.5f)); p.setColor(fade(col, (int) (150 * (1 - q)))); c.drawCircle(right, endY, d(5) + q * d(13), p); }
-        p.setStyle(Paint.Style.FILL); p.setColor(fade(col, 0x55)); c.drawCircle(right, endY, d(8), p); p.setColor(0xFFFFFFFF); c.drawCircle(right, endY, d(5), p); p.setColor(col); c.drawCircle(right, endY, d(2.5f), p);
+        if (today) for (int i = 0; i < 2; i++) { float q = (beat + i * .5f) % 1; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(d(1.5f)); p.setColor(Skin.c(fade(col, (int) (150 * (1 - q))))); c.drawCircle(right, endY, d(5) + q * d(13), p); }
+        p.setStyle(Paint.Style.FILL); p.setColor(Skin.c(fade(col, 0x55))); c.drawCircle(right, endY, d(8), p); p.setColor(Skin.c(0xFFFFFFFF)); c.drawCircle(right, endY, d(5), p); p.setColor(Skin.c(col)); c.drawCircle(right, endY, d(2.5f), p);
         for (int i = 0; i < plusApp.size() && float_ < 1; i++) {
             float q = Math.max(0, Math.min(1, float_ * (1 + .25f * (plusApp.size() - 1)) - i * .25f)); if (q <= 0 || q >= 1) continue;
             tag(c, "+" + plusN.get(i) + " " + plusApp.get(i).name, plusApp.get(i).color, right - d(20), Math.max(d(12), endY - d(14) - q * d(16) + i * d(24)), 1 - q * q * q);
@@ -134,9 +134,9 @@ final class Layers extends View {
     private void tag(Canvas c, String s, int col, float cx, float cy, float a) {
         p.setTypeface(Glass.font(getContext(), true)); p.setTextSize(d(11)); p.setTextAlign(Paint.Align.CENTER);
         float w = p.measureText(s) / 2 + d(9), h = d(10.5f); cx = Math.max(w, cx);
-        p.setColor(fade(col, (int) (255 * a))); c.drawRoundRect(new RectF(cx - w, cy - h, cx + w, cy + h), h, h, p);
+        p.setColor(Skin.c(fade(col, (int) (255 * a)))); c.drawRoundRect(new RectF(cx - w, cy - h, cx + w, cy + h), h, h, p);
         boolean dark = (((col >> 16) & 255) * 3 + ((col >> 8) & 255) * 6 + (col & 255)) / 10 > 140;
-        p.setColor(fade(dark ? 0x1B1204 : 0xFFFFFF, (int) (255 * a))); c.drawText(s, cx, cy + d(4), p);
+        p.setColor(Skin.c(fade(dark ? 0x1B1204 : 0xFFFFFF, (int) (255 * a)))); c.drawText(s, cx, cy + d(4), p);
     }
     /** Logo and number next to each layer, moved apart where the layers are thin. */
     private void labels(Canvas c) {
@@ -147,10 +147,10 @@ final class Layers extends View {
         for (int i = n - 1; i >= 0; i--) at[i] = Math.max(at[i], i == n - 1 ? top + d(4) : at[i + 1] + gap);
         for (int i = 0; i < n; i++) {
             App a = apps.get(first + i); float r = d(9), cx = right + d(23), cy = at[i];
-            p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); 
+            p.setStyle(Paint.Style.FILL); p.setColor(Skin.c(0xFFFFFFFF)); 
             if (a.logo != null) c.drawBitmap(a.logo, new Rect(0, 0, a.logo.getWidth(), a.logo.getHeight()), new RectF(cx - r, cy - r, cx + r, cy + r), p);
-            else { c.drawCircle(cx, cy, r, p); p.setColor(0xFF1D4ED8); p.setTypeface(Glass.font(getContext(), true)); p.setTextSize(d(10.5f)); p.setTextAlign(Paint.Align.CENTER); c.drawText(a.name.substring(0, 1), cx, cy + d(3.8f), p); }
-            p.setColor(0xFFFFFFFF); p.setTypeface(Glass.font(getContext(), true)); p.setTextSize(d(15)); p.setTextAlign(Paint.Align.LEFT); c.drawText(String.format(Locale.US, "%,d", end(a)), cx + r + d(5), cy + d(5.3f), p);
+            else { c.drawCircle(cx, cy, r, p); p.setColor(Skin.c(0xFF1D4ED8)); p.setTypeface(Glass.font(getContext(), true)); p.setTextSize(d(10.5f)); p.setTextAlign(Paint.Align.CENTER); c.drawText(a.name.substring(0, 1), cx, cy + d(3.8f), p); }
+            p.setColor(Skin.c(0xFFFFFFFF)); p.setTypeface(Glass.font(getContext(), true)); p.setTextSize(d(15)); p.setTextAlign(Paint.Align.LEFT); c.drawText(String.format(Locale.US, "%,d", end(a)), cx + r + d(5), cy + d(5.3f), p);
         }
     }
     private void times(Canvas c) {

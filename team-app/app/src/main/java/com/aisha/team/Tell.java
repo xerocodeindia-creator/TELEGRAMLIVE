@@ -27,7 +27,7 @@ final class Tell {
     static void open(Activity a, String name, boolean online) {
         Dialog d = new Dialog(a); d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout b = new LinearLayout(a); b.setOrientation(LinearLayout.VERTICAL); b.setPadding(dp(a, 16), dp(a, 18), dp(a, 16), dp(a, 22));
-        GradientDrawable g = new GradientDrawable(); g.setColor(0xFF121B38); float q = dp(a, 26); g.setCornerRadii(new float[]{ q, q, q, q, 0, 0, 0, 0 }); g.setStroke(dp(a, 1), 0xFF31457F); b.setBackground(g);
+        GradientDrawable g = new GradientDrawable(); g.setColor(Skin.c(0xFF121B38)); float q = dp(a, 26); g.setCornerRadii(new float[]{ q, q, q, q, 0, 0, 0, 0 }); g.setStroke(dp(a, 1), Skin.c(0xFF31457F)); b.setBackground(g);
         LinearLayout h = new LinearLayout(a); h.setGravity(Gravity.CENTER_VERTICAL); h.setPadding(dp(a, 2), 0, 0, dp(a, 6));
         TextView t = Ui.text(a, (online ? "Praise " : "Notify ") + name, 18, Glass.INK, true); t.setSingleLine(true); h.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         TextView x = Ui.text(a, "Close", 14, 0xFFA9C4FF, true); x.setPadding(dp(a, 14), dp(a, 11), dp(a, 6), dp(a, 11)); x.setOnClickListener(v -> d.dismiss()); h.addView(x);
@@ -41,7 +41,7 @@ final class Tell {
         }
         TextView own = Ui.text(a, "Your own message", 13, 0xFFB5C1DB, false); own.setPadding(dp(a, 2), dp(a, 6), 0, dp(a, 7)); b.addView(own);
         LinearLayout r = new LinearLayout(a); r.setGravity(Gravity.CENTER_VERTICAL);
-        EditText e = new EditText(a); e.setHint("Write here"); e.setHintTextColor(Glass.INK2); e.setTextColor(Glass.INK); e.setTextSize(15); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE); e.setMaxLines(4);
+        EditText e = new EditText(a); e.setHint("Write here"); e.setHintTextColor(Skin.c(Glass.INK2)); e.setTextColor(Skin.c(Glass.INK)); e.setTextSize(15); e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE); e.setMaxLines(4);
         e.setFilters(new InputFilter[]{ new InputFilter.LengthFilter(200) }); e.setMinHeight(dp(a, 50)); e.setPadding(dp(a, 14), dp(a, 10), dp(a, 14), dp(a, 10)); e.setBackground(Ui.tile(a, 0xFF0C1329, 0xFF4A62A8, 16)); e.setContentDescription("Your own message");
         r.addView(e, new LinearLayout.LayoutParams(0, -2, 1));
         TextView go = Ui.text(a, "Send", 15, 0xFFFFFFFF, true); go.setGravity(Gravity.CENTER); go.setBackground(Ui.round(Glass.ACCENT, dp(a, 16))); go.setContentDescription("Send my message");

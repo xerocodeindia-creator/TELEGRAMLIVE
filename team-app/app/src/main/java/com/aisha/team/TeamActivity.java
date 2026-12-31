@@ -131,7 +131,7 @@ public class TeamActivity extends Activity {
         boolean on = n > 0 && !busy && (!mode.equals("give") || n <= free);
         main.setText(busy ? "Working…" : mode.equals("give") ? (n == 0 ? "Enter how many for each agent" : n > free ? "Only " + free + " users left" : "Give " + n + " users") : n == 0 ? "Select chats first" : "Transfer " + n + " chats");
         main.setBackground(Ui.round(on ? Glass.ACCENT : Glass.RAISED, dp(16)));
-        main.setTextColor(on ? 0xFFFFFFFF : Glass.INK2);
+        main.setTextColor(Skin.c(on ? 0xFFFFFFFF : Glass.INK2));
         main.setEnabled(on);
     }
 
@@ -360,7 +360,7 @@ public class TeamActivity extends Activity {
             LinearLayout r = who(name, "Now " + open(m) + " open users");
             EditText et = new EditText(this);
             et.setInputType(InputType.TYPE_CLASS_NUMBER);
-            et.setTypeface(Glass.font(this, true)); et.setTextSize(17); et.setTextColor(Glass.INK); et.setHint("0"); et.setHintTextColor(Glass.INK2);
+            et.setTypeface(Glass.font(this, true)); et.setTextSize(17); et.setTextColor(Skin.c(Glass.INK)); et.setHint("0"); et.setHintTextColor(Skin.c(Glass.INK2));
             et.setGravity(Gravity.CENTER); et.setBackground(Ui.tile(this, Glass.RAISED, 0xFF27407A, 12)); et.setPadding(0, dp(9), 0, dp(8));
             et.setContentDescription("Users for " + name);
             int now = plan.containsKey(name) ? plan.get(name) : 0;
@@ -455,8 +455,8 @@ public class TeamActivity extends Activity {
     /** A sheet from the bottom of the screen. */
     private android.app.Dialog sheet(LinearLayout b) {
         android.app.Dialog d = new android.app.Dialog(this); d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ 0xFF1B2856, 0xFF0B1022 });
-        float q = dp(28); g.setCornerRadii(new float[]{ q, q, q, q, 0, 0, 0, 0 }); g.setStroke(dp(1), 0xFF4A67B8); b.setBackground(g);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, Skin.all(0xFF1B2856, 0xFF0B1022));
+        float q = dp(28); g.setCornerRadii(new float[]{ q, q, q, q, 0, 0, 0, 0 }); g.setStroke(dp(1), Skin.c(0xFF4A67B8)); b.setBackground(g);
         b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER_HORIZONTAL); b.setPadding(dp(20), dp(20), dp(20), dp(24));
         ScrollView sv = new ScrollView(this); sv.addView(b); d.setContentView(sv);
         android.view.Window w = d.getWindow(); w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); w.setGravity(Gravity.BOTTOM); w.setLayout(-1, -2); w.setDimAmount(.8f);
@@ -464,7 +464,7 @@ public class TeamActivity extends Activity {
     }
     private TextView line(LinearLayout b, String s, float size, int color, boolean bold, int below) { TextView t = Ui.text(this, s, size, color, bold); t.setGravity(Gravity.CENTER); t.setPadding(0, 0, 0, dp(below)); b.addView(t, new LinearLayout.LayoutParams(-1, -2)); return t; }
     private void info(LinearLayout b, String l, View v) {
-        if (b.getChildCount() > 0) { View x = new View(this); x.setBackgroundColor(0x14FFFFFF); b.addView(x, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)))); }
+        if (b.getChildCount() > 0) { View x = new View(this); x.setBackgroundColor(Skin.c(0x14FFFFFF)); b.addView(x, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)))); }
         LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(dp(14), dp(11), dp(12), dp(11));
         r.addView(Ui.text(this, l, 13, 0xFFA9B7DA, false), new LinearLayout.LayoutParams(0, -2, 1)); r.addView(v); b.addView(r, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -520,7 +520,7 @@ public class TeamActivity extends Activity {
                     if (in.length() >= 4) return;
                     in.append(s); bad[0] = false; paint.run();
                     if (in.length() < 4) return;
-                    wait[0] = true; d.setCancelable(false); say.setTextColor(0xFFA9B7DA); say.setText("Deleting " + name + "…");
+                    wait[0] = true; d.setCancelable(false); say.setTextColor(Skin.c(0xFFA9B7DA)); say.setText("Deleting " + name + "…");
                     Api.post(this, "/api/admin/accounts", json("action", "delete", "id", a.optString("id"), "code", in.toString(), "to", to), new Api.Done<JSONObject>() {
                         public void ok(JSONObject j) {
                             if (isFinishing()) return; d.dismiss(); Api.needFresh = true; AdminActivity.now = null;
@@ -529,7 +529,7 @@ public class TeamActivity extends Activity {
                         public void fail(Exception e) {
                             if (isFinishing()) return;
                             if (e instanceof Api.Unauthorized) { startActivity(new Intent(TeamActivity.this, LoginActivity.class)); finish(); return; }
-                            wait[0] = false; d.setCancelable(true); in.setLength(0); bad[0] = true; paint.run(); say.setTextColor(0xFFFF8FA3); say.setText(String.valueOf(e.getMessage()).startsWith("Wrong password") ? "Wrong password. Try again." : String.valueOf(e.getMessage()));
+                            wait[0] = false; d.setCancelable(true); in.setLength(0); bad[0] = true; paint.run(); say.setTextColor(Skin.c(0xFFFF8FA3)); say.setText(String.valueOf(e.getMessage()).startsWith("Wrong password") ? "Wrong password. Try again." : String.valueOf(e.getMessage()));
                         }
                     });
                 });
@@ -556,7 +556,7 @@ public class TeamActivity extends Activity {
     }
     private EditText field(LinearLayout box, String hint) {
         EditText e = new EditText(this);
-        e.setHint(hint); e.setHintTextColor(Glass.INK2); e.setSingleLine(true); e.setTextColor(Glass.INK); e.setTextSize(15); e.setTypeface(Glass.font(this, false));
+        e.setHint(hint); e.setHintTextColor(Skin.c(Glass.INK2)); e.setSingleLine(true); e.setTextColor(Skin.c(Glass.INK)); e.setTextSize(15); e.setTypeface(Glass.font(this, false));
         box.addView(e, new LinearLayout.LayoutParams(-1, -2));
         return e;
     }

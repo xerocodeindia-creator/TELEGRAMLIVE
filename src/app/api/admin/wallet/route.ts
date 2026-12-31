@@ -5,6 +5,7 @@ import { IS_AISHA } from "@/lib/brand";
 import { listMembers } from "@/lib/team";
 import { TRADE_TEMPLATES } from "@/lib/trade-templates";
 import { rangeFor, type Range } from "@/lib/admin-data";
+import { loadPayMonths, payButtons } from "@/lib/pay-month";
 import { addMoney, minusLimit, payRates, saveMinusLimit, savePayRates, setBalance, walletIn, walletOf } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +18,13 @@ async function answer(r: Range) {
     const w = await walletOf(m.name), on = !accounts.length || accounts.some(a => a.active && a.name.toLowerCase() === m.name.toLowerCase());
     if (on || w.active) agents.push({ name: m.name, off: !on, ...w, p: (await walletIn(m.name, r)).p });
   }
-  return { agents, limit, from: r.from, to: r.to, apps: TRADE_TEMPLATES.map(t => ({ key: t.key, name: t.name, rs: rates[t.key] || 0 })) };
+  return { agents, limit, pm: payButtons(), from: r.from, to: r.to, apps: TRADE_TEMPLATES.map(t => ({ key: t.key, name: t.name, rs: rates[t.key] || 0 })) };
 }
 async function master() { const s = await getSession(); return s && s.role === "master" ? s : null; }
 export async function GET(req: Request) {
   if (IS_AISHA) return jsonError("Not available", 404);
   if (!(await master())) return jsonError("Admin only", 403);
+  await loadPayMonths();
   try { return NextResponse.json(await answer(asked(req)), { headers: privateJsonHeaders }); }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }

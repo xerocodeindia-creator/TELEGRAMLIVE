@@ -89,14 +89,14 @@ final class MemberCard {
         face.addView(av, al);
         if (now != null) {
             View d = new View(c); boolean on = now.optBoolean("online");
-            GradientDrawable g = Ui.round(on ? 0xFF3DDC84 : 0xFF5E6C8A, dp(c, 7)); g.setStroke(dp(c, 2), fill); d.setBackground(g);
+            GradientDrawable g = Ui.round(on ? 0xFF3DDC84 : 0xFF5E6C8A, dp(c, 7)); g.setStroke(dp(c, 2), Skin.c(fill)); d.setBackground(g);
             d.setContentDescription(name + (on ? " is online" : " is offline"));
             face.addView(d, new FrameLayout.LayoutParams(dp(c, 13), dp(c, 13), Gravity.START | Gravity.TOP));
         }
         if (rank > 0) {
             TextView t = Ui.text(c, String.valueOf(rank), 10.5f, rank > 3 ? 0xFFDCE7FF : 0xFF1D1504, true);
             t.setGravity(Gravity.CENTER); t.setIncludeFontPadding(false);
-            GradientDrawable g = Ui.round(rank == 1 ? 0xFFF3C64F : rank == 2 ? 0xFFCDD3DC : rank == 3 ? 0xFFD08B56 : 0xFF2A3D6B, dp(c, 10)); g.setStroke(dp(c, 2), fill); t.setBackground(g);
+            GradientDrawable g = Ui.round(rank == 1 ? 0xFFF3C64F : rank == 2 ? 0xFFCDD3DC : rank == 3 ? 0xFFD08B56 : 0xFF2A3D6B, dp(c, 10)); g.setStroke(dp(c, 2), Skin.c(fill)); t.setBackground(g);
             t.setContentDescription(name + " rank " + rank);
             face.addView(t, new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.END | Gravity.BOTTOM));
         }
@@ -117,7 +117,7 @@ final class MemberCard {
         String[][] b = { { "chat", "Chats", "Chats of " }, { "swap", "Transfer", "Transfer from " }, { "excel", "Excel", "Excel for " }, { "heart", "Praise", "Praise " } };
         for (int i = 0; i < 4; i++) {
             final String w = b[i][1];
-            if (i > 0) { View l = new View(c); l.setBackgroundColor(0x14FFFFFF); bts.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), dp(c, 42))); }
+            if (i > 0) { View l = new View(c); l.setBackgroundColor(Skin.c(0x14FFFFFF)); bts.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), dp(c, 42))); }
             LinearLayout x = new LinearLayout(c); x.setOrientation(LinearLayout.VERTICAL); x.setGravity(Gravity.CENTER);
             View ic = Glass.icon(c, b[i][0], i == 3 ? GOLD : gold ? 0xFFE9C77B : 0xFFA9C4FF, 17); x.addView(ic);
             TextView t = one(Ui.text(c, w, 9, i == 3 ? GOLD : gold ? 0xFFFFE0A0 : 0xFFD6E4FF, false)); t.setGravity(Gravity.CENTER); t.setIncludeFontPadding(false); t.setPadding(0, dp(c, 3), 0, 0); x.addView(t);
@@ -130,7 +130,7 @@ final class MemberCard {
         int wait = now == null ? 0 : now.optInt("waiting");
         if (wait > 0) { // users who wrote and have no answer yet, on the corner of Chats
             TextView w = one(Ui.text(c, num(wait), 10, 0xFFFFFFFF, true)); w.setGravity(Gravity.CENTER); w.setIncludeFontPadding(false); w.setPadding(dp(c, 4), 0, dp(c, 4), 0); w.setMinWidth(dp(c, 18));
-            GradientDrawable g = Ui.round(0xFFF0304F, dp(c, 9)); g.setStroke(dp(c, 1.5f), fill); w.setBackground(g); w.setContentDescription(wait + " users wait for " + name);
+            GradientDrawable g = Ui.round(0xFFF0304F, dp(c, 9)); g.setStroke(dp(c, 1.5f), Skin.c(fill)); w.setBackground(g); w.setContentDescription(wait + " users wait for " + name);
             FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(-2, dp(c, 18)); wl.leftMargin = dp(c, 22); bf.addView(w, wl);
         }
         top.addView(bf);
@@ -145,7 +145,7 @@ final class MemberCard {
         FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(-2, dp(c, 18)); hl.leftMargin = dp(c, 62); f.addView(h, hl);
         return f;
     }
-    private static void paint(SpannableStringBuilder s, String t, int color) { int at = s.length(); s.append(t); s.setSpan(new ForegroundColorSpan(color), at, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
+    private static void paint(SpannableStringBuilder s, String t, int color) { int at = s.length(); s.append(t); s.setSpan(new ForegroundColorSpan(Skin.c(color)), at, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
 
     static String ago(long t) { long x = Math.max(0, System.currentTimeMillis() - t) / 60000; return x < 1 ? "now" : x < 60 ? x + " min ago" : x / 60 + "h " + x % 60 + "m ago"; }
     static String span(long ms) { long x = Math.round(ms / 60000.0); return x < 1 ? "1 min" : x < 60 ? x + " min" : x / 60 + "h " + x % 60 + "m"; }
@@ -201,7 +201,7 @@ final class MemberCard {
         if (m.has("given")) {
             fact(c, f, "Given", m.optInt("given"), "member:" + name + ":given", name + ": users given", list, soft);
             fact(c, f, "Replied", m.optInt("replied"), "member:" + name + ":replied", name + ": replied", list, soft);
-            if (m.has("won") && m.optInt("replied") > 0) { int cv = Math.round(m.optInt("won") * 100f / m.optInt("replied")); View l = new View(c); l.setBackgroundColor(0x1CFFFFFF); f.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), dp(c, 18))); LinearLayout x = pair(c, "Traded", cv + "%", cv >= 40 ? DONE : WARN, soft); x.setContentDescription(name + ": " + cv + "% of the replied users traded"); f.addView(x, new LinearLayout.LayoutParams(0, -1, 1.1f)); }
+            if (m.has("won") && m.optInt("replied") > 0) { int cv = Math.round(m.optInt("won") * 100f / m.optInt("replied")); View l = new View(c); l.setBackgroundColor(Skin.c(0x1CFFFFFF)); f.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), dp(c, 18))); LinearLayout x = pair(c, "Traded", cv + "%", cv >= 40 ? DONE : WARN, soft); x.setContentDescription(name + ": " + cv + "% of the replied users traded"); f.addView(x, new LinearLayout.LayoutParams(0, -1, 1.1f)); }
         }
         card.addView(f, new LinearLayout.LayoutParams(-1, dp(c, 34)));
 
@@ -225,7 +225,7 @@ final class MemberCard {
         TextView t = one(Ui.text(c, v, 13.5f, color, true)); t.setPadding(dp(c, 4), 0, 0, 0); x.addView(t); return x;
     }
     private static void tell(Context c, LinearLayout w, String icon, String label, String v, int color, float part, int soft) {
-        if (w.getChildCount() > 0) { View l = new View(c); l.setBackgroundColor(0x14FFFFFF); w.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), -1)); }
+        if (w.getChildCount() > 0) { View l = new View(c); l.setBackgroundColor(Skin.c(0x14FFFFFF)); w.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), -1)); }
         LinearLayout x = new LinearLayout(c); x.setGravity(Gravity.CENTER); x.addView(Glass.icon(c, icon, color, 12));
         if (!label.isEmpty()) { TextView t = one(Ui.text(c, label, 10, soft, false)); t.setPadding(dp(c, 3), 0, 0, 0); x.addView(t); }
         TextView t = one(Ui.text(c, v, 11, color, true)); t.setPadding(dp(c, 4), 0, 0, 0); x.addView(t);
@@ -258,7 +258,7 @@ final class MemberCard {
     }
 
     private static void fact(Context c, LinearLayout f, String label, int n, String key, String title, List3 list, int soft) {
-        if (f.getChildCount() > 0) { View l = new View(c); l.setBackgroundColor(0x1CFFFFFF); f.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), dp(c, 18))); }
+        if (f.getChildCount() > 0) { View l = new View(c); l.setBackgroundColor(Skin.c(0x1CFFFFFF)); f.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(c, 1)), dp(c, 18))); }
         LinearLayout x = pair(c, label, num(n), 0xFFFFFFFF, soft);
         x.setContentDescription(title); x.setOnClickListener(v -> list.open(key, title, n));
         f.addView(x, new LinearLayout.LayoutParams(0, -1, 1));
@@ -279,7 +279,7 @@ final class MemberCard {
             { 0xFF141D3A, 0xFF090D1B, 0x99223A80, 0xFFA9C4FF, 0xFF4A67B8, 0xFF1F2C52, 0xFF3A549C }, { 0xFF231A0B, 0xFF0C0905, 0x997A581A, 0xFFFFF3CC, 0xFFD9A441, 0xFF7A5518, 0xFFFFE29A },
             { 0xFF141D3A, 0xFF090D1B, 0x99402A6E, 0xFFFFD0A8, 0xFFFF7A3D, 0xFF5A2A22, 0xFFFF9A3D }, { 0xFF0C1538, 0xFF080D20, 0xFF1C3A9A, 0xFF8FB6FF, 0xFF3F5FB4, 0xFF1B2C5C, 0xFF5B7FD6 } };
         final float round, w; final int[] l; Shader fill, glow, edge;
-        Back(Context c, int look) { round = dp(c, look == 3 ? 25 : 21); w = Math.max(1, dp(c, 1.3f)); l = L[look]; }
+        Back(Context c, int look) { round = dp(c, look == 3 ? 25 : 21); w = Math.max(1, dp(c, 1.3f)); l = Skin.all(L[look]); if (Skin.move > 0) { l[0] = l[0] & 0xFFFFFF | 0xD9000000; l[1] = l[1] & 0xFFFFFF | 0xD9000000; } }
         @Override protected void onBoundsChange(android.graphics.Rect b) {
             if (b.width() <= 0 || b.height() <= 0) return;
             fill = new LinearGradient(b.left, b.top, b.left + b.width() * 0.3f, b.bottom, l[0], l[1], Shader.TileMode.CLAMP);
@@ -306,8 +306,8 @@ final class MemberCard {
         @Override protected void onDraw(Canvas c) {
             float d = getResources().getDisplayMetrics().density;
             p.setStyle(Paint.Style.FILL); p.setShader(new LinearGradient(0, 0, 0, getHeight(), fade(color, 0x80), fade(color, 0), Shader.TileMode.CLAMP)); c.drawPath(f, p); p.setShader(null);
-            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(5 * d); p.setColor(fade(color, 0x30)); c.drawPath(l, p); p.setStrokeWidth(2 * d); p.setColor(color); c.drawPath(l, p);
-            p.setStyle(Paint.Style.FILL); p.setColor(color); c.drawCircle(ex, ey, 4 * d, p); p.setColor(0xFFFFFFFF); c.drawCircle(ex, ey, 2.5f * d, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(5 * d); p.setColor(Skin.c(fade(color, 0x30))); c.drawPath(l, p); p.setStrokeWidth(2 * d); p.setColor(Skin.c(color)); c.drawPath(l, p);
+            p.setStyle(Paint.Style.FILL); p.setColor(Skin.c(color)); c.drawCircle(ex, ey, 4 * d, p); p.setColor(Skin.c(0xFFFFFFFF)); c.drawCircle(ex, ey, 2.5f * d, p);
         }
     }
 
@@ -319,13 +319,13 @@ final class MemberCard {
         @Override public void draw(Canvas c) {
             android.graphics.Rect b = getBounds();
             c.save(); c.clipPath(clip);
-            p.setShader(new LinearGradient(b.left, 0, b.right, 0, color == 0 ? gold ? 0xFFB98A2E : 0xFF3558B8 : fade(color, 0x33), color == 0 ? gold ? 0xFF5F4716 : 0xFF1F3270 : fade(color, 0x08), Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(b.left, 0, b.right, 0, color == 0 ? gold ? 0xFFB98A2E : Skin.c(0xFF3558B8) : fade(color, 0x33), color == 0 ? gold ? 0xFF5F4716 : Skin.c(0xFF1F3270) : fade(color, 0x08), Shader.TileMode.CLAMP));
             c.drawRect(b, p); p.setShader(null);
-            if (color != 0) { p.setColor(color); c.drawRect(b.left, b.top, b.left + 3 * d, b.bottom, p); }
+            if (color != 0) { p.setColor(Skin.c(color)); c.drawRect(b.left, b.top, b.left + 3 * d, b.bottom, p); }
             c.restore();
             float x = b.left + 9 * d, e = b.right - 8 * d, y = b.bottom - 3.5f * d;
-            r.set(x, y, e, y + 2 * d); p.setColor(0x14FFFFFF); c.drawRoundRect(r, d, d, p);
-            if (part > 0) { r.set(x, y, x + Math.max(2 * d, (e - x) * part), y + 2 * d); p.setColor(color == 0 ? 0xE6FFFFFF : fade(color, 0xDD)); c.drawRoundRect(r, d, d, p); }
+            r.set(x, y, e, y + 2 * d); p.setColor(Skin.c(0x14FFFFFF)); c.drawRoundRect(r, d, d, p);
+            if (part > 0) { r.set(x, y, x + Math.max(2 * d, (e - x) * part), y + 2 * d); p.setColor(Skin.c(color == 0 ? 0xE6FFFFFF : fade(color, 0xDD))); c.drawRoundRect(r, d, d, p); }
         }
     }
 
@@ -336,12 +336,12 @@ final class MemberCard {
         @Override protected void onDraw(Canvas c) {
             float w = dp(getContext(), 9);
             p.setStrokeWidth(w); r.set(w / 2, w / 2, getWidth() - w / 2, getHeight() - w / 2);
-            p.setColor(0x16FFFFFF); c.drawArc(r, 0, 360, false, p);
+            p.setColor(Skin.c(0x16FFFFFF)); c.drawArc(r, 0, 360, false, p);
             float at = -90;
             if (all > 0 && share > 0) for (JSONObject o : apps) {
                 float a = 360 * share * o.optInt("done") / all;
                 if (a <= 0) continue;
-                p.setColor(color(o.optString("key"))); c.drawArc(r, at, a, false, p); at += a;
+                p.setColor(Skin.c(color(o.optString("key")))); c.drawArc(r, at, a, false, p); at += a;
             }
         }
     }

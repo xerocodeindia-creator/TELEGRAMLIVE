@@ -52,7 +52,7 @@ final class ChatCard extends FrameLayout {
     // ---------- small parts, also for the top of the list ----------
 
     static TextView text(Context c, String s, float sp, int color, boolean bold) { TextView t = Ui.text(c, s, sp, color, bold); t.setTypeface(Glass.font(c, bold)); return t; }
-    static GradientDrawable tile(Context c, int bg, int line, float r) { GradientDrawable g = Ui.round(bg, Ui.dp(c, r)); g.setStroke(Math.max(1, Ui.dp(c, 1)), line); return g; }
+    static GradientDrawable tile(Context c, int bg, int line, float r) { GradientDrawable g = Ui.round(bg, Ui.dp(c, r)); g.setStroke(Math.max(1, Ui.dp(c, 1)), Skin.c(line)); return g; }
     static View button(Context c, String icon, String what, View.OnClickListener go) {
         LinearLayout b = new LinearLayout(c); b.setGravity(Gravity.CENTER); b.setBackground(tile(c, CARD, LINE, 14)); b.addView(Glass.icon(c, icon, Glass.SOFT, 20)); b.setContentDescription(what); b.setOnClickListener(go);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)); l.leftMargin = Ui.dp(c, 7); b.setLayoutParams(l); return b;
@@ -63,7 +63,7 @@ final class ChatCard extends FrameLayout {
     }
     private static Drawable mark(Context c, String icon, int color) {
         int id = c.getResources().getIdentifier("ic_" + icon, "drawable", c.getPackageName()); if (id == 0) return null;
-        Drawable d = c.getDrawable(id).mutate(); d.setTint(color); d.setBounds(0, 0, Ui.dp(c, 13), Ui.dp(c, 13)); return d;
+        Drawable d = c.getDrawable(id).mutate(); d.setTint(Skin.c(color)); d.setBounds(0, 0, Ui.dp(c, 13), Ui.dp(c, 13)); return d;
     }
     private static int color(String s) { return s.equals("done") ? GREEN : s.equals("payment_sent") ? SENT : s.equals("not_interested") ? RED : AMBER; }
     private static String icon(String s) { return s.equals("done") ? "tick" : s.equals("payment_sent") ? "rupee" : s.equals("not_interested") ? "cross" : "clock"; }
@@ -79,9 +79,9 @@ final class ChatCard extends FrameLayout {
     }
     static void tab(Context c, TextView t, String name, int n, boolean on) {
         String a = String.valueOf(n); SpannableString s = new SpannableString(a + "\n" + name);
-        s.setSpan(new RelativeSizeSpan(1.5f), 0, a.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); s.setSpan(new ForegroundColorSpan(on ? 0xFFDBE6FF : MUTED), a.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        t.setTextSize(11.5f); t.setTextColor(INK); t.setText(s); t.setSelected(on);
-        if (on) { GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{ 0xFF3F7BFF, 0xFF1E4FD6 }); g.setCornerRadius(Ui.dp(c, 14)); g.setStroke(Math.max(1, Ui.dp(c, 1)), 0xFF5F92FF); t.setBackground(g); }
+        s.setSpan(new RelativeSizeSpan(1.5f), 0, a.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); s.setSpan(new ForegroundColorSpan(Skin.c(on ? 0xFFDBE6FF : MUTED)), a.length(), s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setTextSize(11.5f); t.setTextColor(Skin.c(INK)); t.setText(s); t.setSelected(on);
+        if (on) { GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, Skin.all(0xFF3F7BFF, 0xFF1E4FD6)); g.setCornerRadius(Ui.dp(c, 14)); g.setStroke(Math.max(1, Ui.dp(c, 1)), Skin.c(0xFF5F92FF)); t.setBackground(g); }
         else t.setBackground(tile(c, CARD, LINE, 14));
     }
 
@@ -117,7 +117,7 @@ final class ChatCard extends FrameLayout {
         face.setText(Ui.initials(u.name)); name.setText(u.name); preview.setText(u.locked ? "Trade done, chat closed" : u.preview.replace("📷 ", ""));
         preview.setCompoundDrawables(null, null, null, null);
         boolean w = left >= 0; back.edge(w ? waitColor(left) : 0xFF2A3654);
-        time.setText(w ? waited(left) : Ui.listTime(u.lastTime)); time.setTextColor(w ? waitColor(left) : MUTED); time.setTextSize(w ? 16 : 12); time.setTypeface(Glass.font(getContext(), w));
+        time.setText(w ? waited(left) : Ui.listTime(u.lastTime)); time.setTextColor(Skin.c(w ? waitColor(left) : MUTED)); time.setTextSize(w ? 16 : 12); time.setTypeface(Glass.font(getContext(), w));
         waiting.setVisibility(w ? VISIBLE : GONE); badge.setVisibility(u.unread > 0 ? VISIBLE : GONE); badge.setText(u.unread > 99 ? "99+" : String.valueOf(u.unread));
         Map<String, String> s = states(u.trades); boolean no = "not_interested".equals(u.tradeStatus);
         if (s.isEmpty() && !no && !u.tradeStatus.isEmpty()) s.put(u.tradeCampaign.isEmpty() ? "others" : u.tradeCampaign, u.tradeStatus);
@@ -126,7 +126,7 @@ final class ChatCard extends FrameLayout {
             had = key; chips.removeAllViews();
             if (no) chips.addView(chip("", "not_interested"));
             for (Map.Entry<String, String> x : s.entrySet()) chips.addView(chip(x.getKey(), x.getValue()));
-            if (chips.getChildCount() == 0) { TextView t = text(getContext(), "App not set", 11.5f, MUTED, true); t.setSingleLine(true); t.setPadding(dp(9), dp(3), dp(9), dp(3)); GradientDrawable g = Ui.round(0xFF151D33, dp(12)); g.setStroke(Math.max(1, dp(1)), 0xFF3A4768, dp(4), dp(3)); t.setBackground(g); chips.addView(t); }
+            if (chips.getChildCount() == 0) { TextView t = text(getContext(), "App not set", 11.5f, MUTED, true); t.setSingleLine(true); t.setPadding(dp(9), dp(3), dp(9), dp(3)); GradientDrawable g = Ui.round(0xFF151D33, dp(12)); g.setStroke(Math.max(1, dp(1)), Skin.c(0xFF3A4768), dp(4), dp(3)); t.setBackground(g); chips.addView(t); }
         }
         // Who looks after him; in Payment, Done and Not Int also when that was set.
         String who = !u.assignedTo.isEmpty() ? u.assignedTo : u.tradeBy; if (oneMember) who = "";
@@ -147,8 +147,8 @@ final class ChatCard extends FrameLayout {
         void edge(int c) { if (c != color) { color = c; invalidateSelf(); } }
         @Override public void draw(Canvas c) {
             float w = getBounds().width(), h = getBounds().height(), r = dp(16), s = Math.max(1, dp(1)); RectF b = new RectF(s / 2, s / 2, w - s / 2, h - s / 2);
-            p.setStyle(Paint.Style.FILL); p.setColor(CARD); c.drawRoundRect(b, r, r, p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(s); p.setColor(LINE); c.drawRoundRect(b, r, r, p);
-            q.reset(); q.addRoundRect(new RectF(0, 0, w, h), r, r, Path.Direction.CW); c.save(); c.clipPath(q); p.setStyle(Paint.Style.FILL); p.setColor(color); c.drawRect(0, 0, dp(4), h, p); c.restore();
+            p.setStyle(Paint.Style.FILL); p.setColor(Skin.s(CARD)); c.drawRoundRect(b, r, r, p); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(s); p.setColor(Skin.c(LINE)); c.drawRoundRect(b, r, r, p);
+            q.reset(); q.addRoundRect(new RectF(0, 0, w, h), r, r, Path.Direction.CW); c.save(); c.clipPath(q); p.setStyle(Paint.Style.FILL); p.setColor(Skin.c(color)); c.drawRect(0, 0, dp(4), h, p); c.restore();
         }
         @Override public void setAlpha(int a) { }
         @Override public void setColorFilter(android.graphics.ColorFilter f) { }

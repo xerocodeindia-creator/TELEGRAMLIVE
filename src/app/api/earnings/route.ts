@@ -6,7 +6,8 @@ import { getRules } from "@/lib/breaks";
 import { dutyFor } from "@/lib/duty";
 import { rangeFor } from "@/lib/admin-data";
 import { earnedIn, earningsOf } from "@/lib/earn";
-import { advanceIn, thisMonth } from "@/lib/payouts";
+import { loadPayMonths, payButtons } from "@/lib/pay-month";
+import { advanceIn, payouts, payViews, salaryFor, thisMonth } from "@/lib/payouts";
 import { upi } from "@/lib/pay-help";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,12 @@ export async function GET(req: Request) {
   const name = s.role === "member" ? s.name : s.role === "master" ? String(new URL(req.url).searchParams.get("name") || "") : "";
   if (!name) return jsonError("Not available", 403);
   // v8.1: ?range=custom&from=&to= → only these dates, with every day and how the sum is made.
+  await loadPayMonths();
   const q = new URL(req.url).searchParams;
   if (q.get("range")) {
-    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), n = name.replace(/ \(deleted\)$/, ""), [x, advance] = await Promise.all([earnedIn(n, r), advanceIn(n, r)]); return NextResponse.json({ name, advance, from: r.from, to: r.to, p: x.p, days: x.days, moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
+    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), n = name.replace(/ \(deleted\)$/, ""), [x, advance, salary, sent] = await Promise.all([earnedIn(n, r), advanceIn(n, r), salaryFor(n, r), payouts(n, r)]); return NextResponse.json({ name, advance, salary, sent: sent.filter(p => p.kind === "advance").map(p => ({ t: p.t, amount: p.amount })), pm: payButtons(), from: r.from, to: r.to, p: x.p, days: x.days, moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
     catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
   }
-  try { const [e, rules, duty, u, advance] = await Promise.all([earningsOf(name), getRules(), dutyFor(name), upi(name), advanceIn(name, thisMonth())]); return NextResponse.json({ name, advance, now: Date.now(), ...e, rules, duty, upi: u }, { headers: privateJsonHeaders }); }
+  try { const [e, rules, duty, u, advance] = await Promise.all([earningsOf(name), getRules(), dutyFor(name), upi(name), advanceIn(name, thisMonth())]); return NextResponse.json({ name, advance, pays: await payViews(name), now: Date.now(), ...e, rules, duty, upi: u }, { headers: privateJsonHeaders }); }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }

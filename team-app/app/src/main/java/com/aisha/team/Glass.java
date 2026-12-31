@@ -39,13 +39,13 @@ final class Glass {
 
     /** Solid card. */
     static GradientDrawable light(float r) {
-        GradientDrawable g = new GradientDrawable(); g.setColor(CARD);
+        GradientDrawable g = new GradientDrawable(); g.setColor(Skin.c(CARD));
         g.setCornerRadius(r);
         return g;
     }
     /** Solid quiet row or chip. */
     static GradientDrawable tint(float r) {
-        GradientDrawable g = new GradientDrawable(); g.setColor(RAISED);
+        GradientDrawable g = new GradientDrawable(); g.setColor(Skin.c(RAISED));
         g.setCornerRadius(r);
         return g;
     }
@@ -53,7 +53,7 @@ final class Glass {
     static ImageView icon(Context c, String name, int color, int sizeDp) {
         ImageView v = new ImageView(c);
         int id = c.getResources().getIdentifier("ic_" + name, "drawable", c.getPackageName());
-        if (id != 0) { v.setImageResource(id); v.setColorFilter(color); }
+        if (id != 0) { v.setImageResource(id); v.setColorFilter(Skin.c(color)); }
         int s = Ui.dp(c, sizeDp);
         v.setLayoutParams(new LinearLayout.LayoutParams(s, s));
         return v;
@@ -191,8 +191,8 @@ final class Glass {
         Bar(Context c, float f, int color, int back) { super(c); this.f = Math.max(0, Math.min(1, f)); this.color = color; this.back = back; }
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth();
-            p.setColor(back); c.drawRoundRect(new RectF(0, 0, w, h), h / 2, h / 2, p);
-            if (f > 0) { p.setColor(color); c.drawRoundRect(new RectF(0, 0, Math.max(h, w * f), h), h / 2, h / 2, p); }
+            p.setColor(Skin.c(back)); c.drawRoundRect(new RectF(0, 0, w, h), h / 2, h / 2, p);
+            if (f > 0) { p.setColor(Skin.c(color)); c.drawRoundRect(new RectF(0, 0, Math.max(h, w * f), h), h / 2, h / 2, p); }
         }
     }
 
@@ -212,12 +212,12 @@ final class Glass {
                 float cx = slot * i + slot / 2, h = all == 0 ? d(3) : Math.max(d(6), (base - top) * all / max), ha = all == 0 ? 0 : h * a / all;
                 RectF bar = new RectF(cx - bw / 2, base - h, cx + bw / 2, base);
                 c.save(); clip.reset(); clip.addRoundRect(bar, Math.min(r, h / 2), Math.min(r, h / 2), android.graphics.Path.Direction.CW); c.clipPath(clip);
-                p.setColor(all == 0 ? LINE : CHOICE); c.drawRect(bar, p);
-                if (ha > 0) { p.setColor(ANGEL); c.drawRect(bar.left, base - ha, bar.right, base, p); if (ch > 0) { p.setColor(CARD); c.drawRect(bar.left, base - ha - d(1), bar.right, base - ha + d(1), p); } }
+                p.setColor(Skin.c(all == 0 ? LINE : CHOICE)); c.drawRect(bar, p);
+                if (ha > 0) { p.setColor(Skin.c(ANGEL)); c.drawRect(bar.left, base - ha, bar.right, base, p); if (ch > 0) { p.setColor(Skin.c(CARD)); c.drawRect(bar.left, base - ha - d(1), bar.right, base - ha + d(1), p); } }
                 c.restore();
                 p.setTextSize(d(11));
-                if (all > 0) { p.setColor(INK); c.drawText(String.valueOf(all), cx, base - h - d(5), p); }
-                p.setTextSize(d(10)); p.setColor(INK2);
+                if (all > 0) { p.setColor(Skin.c(INK)); c.drawText(String.valueOf(all), cx, base - h - d(5), p); }
+                p.setTextSize(d(10)); p.setColor(Skin.c(INK2));
                 c.drawText(shortDay(o.optString("d")), cx, getHeight() - d(5), p);
             }
         }

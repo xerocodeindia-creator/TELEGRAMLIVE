@@ -182,7 +182,7 @@ export async function act(s: State, path: string, post: boolean, b: any, q: URLS
     case "earnings": return ok({ name: s.name, now, ...totals(s.earn, now), moves: [...s.earn].reverse(), rules: await getRules().catch(() => cleanRules(null)), duty: duty(now), upi: upi(s) });
     case "duty": return ok(post ? { ok: true } : { name: s.name, now, ...duty(now) });
     case "bank": return post ? jsonError("Bank accounts are not saved in training", 400) : ok({ bank: null });
-    case "payouts": return post ? jsonError("Not part of the training", 400) : ok({ month: { funds: 0, advance: 0, n: 0 }, list: [] });
+    case "payouts": return post ? jsonError("Not part of the training", 400) : ok({ month: { funds: 0, advance: 0, salary: 0, n: 0 }, list: [] });
     case "photo": return q.get("name") ? jsonError("No photo", 404) : post ? jsonError("Photos are not saved in training", 400) : ok({ photos: {} });
     default: return jsonError("Not part of the training", 400);
   }

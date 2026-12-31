@@ -43,12 +43,12 @@ public class AdminActivity extends Activity {
         getWindow().setNavigationBarColor(Ui.A_BG);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.A_BG);
+        Skin.page(root, Ui.A_BG);
 
         // v2.7 (24 Dec 2026): dark header like the reference — deep teal-blue fading into black.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ Ui.A_HERO_TOP, Ui.A_BG }));
+        header.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, Ui.G && Skin.look > 0 ? new int[]{ 0, 0 } : new int[]{ Ui.A_HERO_TOP, Ui.A_BG }));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(16), dp(14), dp(10));
@@ -152,7 +152,7 @@ public class AdminActivity extends Activity {
     private void paintChips() {
         for (int i = 0; i < RANGES.length; i++) {
             boolean on = RANGES[i][0].equals(range);
-            rangeChips.get(i).setTextColor(on ? 0xFF000000 : 0xCCFFFFFF);
+            rangeChips.get(i).setTextColor(Skin.c(on ? 0xFF000000 : 0xCCFFFFFF));
             rangeChips.get(i).setBackground(on ? Ui.round(0xFFFFFFFF, dp(18)) : null);
         }
     }
@@ -319,25 +319,26 @@ public class AdminActivity extends Activity {
         face = new android.widget.FrameLayout(this);
         top.addView(face);
         LinearLayout hello = new LinearLayout(this);
-        hello.setOrientation(LinearLayout.VERTICAL); hello.setPadding(dp(10), 0, dp(4), 0);
+        hello.setOrientation(LinearLayout.VERTICAL); hello.setPadding(dp(9), 0, 0, 0);
         String me = Api.memberName(this).trim();
-        TextView hi = Ui.text(this, (narrow() && me.length() > 4 ? "" : "Hi, ") + (me.isEmpty() ? "Admin" : me), 19, Ui.TEXT, true);
+        TextView hi = Ui.text(this, (narrow() && me.length() > 4 ? "" : "Hi, ") + (me.isEmpty() ? "Admin" : me), narrow() ? 17 : 19, Ui.TEXT, true);
         hi.setSingleLine(true); hi.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hello.addView(hi);
         clock = Ui.text(this, "", 11.5f, Glass.INK2, false); clock.setSingleLine(true); clock.setFontFeatureSettings("tnum"); hello.addView(clock); // v7.3: the date and clock moved here
         top.addView(hello, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout rf = Glass.circle(this, "refresh", Glass.RAISED, Glass.INK, 41);
+        LinearLayout rf = Glass.circle(this, "refresh", Glass.RAISED, Glass.INK, 35);
         turn = rf.getChildAt(0);
         head(top, rf, "Refresh", () -> { Fx.spin(turn); loading = false; load(); });
         bell = new android.widget.FrameLayout(this);
-        bell.addView(Glass.circle(this, "bell", Glass.RAISED, Glass.INK, 41), new android.widget.FrameLayout.LayoutParams(dp(41), dp(41)));
+        bell.addView(Glass.circle(this, "bell", Glass.RAISED, Glass.INK, 35), new android.widget.FrameLayout.LayoutParams(dp(35), dp(35)));
         bellDot = new View(this); bellDot.setBackground(Ui.round(0xFFFF5D7A, dp(5)));
         android.widget.FrameLayout.LayoutParams dl = new android.widget.FrameLayout.LayoutParams(dp(9), dp(9), Gravity.END); dl.topMargin = dp(8); dl.rightMargin = dp(9);
         bell.addView(bellDot, dl);
-        bell.setLayoutParams(new LinearLayout.LayoutParams(dp(41), dp(41)));
+        bell.setLayoutParams(new LinearLayout.LayoutParams(dp(35), dp(35)));
         head(top, bell, "Alerts", () -> more("alerts"));
-        head(top, Glass.circle(this, "rupee", Glass.RAISED, Glass.INK, 41), "Revenue", () -> { startActivity(new Intent(this, RevenueActivity.class)); Fx.in(this); });
-        head(top, Glass.circle(this, "chat", Glass.ACCENT, 0xFFFFFFFF, 41), "Chats", () -> { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)); Fx.in(this); }); // v8.1: small again, as he wants it
+        head(top, Glass.circle(this, "palette", Glass.RAISED, Glass.INK, 35), "Change the look", () -> { startActivity(new Intent(this, SkinActivity.class)); Fx.in(this); });
+        head(top, Glass.circle(this, "rupee", Glass.RAISED, Glass.INK, 35), "Revenue", () -> { startActivity(new Intent(this, RevenueActivity.class)); Fx.in(this); });
+        head(top, Glass.circle(this, "chat", Glass.ACCENT, 0xFFFFFFFF, 35), "Chats", () -> { startActivity(new Intent(this, ListActivity.class).putExtra("fromAdmin", true)); Fx.in(this); }); // v8.1: small again, as he wants it
         col.addView(top);
         ask = new LinearLayout(this); ask.setOrientation(LinearLayout.VERTICAL); col.addView(ask, new LinearLayout.LayoutParams(-1, -2)); // v6.8: breaks and fines that wait for him
 
@@ -374,7 +375,7 @@ public class AdminActivity extends Activity {
 
     private boolean narrow() { return getResources().getConfiguration().screenWidthDp < 385; }
     private void head(LinearLayout top, View b, String name, Runnable go) {
-        ((LinearLayout.LayoutParams) b.getLayoutParams()).leftMargin = dp(7);
+        ((LinearLayout.LayoutParams) b.getLayoutParams()).leftMargin = dp(5);
         b.setContentDescription(name); b.setOnClickListener(v -> go.run());
         top.addView(b);
     }
@@ -411,7 +412,7 @@ public class AdminActivity extends Activity {
         return t;
     }
     private void paintSegment(TextView t, boolean on) {
-        t.setTextColor(on ? Ui.SEL_TEXT : Glass.INK2);
+        t.setTextColor(Skin.c(on ? Ui.SEL_TEXT : Glass.INK2));
         t.setBackground(on ? Ui.vgrad(this, 0xFF4A85FF, 0xFF2459E8, 0, 12) : null);
     }
     private void paintGlassChips() {
@@ -519,7 +520,7 @@ public class AdminActivity extends Activity {
 
     private void paintLive() {
         if (live == null) return;
-        live.setText(offline ? "●  OFFLINE" : "●  LIVE"); live.setTextColor(offline ? 0xFFFFC27A : 0xFFFF9DAE); live.setBackground(Ui.round(offline ? 0x33FFA63D : 0x33FF4D6A, dp(9)));
+        live.setText(offline ? "●  OFFLINE" : "●  LIVE"); live.setTextColor(Skin.c(offline ? 0xFFFFC27A : 0xFFFF9DAE)); live.setBackground(Ui.round(offline ? 0x33FFA63D : 0x33FF4D6A, dp(9)));
     }
 
     private void renderGlass(JSONObject j) {
@@ -596,7 +597,7 @@ public class AdminActivity extends Activity {
         c.setPadding(0, dp(11), 0, dp(9)); c.setBackground(new MemberCard.Back(this, 0));
         LinearLayout[] g = new LinearLayout[4]; String[] t = { "Chats", "Team", "Time", "Money" };
         for (int i = 0; i < 4; i++) {
-            if (i > 0) { View l = new View(this); l.setBackgroundColor(0x14FFFFFF); c.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1)); }
+            if (i > 0) { View l = new View(this); l.setBackgroundColor(Skin.c(0x14FFFFFF)); c.addView(l, new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1)); }
             g[i] = new LinearLayout(this); g[i].setOrientation(LinearLayout.VERTICAL); g[i].setGravity(Gravity.CENTER_HORIZONTAL);
             TextView h = mid(t[i], 11.5f, Glass.SOFT, true); h.setPadding(0, 0, 0, dp(3)); g[i].addView(h);
             c.addView(g[i], new LinearLayout.LayoutParams(0, -2, 1));
@@ -623,7 +624,7 @@ public class AdminActivity extends Activity {
         LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER_HORIZONTAL); b.setPadding(0, dp(6), 0, dp(4));
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
         LinearLayout sq = new LinearLayout(this); sq.setGravity(Gravity.CENTER);
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ mix(color, 0xFFFFFF, .22f), mix(color, 0, .24f) }); d.setCornerRadius(dp(13)); d.setStroke(Math.max(1, dp(1)), 0x40FFFFFF); sq.setBackground(d);
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{ mix(color, 0xFFFFFF, .22f), mix(color, 0, .24f) }); d.setCornerRadius(dp(13)); d.setStroke(Math.max(1, dp(1)), Skin.c(0x40FFFFFF)); sq.setBackground(d);
         sq.addView(Glass.icon(this, icon, 0xFFFFFFFF, 20));
         android.widget.FrameLayout.LayoutParams sl = new android.widget.FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER); f.addView(sq, sl);
         if (count > 0) { TextView n = mid(String.valueOf(count), 10, 0xFF04231A, true); n.setIncludeFontPadding(false); n.setPadding(dp(5), dp(1), dp(5), dp(1)); n.setBackground(Ui.round(DONE, dp(8))); f.addView(n, new android.widget.FrameLayout.LayoutParams(-2, dp(16), Gravity.END | Gravity.TOP)); }
@@ -790,7 +791,7 @@ public class AdminActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setGravity(Gravity.CENTER_VERTICAL);
         c.setPadding(dp(7), dp(6), dp(3), dp(6));
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ col & 0xFFFFFF | 0x44000000, 0x80050A1E }); d.setCornerRadius(dp(13)); d.setStroke(Math.max(1, dp(1)), col & 0xFFFFFF | 0x66000000); c.setBackground(d);
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ col & 0xFFFFFF | 0x44000000, 0x80050A1E }); d.setCornerRadius(dp(13)); d.setStroke(Math.max(1, dp(1)), Skin.c(col & 0xFFFFFF | 0x66000000)); c.setBackground(d);
         String shown = name.replace(" One", "").replace(" FinX", "");
         View bd = Glass.badge(this, key, shown, 21); ((LinearLayout.LayoutParams) bd.getLayoutParams()).rightMargin = dp(6); c.addView(bd);
         LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
@@ -858,7 +859,7 @@ public class AdminActivity extends Activity {
             r.addView(cell(a, "member:" + n + ":done:angel", n + ": Angel trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.76f));
             r.addView(cell(ch, "member:" + n + ":done:choice", n + ": Choice trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.76f));
             r.addView(cell(fp, "member:" + n + ":done:=5paisa", n + ": 5paisa trade", false, at), new LinearLayout.LayoutParams(0, -2, 0.76f));
-            TextView sum = cell(all, "member:" + n + ":done", n + ": all trades", true, at); if (first) sum.setTextColor(0xFFF3D68C);
+            TextView sum = cell(all, "member:" + n + ":done", n + ": all trades", true, at); if (first) sum.setTextColor(Skin.c(0xFFF3D68C));
             r.addView(sum, new LinearLayout.LayoutParams(0, -2, 0.76f));
             c.addView(r);
         }
@@ -900,8 +901,8 @@ public class AdminActivity extends Activity {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, k); g.setShape(android.graphics.drawable.GradientDrawable.OVAL); return g;
     }
     private android.graphics.drawable.GradientDrawable winner() {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ 0xFF3A2E14, 0xFF1C2036, 0xFF15275A });
-        g.setCornerRadius(dp(14)); g.setStroke(Math.max(1, dp(1)), 0x99EDCB78); return g;
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, Skin.all(0xFF3A2E14, 0xFF1C2036, 0xFF15275A));
+        g.setCornerRadius(dp(14)); g.setStroke(Math.max(1, dp(1)), Skin.c(0x99EDCB78)); return g;
     }
     private TextView mid(String s, float size, int color, boolean bold) { TextView t = Ui.text(this, s, size, color, bold); t.setGravity(Gravity.CENTER); t.setSingleLine(true); return t; }
     private TextView cell(int n, String key, String title, boolean total, String days) {
@@ -910,7 +911,7 @@ public class AdminActivity extends Activity {
         t.setOnClickListener(v -> startList(key, title, n, days, rangeQuery()));
         return t;
     }
-    private void line(LinearLayout c, int h, int color) { View v = new View(this); v.setBackgroundColor(color); c.addView(v, new LinearLayout.LayoutParams(-1, dp(h))); }
+    private void line(LinearLayout c, int h, int color) { View v = new View(this); v.setBackgroundColor(Skin.c(color)); c.addView(v, new LinearLayout.LayoutParams(-1, dp(h))); }
 
     private void head(String s, String link, View.OnClickListener go) {
         LinearLayout h = new LinearLayout(this);

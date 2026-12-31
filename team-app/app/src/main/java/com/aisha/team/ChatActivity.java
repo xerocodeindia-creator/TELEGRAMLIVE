@@ -100,7 +100,7 @@ public class ChatActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(Ui.dp(this, 6), p, p, p);
-        top.setBackgroundColor(Ui.CARD);
+        top.setBackgroundColor(Skin.c(Ui.CARD));
         TextView back = Ui.text(this, "‹", 30, Ui.TEXT, false);
         back.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 14), 0);
         back.setOnClickListener(v -> finish());
@@ -135,7 +135,7 @@ public class ChatActivity extends Activity {
         actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         actions.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        if (!Ui.G) actions.setBackgroundColor(Ui.BG);
+        if (!Ui.G) actions.setBackgroundColor(Skin.c(Ui.BG));
         root.addView(actions);
         renderActions();
 
@@ -160,15 +160,15 @@ public class ChatActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.BOTTOM);
         bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-        bar.setBackgroundColor(Ui.CARD);
+        bar.setBackgroundColor(Skin.c(Ui.CARD));
         TextView clip = Ui.text(this, "📎", 22, Ui.TEXT, false);
         clip.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         clip.setOnClickListener(v -> { Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("image/*"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivityForResult(Intent.createChooser(i, Ui.t("Choose a photo", "Photo choose karo")), PICK); });
         bar.addView(clip);
         input = new EditText(this);
         input.setHint(Ui.t("Type a message…", "Message likho…"));
-        input.setHintTextColor(Ui.MUTED);
-        input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(Skin.c(Ui.MUTED));
+        input.setTextColor(Skin.c(Ui.TEXT));
         input.setMaxLines(5);
         input.setBackground(Ui.round(Ui.G ? 0x33000000 : Ui.BG, Ui.dp(this, 20)));
         input.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
@@ -638,7 +638,7 @@ public class ChatActivity extends Activity {
             if (m.dayLabel) {
                 TextView tv = convert instanceof TextView ? (TextView) convert : new TextView(ChatActivity.this);
                 tv.setText(Ui.dayLabel(m.time));
-                tv.setTextColor(Ui.MUTED); tv.setTextSize(12); tv.setGravity(Gravity.CENTER);
+                tv.setTextColor(Skin.c(Ui.MUTED)); tv.setTextSize(12); tv.setGravity(Gravity.CENTER);
                 tv.setPadding(0, Ui.dp(ChatActivity.this, 10), 0, Ui.dp(ChatActivity.this, 6));
                 return tv;
             }

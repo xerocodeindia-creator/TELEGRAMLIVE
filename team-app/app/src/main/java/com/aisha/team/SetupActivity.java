@@ -53,7 +53,7 @@ public final class SetupActivity extends Activity {
         Ui.look(true);
         super.onCreate(b);
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Glass.NAVY);
+        root.setOrientation(LinearLayout.VERTICAL); Skin.page(root, Glass.NAVY);
         ScrollView sv = new ScrollView(this); sv.setFillViewport(true); sv.setVerticalScrollBarEnabled(false);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL); col.setPadding(dp(20), dp(34), dp(20), dp(20));

@@ -52,7 +52,7 @@ public final class ShareActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        TextView t = Ui.text(this, "Opening the screenshot…", 16, Glass.INK, true); t.setGravity(Gravity.CENTER); t.setBackgroundColor(Glass.NAVY); setContentView(t);
+        TextView t = Ui.text(this, "Opening the screenshot…", 16, Glass.INK, true); t.setGravity(Gravity.CENTER); t.setBackgroundColor(Skin.c(Glass.NAVY)); setContentView(t);
         if (!Api.hasSession(this) || !Api.isMaster(this)) { Toast.makeText(this, "Log in as admin first, then share again", Toast.LENGTH_LONG).show(); finish(); return; }
         Intent i = getIntent(); Uri u = null;
         try { u = i.getParcelableExtra(Intent.EXTRA_STREAM); if (u == null && i.getClipData() != null && i.getClipData().getItemCount() > 0) u = i.getClipData().getItemAt(0).getUri(); } catch (Exception ignored) { }

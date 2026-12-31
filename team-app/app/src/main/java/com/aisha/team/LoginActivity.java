@@ -32,8 +32,8 @@ public class LoginActivity extends Activity {
 
         EditText member = new EditText(this);
         member.setHint(BuildConfig.V24 ? "Your ID" : Ui.t("Your name (team member)", "Aapka naam (team member)"));
-        member.setHintTextColor(Ui.MUTED);
-        member.setTextColor(Ui.TEXT);
+        member.setHintTextColor(Skin.c(Ui.MUTED));
+        member.setTextColor(Skin.c(Ui.TEXT));
         member.setSingleLine(true);
         member.setText(Api.memberName(this));
         member.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 12)));
@@ -41,8 +41,8 @@ public class LoginActivity extends Activity {
 
         EditText pass = new EditText(this);
         pass.setHint("Password");
-        pass.setHintTextColor(Ui.MUTED);
-        pass.setTextColor(Ui.TEXT);
+        pass.setHintTextColor(Skin.c(Ui.MUTED));
+        pass.setTextColor(Skin.c(Ui.TEXT));
         pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         pass.setImeOptions(EditorInfo.IME_ACTION_DONE);
         pass.setBackground(Ui.round(Ui.CARD, Ui.dp(this, 12)));
@@ -53,7 +53,7 @@ public class LoginActivity extends Activity {
 
         Button go = new Button(this);
         go.setText("Login");
-        go.setTextColor(0xFFFFFFFF);
+        go.setTextColor(Skin.c(0xFFFFFFFF));
         go.setAllCaps(false);
         go.setTextSize(16);
         go.setBackground(Ui.round(Ui.OUT, Ui.dp(this, 12)));

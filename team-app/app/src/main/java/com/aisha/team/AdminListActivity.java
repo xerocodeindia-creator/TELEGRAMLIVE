@@ -63,12 +63,12 @@ public class AdminListActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.A_BG);
+        Skin.page(root, Ui.A_BG);
         root.setFocusableInTouchMode(true); // the keyboard opens only when the search box is tapped
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ Ui.A_HERO_TOP, Ui.A_BG }));
+        header.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, Ui.G && Skin.look > 0 ? new int[]{ 0, 0 } : new int[]{ Ui.A_HERO_TOP, Ui.A_BG }));
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(8), dp(12), dp(16), dp(8));
@@ -111,8 +111,8 @@ public class AdminListActivity extends Activity {
         search.addView(icon(R.drawable.ic_a_search, Ui.A_MUTED, 18), new LinearLayout.LayoutParams(dp(18), dp(18)));
         EditText et = new EditText(this);
         et.setHint(Ui.t("Search name or number", "Naam ya number search karo"));
-        et.setHintTextColor(Ui.A_MUTED);
-        et.setTextColor(Ui.A_TEXT);
+        et.setHintTextColor(Skin.c(Ui.A_MUTED));
+        et.setTextColor(Skin.c(Ui.A_TEXT));
         et.setTextSize(14);
         et.setSingleLine(true);
         et.setBackground(null);
@@ -241,9 +241,9 @@ public class AdminListActivity extends Activity {
             Object[] tag = (Object[]) c.getTag();
             boolean on = tag[0].equals(appFilter);
             int color = Ui.G ? 0 : (Integer) tag[1];
-            if (on && Ui.G) { c.setBackground(Ui.round(Ui.SEL, dp(18))); c.setTextColor(0xFFFFFFFF); continue; }
-            if (on) { c.setBackground(Ui.round(0xFFFFFFFF, dp(18))); c.setTextColor(0xFF000000); }
-            else { c.setBackground(Ui.tile(this, 0x1FFFFFFF, 0x1FFFFFFF, 18)); c.setTextColor(color == 0 ? Ui.A_TEXT : color); }
+            if (on && Ui.G) { c.setBackground(Ui.round(Ui.SEL, dp(18))); c.setTextColor(Skin.c(0xFFFFFFFF)); continue; }
+            if (on) { c.setBackground(Ui.round(0xFFFFFFFF, dp(18))); c.setTextColor(Skin.c(0xFF000000)); }
+            else { c.setBackground(Ui.tile(this, 0x1FFFFFFF, 0x1FFFFFFF, 18)); c.setTextColor(Skin.c(color == 0 ? Ui.A_TEXT : color)); }
         }
     }
 
@@ -361,7 +361,7 @@ public class AdminListActivity extends Activity {
             Row r = shown.get(pos);
             int color = Ui.G ? Glass.SOFT : appColor.containsKey(r.app) ? appColor.get(r.app) : Ui.A_BLUE;
             h.av.setText(Ui.initials(r.name));
-            h.av.setTextColor(color);
+            h.av.setTextColor(Skin.c(color));
             h.av.setBackground(Ui.round((color & 0x00FFFFFF) | 0x2E000000, dp(21)));
             h.name.setText(r.name);
             h.time.setText(when(r.t));
@@ -371,7 +371,7 @@ public class AdminListActivity extends Activity {
                 h.tag.setVisibility(View.VISIBLE);
                 h.tag.setSingleLine(true);
                 h.tag.setText(Ui.G ? r.app.replace(" One", "").replace(" FinX", "") : r.app);
-                h.tag.setTextColor(color);
+                h.tag.setTextColor(Skin.c(color));
                 h.tag.setBackground(Ui.round((color & 0x00FFFFFF) | 0x2E000000, dp(10)));
             }
             h.extra.setText(r.extra);

@@ -77,6 +77,13 @@ class FakeServer {
     volatile boolean dutyOn; boolean wallet; int payStatus = 200;
     final java.util.List<String> dutyCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
     final java.util.List<JSONObject> adminDuty = new java.util.concurrent.CopyOnWriteArrayList<>(), walletCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** v8.5: December runs till 5 January. */
+    static JSONObject pm() throws Exception { return o("cur", o("month", "2026-12", "from", "2026-12-01", "to", "2027-01-05"), "prev", o("month", "2026-11", "from", "2026-11-01", "to", "2026-11-30")); }
+    JSONArray pays() throws Exception {
+        int adv = 1000 , sal = 0; for (int i = 0; i < paid.length(); i++) if (paid.getJSONObject(i).getString("kind").equals("salary")) sal += paid.getJSONObject(i).getInt("amount");
+        JSONArray d = new JSONArray(); for (int i = 0; i < 9; i++) d.put(o("day", "2026-12-" + (31 - i), "trades", 40 + i, "earned", 1000 + i * 25, "advance", i == 2 ? 1000 : 0));
+        return new JSONArray().put(o("month", "2026-12", "from", "2026-12-01", "to", "2027-01-05", "trades", 498, "earned", 12441, "cut", 0, "advance", adv, "salary", sal, "left", 12441 - adv - sal, "days", d));
+    }
     static byte[] shot() {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(540, 1170, android.graphics.Bitmap.Config.ARGB_8888); b.eraseColor(0xFFF4F7FC); android.graphics.Canvas c = new android.graphics.Canvas(b); android.graphics.Paint p = new android.graphics.Paint(1);
         p.setColor(0xFF1F9D61); c.drawCircle(270, 420, 70, p); p.setColor(0xFF16213A); p.setTextSize(90); p.setTextAlign(android.graphics.Paint.Align.CENTER); c.drawText("Rs 5,000", 270, 620, p);
@@ -259,10 +266,10 @@ class FakeServer {
                         paid = n; return send(200, o("ok", true));
                     }
                     int f = 0, a = 0; for (int i = 0; i < paid.length(); i++) { JSONObject p = paid.getJSONObject(i); if (p.getString("kind").equals("funds")) f += p.getInt("amount"); else a += p.getInt("amount"); }
-                    JSONObject sum = o("funds", f, "advance", a, "n", paid.length());
-                    if (url.queryParameter("range") == null) return send(200, o("name", String.valueOf(url.queryParameter("name")), "month", sum, "list", paid).put("bank", bank == null ? JSONObject.NULL : bank));
+                    JSONObject sum = o("funds", f, "advance", a, "salary", 0, "n", paid.length());
+                    if (url.queryParameter("range") == null) return send(200, o("name", String.valueOf(url.queryParameter("name")), "month", sum, "pays", pays(), "list", paid).put("bank", bank == null ? JSONObject.NULL : bank));
                     asked.add("payouts " + url.query());
-                    return send(200, o("sum", sum, "list", paid, "agents", new JSONArray().put(o("name", "Rahul", "funds", f, "advance", a, "n", paid.length(), "last", paid.length() > 0 ? now : 0L, "upi", "rahul@okaxis", "bank", true)).put(o("name", "Neon", "funds", 0, "advance", 0, "n", 0, "last", 0L, "upi", "", "bank", false))));
+                    return send(200, o("pm", pm(), "sum", sum, "list", paid, "agents", new JSONArray().put(o("name", "Rahul", "funds", f, "advance", a, "n", paid.length(), "last", paid.length() > 0 ? now : 0L, "upi", "rahul@okaxis", "bank", true)).put(o("name", "Neon", "funds", 0, "advance", 0, "n", 0, "last", 0L, "upi", "", "bank", false))));
                 }
                 case "/api/admin/duty": {
                     if (method.equals("POST")) { JSONObject q = new JSONObject(body); adminDuty.add(q); if (q.has("switch")) switches.put(q.getString("switch"), o("on", q.getBoolean("on"), "until", q.getBoolean("on") || !q.getBoolean("today") ? 0L : now + 3600000L)); }
@@ -272,10 +279,10 @@ class FakeServer {
                 }
                 case "/api/break": { JSONObject b = new JSONObject(body); v68.add(b); breakState = b.has("mins") ? "pending" : "cancelled"; if (meNow != null) meNow.put("duty", duty()); return send(200, duty()); }
                 case "/api/pay-help": { if (method.equals("POST")) { v68.add(new JSONObject(body)); return send(200, o("ok", true)); } return send(200, o("rs", 20, "agents", new JSONArray().put(o("name", "Abhay Thakur", "sent", 3, "limit", 40)))); }
-                case "/api/earnings": if (url.queryParameter("range") != null) { asked.add("earnings " + url.query()); return send(200, o("name", url.queryParameter("name"), "advance", advance, "p", o("made", 3187, "cut", 25, "trades", 130, "parts", new JSONArray().put(o("rs", 25, "n", 121, "shared", false)).put(o("rs", 18, "n", 9, "shared", true))), "days", new JSONArray().put(o("day", "2026-12-29", "made", 2261, "cut", 0, "trades", 91)).put(o("day", "2026-12-28", "made", 926, "cut", 25, "trades", 39)), "moves", new JSONArray().put(o("t", now, "kind", "trade", "amount", 25, "app", "choice", "user", "Ravi", "note", "")))); }
-                    return send(200, o("name", "Rahul", "advance", advance, "duty", duty(), "upi", o("sent", 18, "limit", 40, "banks", 2), "today", o("made", 85, "cut", 25, "trades", 4), "month", o("made", 1450, "cut", 75, "trades", 61), "moves", new JSONArray()
+                case "/api/earnings": if (url.queryParameter("range") != null) { asked.add("earnings " + url.query()); return send(200, o("name", url.queryParameter("name"), "advance", advance, "pm", pm(), "sent", new JSONArray().put(o("t", Ui.parse("2026-12-29T10:00:00Z"), "amount", advance)), "p", o("made", 3187, "cut", 25, "trades", 130, "parts", new JSONArray().put(o("rs", 25, "n", 121, "shared", false)).put(o("rs", 18, "n", 9, "shared", true))), "days", new JSONArray().put(o("day", "2026-12-29", "made", 2261, "cut", 0, "trades", 91)).put(o("day", "2026-12-28", "made", 926, "cut", 25, "trades", 39)), "moves", new JSONArray().put(o("t", now, "kind", "trade", "amount", 25, "app", "choice", "user", "Ravi", "note", "")))); }
+                    return send(200, o("name", "Rahul", "pays", pays(), "duty", duty(), "upi", o("sent", 18, "limit", 40, "banks", 2), "today", o("made", 85, "cut", 25, "trades", 4), "month", o("made", 1450, "cut", 75, "trades", 61), "moves", new JSONArray()
                     .put(o("t", now - 60000, "kind", "trade", "amount", 25, "app", "choice", "user", "Ravi", "note", "")).put(o("t", now - 600000, "kind", "trade", "amount", 15, "app", "angel", "user", "Neha", "note", "Payment by Abhay Thakur, trade by you")).put(o("t", now - 3600000, "kind", "fine", "amount", -25, "note", "Offline 18 min without permission"))));
-                case "/api/admin/earnings": asked.add("team " + url.query()); return send(200, o("agents", new JSONArray().put(o("name", "Rahul", "p", o("made", 2357, "cut", 0, "trades", 95, "parts", new JSONArray().put(o("rs", 25, "n", 94, "shared", false)).put(o("rs", 7, "n", 1, "shared", true))), "today", o("made", 85, "cut", 25, "trades", 4), "month", o("made", 1450, "cut", 75, "trades", 61))).put(o("name", "Abhay Thakur", "today", o("made", 0, "cut", 0, "trades", 0), "month", o("made", 300, "cut", 0, "trades", 12)))));
+                case "/api/admin/earnings": if (method.equals("POST")) { asked.add("end " + body); return send(200, o("ok", true, "pm", pm())); } asked.add("team " + url.query()); return send(200, o("pm", pm(), "agents", new JSONArray().put(o("name", "Rahul", "p", o("made", 2357, "cut", 0, "trades", 95, "parts", new JSONArray().put(o("rs", 25, "n", 94, "shared", false)).put(o("rs", 7, "n", 1, "shared", true))), "today", o("made", 85, "cut", 25, "trades", 4), "pay", pays().getJSONObject(0), "month", o("made", 1450, "cut", 75, "trades", 61))).put(o("name", "Abhay Thakur", "today", o("made", 0, "cut", 0, "trades", 0), "month", o("made", 300, "cut", 0, "trades", 12)))));
                 case "/api/admin/breaks": {
                     if (method.equals("POST")) v68.add(new JSONObject(body));
                     boolean done = method.equals("POST");

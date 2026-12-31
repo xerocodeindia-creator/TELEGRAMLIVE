@@ -1,3 +1,4 @@
+import { monthName, payNow } from "@/lib/pay-month";
 import { n8nConfig, readRows, type Row } from "@/lib/n8n";
 import { TRADE_HISTORY_TABLE, onTrade, type TradeNote } from "@/lib/trade-history";
 import { toMillis } from "@/lib/mappers";
@@ -20,6 +21,7 @@ export function rangeFor(key: string, from?: string, to?: string): Range {
   // Labels in English for both apps (Ashish Team 1 Dec 2026, Team Dhruv v2.0 same day).
   const to_ = " to ";
   if (key === "custom" && ok(from) && ok(to)) return from! <= to! ? { from: from!, to: to!, label: `${from}${to_}${to}` } : { from: to!, to: from!, label: `${to}${to_}${from}` };
+  if (key === "pay") { const p = payNow(from === "1" ? 1 : 0); return { from: p.from, to: p.to, label: monthName(p.month) }; } // v8.5: the month the agents are paid for
   if (key === "yesterday") { const y = istDay(Date.now() - DAY); return { from: y, to: y, label: "Yesterday" }; }
   if (key === "7d") return { from: istDay(Date.now() - 6 * DAY), to: today, label: "Last 7 days" };
   if (key === "month") return { from: today.slice(0, 8) + "01", to: today, label: "This month" };

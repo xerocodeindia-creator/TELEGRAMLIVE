@@ -105,7 +105,7 @@ final class Mine {
         if (me == null || (!me.has("wallet") && upi() == null)) { t.setVisibility(View.GONE); return; }
         String s = me.has("wallet") ? "Wallet " + rs(me.optInt("wallet")) : "";
         if (upi() != null) s += (s.isEmpty() ? "" : "    ·    ") + "UPI today " + upiText(upi());
-        t.setText(s); t.setTextColor(low() || full() ? RED : GREEN); t.setBackgroundColor(low() || full() ? 0xFF4A1626 : 0xFF0F3A35); t.setVisibility(View.VISIBLE);
+        t.setText(s); t.setTextColor(Skin.c(low() || full() ? RED : GREEN)); t.setBackgroundColor(Skin.c(low() || full() ? 0xFF4A1626 : 0xFF0F3A35)); t.setVisibility(View.VISIBLE);
     }
 
     // ---------- going offline with permission ----------

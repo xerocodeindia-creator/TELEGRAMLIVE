@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { IS_AISHA } from "@/lib/brand";
 import { rangeFor } from "@/lib/admin-data";
+import { loadPayMonths, payButtons } from "@/lib/pay-month";
 import { walletIn, moves, payRates, walletOf } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +16,10 @@ export async function GET(req: Request) {
   const name = s.role === "member" ? s.name : s.role === "master" ? String(new URL(req.url).searchParams.get("name") || "") : "";
   if (!name) return jsonError("Not available", 403);
   // v8.1: ?range=custom&from=&to= → only these dates, with the sums of every day and app.
+  await loadPayMonths();
   const q = new URL(req.url).searchParams;
   if (q.get("range")) {
-    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), [w, x] = await Promise.all([walletOf(name), walletIn(name, r)]); return NextResponse.json({ name, ...w, from: r.from, to: r.to, p: x.p, days: x.days, apps: x.apps, moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
+    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), [w, x] = await Promise.all([walletOf(name), walletIn(name, r)]); return NextResponse.json({ name, ...w, pm: payButtons(), from: r.from, to: r.to, p: x.p, days: x.days, apps: x.apps, moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
     catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
   }
   try { const [w, m, rates] = await Promise.all([walletOf(name), moves(name), payRates()]); return NextResponse.json({ name, ...w, rates, moves: m }, { headers: privateJsonHeaders }); }

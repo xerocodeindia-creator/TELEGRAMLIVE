@@ -2,6 +2,7 @@ import { findByColumn, insertRows, readRows } from "@/lib/n8n";
 import { IS_AISHA } from "@/lib/brand";
 import { getRules, type Away } from "@/lib/breaks";
 import { listMembers } from "@/lib/team";
+import { loadPayMonths, payMonthOf } from "@/lib/pay-month";
 import { TRADE_HISTORY_TABLE } from "@/lib/trade-history";
 
 // Ashish Team v6.8 (26 Dec 2026): what each agent earns per finished trade and what was taken off as a fine. Only the account of it, and
@@ -77,14 +78,14 @@ export function addFine(a: Away, by: string) {
 }
 
 export function totals(list: Earn[], now = Date.now()) {
-  const day = dayOf(now), month = day.slice(0, 7), z = () => ({ made: 0, cut: 0, trades: 0 }), t = z(), m = z();
+  const day = dayOf(now), month = payMonthOf(day), z = () => ({ made: 0, cut: 0, trades: 0 }), t = z(), m = z();
   for (const x of list) {
     const d = dayOf(x.t);
-    for (const [o, on] of [[t, d === day], [m, d.startsWith(month)]] as const) if (on) { if (x.kind === "fine") o.cut -= x.amount; else { o.made += x.amount; o.trades += x.kind === "undo" ? -1 : 1; } }
+    for (const [o, on] of [[t, d === day], [m, d >= month.from && d <= month.to]] as const) if (on) { if (x.kind === "fine") o.cut -= x.amount; else { o.made += x.amount; o.trades += x.kind === "undo" ? -1 : 1; } }
   }
   return { today: t, month: m };
 }
-export async function earningsOf(name: string, n = 200) { const l = (await rows()).filter(x => same(x.member, name)); return { ...totals(l), moves: l.slice(-n).reverse() }; }
+export async function earningsOf(name: string, n = 200) { await loadPayMonths(); const l = (await rows()).filter(x => same(x.member, name)); return { ...totals(l), moves: l.slice(-n).reverse() }; }
 
 // ---------- v8.1: any day, month or dates, and how the sum is made ----------
 export type EarnPart = { rs: number; n: number; shared: boolean };

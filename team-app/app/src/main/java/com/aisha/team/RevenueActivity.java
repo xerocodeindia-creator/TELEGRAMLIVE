@@ -163,13 +163,13 @@ public class RevenueActivity extends Activity {
     private void open() {
         final String typed = pin;
         checking = true;
-        msg.setText("Checking…"); msg.setTextColor(Ui.MUTED);
+        msg.setText("Checking…"); msg.setTextColor(Skin.c(Ui.MUTED));
         Api.post(this, "/api/admin/revenue", json("action", "open", "pin", pin), new Api.Done<JSONObject>() {
             public void ok(JSONObject j) { if (isFinishing()) return; checking = false; pin = ""; Api.revenueToken = j.optString("token"); if (!fromPhone && !Unlock.on(RevenueActivity.this) && Unlock.keep(RevenueActivity.this, typed)) Toast.makeText(RevenueActivity.this, "Next time your fingerprint or phone lock opens Revenue", Toast.LENGTH_LONG).show(); shell(); }
             public void fail(Exception e) { if (isFinishing()) return; checking = false; pin = ""; paintDots(); if (login(e)) return;
                 // The password was changed on another phone: this one forgets the old one.
                 if (fromPhone && String.valueOf(e.getMessage()).startsWith("Wrong password")) { Unlock.forget(RevenueActivity.this); askPin("The password was changed. Type the new one"); return; }
-                msg.setText(e.getMessage()); msg.setTextColor(0xFFFFB3A0); }
+                msg.setText(e.getMessage()); msg.setTextColor(Skin.c(0xFFFFB3A0)); }
         });
     }
 
@@ -209,7 +209,7 @@ public class RevenueActivity extends Activity {
     private void load() {
         for (int i = 0; i < RANGES.length; i++) {
             boolean on = RANGES[i][0].equals(range);
-            chips.get(i).setTextColor(on ? Ui.SEL_TEXT : Glass.INK2);
+            chips.get(i).setTextColor(Skin.c(on ? Ui.SEL_TEXT : Glass.INK2));
             chips.get(i).setBackground(on ? Ui.round(Ui.SEL, dp(12)) : null);
         }
         sub.setText("Loading…");
@@ -240,8 +240,8 @@ public class RevenueActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(dp(20), dp(18), dp(20), dp(18));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BL_TR, new int[]{ 0xFF0C1533, 0xFF0E1A3E, 0xFF24366F });
-        bg.setCornerRadius(dp(24)); bg.setStroke(dp(1), 0xFF6E5B33); top.setBackground(bg);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.BL_TR, Skin.all(0xFF0C1533, 0xFF0E1A3E, 0xFF24366F));
+        bg.setCornerRadius(dp(24)); bg.setStroke(dp(1), Skin.c(0xFF6E5B33)); top.setBackground(bg);
         LinearLayout h1 = new LinearLayout(this);
         h1.addView(Ui.text(this, "Expected revenue", 15, 0xFFC9D4EC, false), new LinearLayout.LayoutParams(0, -2, 1));
         if (r != null) h1.addView(Ui.text(this, Glass.span(r.optString("from"), r.optString("to")), 14, 0xFFC9D4EC, false));
@@ -270,7 +270,7 @@ public class RevenueActivity extends Activity {
         for (int i = 0; apps != null && i < apps.length(); i++) {
             JSONObject a = apps.optJSONObject(i);
             String name = a.optString("app"), key = Glass.appKey(name);
-            View ln = new View(this); ln.setBackgroundColor(Glass.LINE); c.addView(ln, new LinearLayout.LayoutParams(-1, dp(1)));
+            View ln = new View(this); ln.setBackgroundColor(Skin.c(Glass.LINE)); c.addView(ln, new LinearLayout.LayoutParams(-1, dp(1)));
             LinearLayout l = new LinearLayout(this);
             l.setGravity(Gravity.CENTER_VERTICAL);
             l.setPadding(0, dp(12), 0, dp(9));
@@ -319,10 +319,10 @@ public class RevenueActivity extends Activity {
             for (int i = 0; i < n; i++) {
                 JSONObject o = d.optJSONObject(i); double v = o.optDouble("rs", 0);
                 float x = slot * i + slot / 2, h = (float) Math.max(Ui.dp(getContext(), 2), (base - top) * v / max);
-                p.setColor(v <= 0 ? Glass.LINE : i == n - 1 ? GOLD : 0xFF2B4488);
+                p.setColor(Skin.c(v <= 0 ? Glass.LINE : i == n - 1 ? GOLD : 0xFF2B4488));
                 c.drawRoundRect(new android.graphics.RectF(x - w / 2, base - h, x + w / 2, base), Math.min(r, h / 2), Math.min(r, h / 2), p);
-                if (v > 0) { p.setColor(Glass.INK); c.drawText(v >= 100000 ? String.format(java.util.Locale.US, "%.1fL", v / 100000) : v >= 1000 ? Math.round(v / 1000) + "k" : String.valueOf(Math.round(v)), x, base - h - Ui.dp(getContext(), 5), p); }
-                p.setColor(Glass.INK2); c.drawText(Glass.span(o.optString("d"), o.optString("d")), x, getHeight() - Ui.dp(getContext(), 5), p);
+                if (v > 0) { p.setColor(Skin.c(Glass.INK)); c.drawText(v >= 100000 ? String.format(java.util.Locale.US, "%.1fL", v / 100000) : v >= 1000 ? Math.round(v / 1000) + "k" : String.valueOf(Math.round(v)), x, base - h - Ui.dp(getContext(), 5), p); }
+                p.setColor(Skin.c(Glass.INK2)); c.drawText(Glass.span(o.optString("d"), o.optString("d")), x, getHeight() - Ui.dp(getContext(), 5), p);
             }
         }
     }
