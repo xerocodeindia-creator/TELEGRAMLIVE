@@ -1,0 +1,58 @@
+process.env.N8N_BASE_URL="http://fake"; process.env.N8N_API_KEY="k"; process.env.N8N_CLIENT_PROGRESS_TABLE_ID="clients"; process.env.N8N_TELEGRAM_IMAGE_PROXY_SECRET="zz";
+import assert from "node:assert/strict";
+const T: Record<string, any[]> = {}; const tg: string[] = [];
+(globalThis as any).fetch = async (u: any, o: any = {}) => {
+  const url = new URL(String(u)), m = /data-tables\/([^/]+)\/rows(\/upsert)?/.exec(url.pathname), J = (x: any) => new Response(JSON.stringify(x), { status: 200 });
+  if (!m) { tg.push(String(o.body || "")); return J({ ok: true }); }
+  const t = (T[m[1]] ||= []), test = (r: any, f: any): boolean => !f || (f.type === "or" ? f.filters.some((x: any) => one(r, x)) : f.filters.every((x: any) => one(r, x)));
+  const one = (r: any, x: any) => x.condition === "eq" ? String(r[x.columnName] ?? "") === String(x.value) : x.condition === "isNotEmpty" ? !!r[x.columnName] : x.condition === "lt" ? String(r[x.columnName] || "") < String(x.value) : String(r[x.columnName] || "") >= String(x.value);
+  if (o.method === "POST") { const b = JSON.parse(o.body); if (m[2]) { const h = t.find(r => test(r, b.filter)); if (h) Object.assign(h, b.data); else t.push({ id: t.length + 1, ...b.data }); } else t.push(...b.data.map((x: any) => ({ id: t.length + 1, ...x }))); return J({}); }
+  const f = url.searchParams.get("filter"); return J({ data: t.filter(r => test(r, f && JSON.parse(f))) });
+};
+const S = "IgtiCjriWFvu4FWc", MOVES = "MSWKgXOUSImPNMxJ", MIN = 60000, NAMES = ["Rahul", "Abhay", "Sana", "Caller"];
+(async () => {
+  const B = await import("@/lib/breaks"), C = await import("@/lib/cover"), D = await import("@/lib/duty"), CS = await import("@/lib/chat-share"), SE = await import("@/lib/seen"), X = await import("@/lib/money-xlsx");
+  const real = Date.now, day = D.dayKey(real()), at = (h: number) => Date.parse(day + "T00:00:00+05:30") + h * 60 * MIN; let now = at(12); Date.now = () => now;
+  T["CHUd2yYZAH2nUYbZ"] = NAMES.map((n, i) => ({ id: i, client_id: n.toLowerCase(), name: n, active: "1", kind: n === "Caller" ? "caller" : "" })); T["q53thl9awsWn2Z9A"] = NAMES.map((n, i) => ({ id: i, name: n }));
+  const reset = () => { for (const k of ["__breaks", "__awayRule", "__duty", "__late", "__moved", "__got", "__wasOff", "__seen", "__alerts"]) (globalThis as any)[k] = undefined; T[S] = [{ client_id: "duty", value: JSON.stringify({ from: "09:30", to: "15:30", days: {} }) }, { client_id: "away_rule", value: '{"alarm":-1,"fine":-1,"chats":0}' }]; T[MOVES] = []; tg.length = 0; (globalThis as any).__coverBoot = at(9); };
+  const cl = (id: string, who: string, st = "", trades = '{"choice":"pending"}', wait = now) => ({ client_id: id, first_name: "U" + id, phone_number: "9" + id, bonus_status: "step2", trade_status: st, assigned_to: who, trade_apps: trades, wait });
+  const share = () => CS.shareChats(new Map(), T.clients.map((r: any) => ({ id: r.client_id, name: r.first_name, phone: r.phone_number, assignedTo: r.assigned_to, tradeStatus: r.trade_status, bonus: "step2", unread: r.wait ? 1 : 0, lastTime: r.wait || now, waitFrom: r.wait, trades: JSON.parse(r.trade_apps) })), now);
+  const who = (id: string) => T.clients.find((r: any) => r.client_id === id).assigned_to, here = (...n: string[]) => n.forEach(SE.touchSeen), go = async (mins: number, ...n: string[]) => { now += mins * MIN; here(...n); share(); await C.cover(); };
+  const all = ["Rahul", "Abhay", "Sana", "Caller"];
+
+  // online and silent: 6 minutes, to the one with the fewest; Payment and one-app payments stay
+  reset(); T.clients = [cl("1", "Rahul"), cl("2", "Rahul", "payment_sent"), cl("3", "Rahul", "", '{"choice":"payment_sent","angel":"pending"}'), cl("4", "Abhay"), cl("5", "Rahul")]; T.clients[4].wait = 0;
+  await go(0, ...all); await go(5, ...all); assert.equal(who("1"), "Rahul", "5 minutes: his"); await go(2, ...all);
+  assert.equal(who("1"), "Sana", "fewest, not Abhay, never the telecaller"); assert.equal(who("2"), "Rahul", "Payment stays"); assert.equal(who("3"), "Rahul", "money sent for one app stays"); assert.equal(who("5"), "Rahul", "answered stays");
+  assert.equal(who("4"), "Abhay", "nobody has fewer than he has"); assert.equal(T[MOVES].length, 1); assert.equal(T[MOVES][0].why, "slow");
+  // the chain: 6 new minutes for the next one, then on
+  T.clients = [cl("1", "Sana", "", '{"choice":"pending"}', now - 7 * MIN)]; await go(5, ...all); assert.equal(who("1"), "Sana", "her own 6 minutes"); 
+  // two agents: back to the first
+  reset(); T.clients = [cl("1", "Rahul")]; const seq: string[] = []; for (let i = 0; i < 20; i++) { await go(1, "Rahul", "Abhay"); if (seq[seq.length - 1] !== who("1")) seq.push(who("1")); } assert.deepEqual(seq, ["Rahul", "Abhay", "Rahul", "Abhay"]); assert.equal(tg.filter(x => /still has no reply/.test(x)).length, 1, "told once after 3");
+  // at most 3 in 10 minutes
+  reset(); T.clients = Array.from({ length: 10 }, (_, i) => cl(String(i + 1), "Rahul")); await go(7, "Rahul", "Abhay"); assert.equal(T.clients.filter((c: any) => c.assigned_to === "Abhay").length, 3); await go(5, "Rahul", "Abhay"); assert.equal(T.clients.filter((c: any) => c.assigned_to === "Abhay").length, 3); 
+  // switch off: nothing by itself, but leave still moves
+  reset(); T[S][1].value = '{"alarm":-1,"fine":-1,"chats":-1}'; T.clients = [cl("1", "Rahul"), cl("2", "Rahul", "payment_sent")]; await go(9, ...all); assert.equal(who("1"), "Rahul", "off");
+  await B.giveBreak("Rahul", now + 30 * MIN, "Lunch", "Ashu", now); await go(0, ...all); assert.notEqual(who("1"), "Rahul", "leave: at once"); assert.equal(who("2"), "Rahul", "Payment stays on leave"); assert.ok(tg.some(x => /1 user in Payment is waiting/.test(x))); assert.equal(T[MOVES][0].why, "break");
+  T.clients[0].assigned_to = "Rahul"; await go(3, "Abhay", "Sana"); assert.notEqual(who("1"), "Rahul", "a new message during the leave too");
+  // he comes back before the time: the leave ends, the admin hears of it once
+  await go(4, ...all); assert.equal(tg.filter(x => /Rahul is back/.test(x)).length, 1); assert.equal(B.leaveOf(await B.listBreaks(now), "Rahul", now), undefined); await go(1, ...all); assert.equal(tg.filter(x => /Rahul is back/.test(x)).length, 1);
+  // a day off
+  reset(); T[S][0].value = JSON.stringify({ from: "09:30", to: "15:30", days: { [day]: [] }, off: { [day]: ["Rahul"] } }); T.clients = [cl("1", "Rahul"), cl("2", "Abhay")]; await go(1, ...all); assert.equal(who("1"), "Sana", "day off: at once, to the fewest"); assert.equal(who("2"), "Abhay");
+  assert.equal(D.dayOff(await D.getDuty(), day, "Rahul"), true); assert.deepEqual((await D.workDay(now)).days[day], ["Abhay", "Sana"]);
+  // offline without asking; an agent on leave gets nothing; nobody online: a quiet note
+  reset(); T.clients = [cl("1", "Rahul")]; here("Rahul"); await B.giveBreak("Sana", now + 60 * MIN, "", "Ashu", now); await go(7, "Abhay", "Sana"); assert.equal(who("1"), "Abhay"); assert.equal(T[MOVES][0].why, "away");
+  reset(); T.clients = [cl("1", "Rahul")]; await go(8); assert.equal(who("1"), "Rahul"); assert.ok(tg.some(x => /No agent is online/.test(x)));
+  // only in the duty time
+  for (const h of [9.2, 15.6]) { reset(); now = at(h); (globalThis as any).__coverBoot = now - 60 * MIN; T.clients = [cl("1", "Rahul", "", '{"choice":"pending"}', now - 30 * MIN)]; await go(0, ...all); assert.equal(who("1"), "Rahul", "outside " + h); }
+  // his own minutes; 0 = never; the phone gets them; fine: two warnings, 100, 150
+  reset(); now = at(12); T[S][1].value = '{"alarm":0,"fine":0,"chats":-1}'; here(...all); assert.equal((await D.dutyFor("Rahul", now)).late, 30); await B.saveLate("Rahul", 5, "A"); await B.saveLate("Sana", 0, "A"); await B.saveLate("", 20, "A"); assert.deepEqual([(await D.dutyFor("Rahul", now)).late, (await D.dutyFor("Abhay", now)).late], [5, 20]); assert.equal((await D.dutyFor("Sana", now)).from, "15:30", "Sana's phone never rings"); await B.saveLate("Rahul", null, "A"); assert.equal((await D.dutyFor("Rahul", now)).late, 20); await B.saveLate("Rahul", 5, "A");
+  T.clients = []; await go(8, "Abhay"); assert.deepEqual((await B.awaysOf(day)).map(a => a.name), ["Rahul"], "5 + 2 minutes; Abhay is here, Sana's alarm is off"); await go(13, "Rahul", "Abhay", "Sana");
+  const f = B.cleanRules(null), w = (n: number) => Array.from({ length: n }, (_, i) => ({ status: "warning", amount: 0 } as any)); assert.deepEqual([0, 1, 2, 3].map(n => B.fineFor(w(n), f).amount), [0, 0, 100, 150]);
+  assert.equal((await D.dutyFor("Rahul", now)).days[day], true);
+  // leave with the alarm off: the phone keeps quiet, the screen shows the real time and the note
+  T[S][1].value = '{"alarm":-1,"fine":-1,"chats":-1}'; (globalThis as any).__awayRule = undefined; await B.giveBreak("Rahul", now + 30 * MIN, "Lunch", "A", now); const q: any = (await D.dutyFor("Rahul", now)).break; assert.deepEqual([q.status, q.back, q.note, q.until === at(15.5)], ["accepted", now + 30 * MIN, "Lunch", true]);
+  // record and Excel
+  reset(); now = at(12); T.clients = [cl("77", "Rahul")]; await go(7, ...all); const l = await C.autoMoves({ from: day, to: day }); assert.deepEqual([l.length, l[0].name, l[0].phone, l[0].from, l[0].why], [1, "U77", "977", "Rahul", "slow"]); assert.equal((await C.autoMoves({ from: "2026-01-01", to: "2026-01-02" })).length, 0); assert.ok((await X.movesWorkbook({ from: day, to: day, label: "" })).length > 2000);
+  console.log("AUTO TRANSFER OK"); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -424,7 +424,10 @@ public class AdminActivity extends Activity {
     } };
     private void paintAsks(JSONObject j) {
         ask.removeAllViews(); JSONArray b = j.optJSONArray("breaks"), a = j.optJSONArray("aways"); int n = 0;
-        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) ask.addView(MoreActivity.asked(this, b.optJSONObject(i), this::paintAsks));
+        for (int i = 0; b != null && i < b.length(); i++) if (b.optJSONObject(i).optString("status").equals("pending")) ask.addView(Leave.asked(this, b.optJSONObject(i), this::paintAsks));
+        JSONArray of = j.optJSONArray("off"), lv = j.optJSONArray("leave");
+        for (int i = 0; of != null && i < of.length(); i++) ask.addView(Leave.off(this, of.optJSONObject(i)));
+        for (int i = 0; lv != null && i < lv.length(); i++) ask.addView(Leave.on(this, lv.optJSONObject(i), this::paintAsks));
         for (int i = 0; a != null && i < a.length() && n < 3; i++) if (a.optJSONObject(i).optString("status").equals("open")) { n++; ask.addView(MoreActivity.fine(this, a.optJSONObject(i), this::paintAsks)); }
     }
 
@@ -627,7 +630,7 @@ public class AdminActivity extends Activity {
             TextView h = mid(t[i], 11.5f, Glass.SOFT, true); h.setPadding(0, 0, 0, dp(3)); g[i].addView(h);
             c.addView(g[i], new LinearLayout.LayoutParams(0, -2, 1));
         }
-        g[0].addView(act("swap", "Transfer", "Transfer chats", 0xFF3B7BFF, 0, v -> menu("Transfer chats", new String[]{ "Transfer chats", "Give users", "Transfer history" }, i -> { if (i == 0) fromWhom(j); else if (i == 1) team("give", ""); else more("history"); })));
+        g[0].addView(act("swap", "Transfer", "Transfer chats", 0xFF3B7BFF, 0, v -> menu("Transfer chats", new String[]{ "Transfer chats", "Give users", "Auto transfer record", "Transfer history" }, i -> { if (i == 0) fromWhom(j); else if (i == 1) team("give", ""); else more(i == 2 ? "moves" : "history"); })));
         g[0].addView(act("send", "Messages", "Messages", 0xFFE2A03A, 0, v -> menu("Messages", new String[]{ "Bonus message", "Custom message", "Payment messages" }, i -> { if (i == 2) { paymentMessages(); return; } bonusMode = i == 0 ? "step1" : "custom"; bonusDialog(""); })));
         g[1].addView(act("group", "Give users", "Give users", 0xFF8A63F5, 0, v -> team("give", "")));
         g[1].addView(act("person", "Team IDs", "Team IDs", 0xFF35B378, 0, v -> team("ids", "")));

@@ -1,3 +1,4 @@
+import { autoMoves } from "@/lib/cover";
 import { deletedNames } from "@/lib/accounts";
 import type { Range } from "@/lib/admin-data";
 import { callsIn, type Call } from "@/lib/calls";
@@ -66,4 +67,15 @@ export async function callsWorkbook(r: Range, one: string) {
   const daily: Sheet = { name: "Date wise", widths: [14, 10, 12, 12, 12], head: [1], rows: [["Date", "Calls", "Talked", "Interested", "Trades"], ...days.slice().reverse().map(d => [d.day, d.calls, d.talked, d.interested, d.done] as Cell[])] };
   const each: Sheet = { name: "Every call", widths: [13, 11, 20, 26, 14, 16, 12, 40], head: [1], rows: [["Date", "Time", "Telecaller", "Name", "Number", "Result", "App", "Note"], ...list.slice().reverse().map(c => [at(c.t).slice(0, 10), time(c.t), c.caller, c.name, c.phone, c.result === "undo" ? "" : OUT[c.result], c.app ? appName(c.app) : "", c.note] as Cell[])] };
   return xlsx([total, daily, each]);
+}
+
+/** v8.7: the record of Auto transfer: every chat with name and number, from whom to whom and why, and the sum of each agent. */
+export async function movesWorkbook(r: Range) {
+  const l = (await autoMoves(r)).reverse(), WHY: Record<string, string> = { slow: "No reply for 6 min", away: "Agent offline", break: "Agent on leave" };
+  const names = [...new Set(l.flatMap(x => [x.from, x.to]))].sort(), n = (f: (x: (typeof l)[number]) => boolean) => l.filter(f).length;
+  const each: Sheet = { name: "Every chat", widths: [13, 11, 26, 16, 16, 20, 20, 20], head: [1], rows: [["Date", "Time", "Client", "Number", "Telegram ID", "From", "To", "Why"], ...l.map(x => [at(x.t).slice(0, 10), time(x.t), x.name, x.phone, x.id, x.from, x.to, WHY[x.why] || x.why] as Cell[])] };
+  const total: Sheet = { name: "Agents", widths: [24, 22, 18, 18, 14, 14], head: [3], total: [names.length + 4], rows: [[`Auto transfer — ${span(r)}`], [], ["Agent", "Went: no reply", "Went: offline", "Went: leave", "Went, all", "Got"],
+    ...names.map(k => [k, n(x => x.from === k && x.why === "slow"), n(x => x.from === k && x.why === "away"), n(x => x.from === k && x.why === "break"), n(x => x.from === k), n(x => x.to === k)] as Cell[]),
+    ["TOTAL", n(x => x.why === "slow"), n(x => x.why === "away"), n(x => x.why === "break"), l.length, l.length]] };
+  return xlsx([total, each]);
 }

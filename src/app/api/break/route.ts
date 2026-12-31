@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (s.role !== "member") return jsonError("Agents only", 403);
   const b = await req.json().catch(() => ({})), now = Date.now();
   try {
-    if (b.end === true) await endBreak(s.name, now);
+    if (b.end === true) { const on = await breakOf(s.name, now); await endBreak(s.name, now); if (on?.status === "accepted" && on.until > now) waitUntil(raise("back:" + on.id, `${s.name} is back`, "Came back from leave.", false).catch(() => undefined)); }
     else {
       const mins = Math.round(Number(b.mins)), d = await workDay(now), t = shift(d, now), old = await breakOf(s.name, now);
       if (!(mins >= 5 && mins <= 480)) return jsonError("Choose 5 minutes to 8 hours");

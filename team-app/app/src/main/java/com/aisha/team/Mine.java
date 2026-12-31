@@ -117,7 +117,7 @@ final class Mine {
         JSONObject b = duty.optJSONObject("break"); String st = b == null ? "" : b.optString("status"); long until = b == null ? 0 : b.optLong("until");
         View.OnClickListener end = v -> post(a, "/api/break", body("end", true), j -> { took(a, j); again.run(); });
         if (st.equals("pending") && now - b.optLong("asked") < 3600000L) return line(a, "Asked for " + MoreActivity.span(b.optInt("mins")) + " offline\nWaiting for the admin. Stay online", AMBER, 0xFF16233F, 0xFF2C4474, small(a, "Cancel", 0xFF5E6C8A, end));
-        if (st.equals("accepted") && until > now) return line(a, "On a break till " + Ui.time(until), GREEN, 0xFF0F3A35, 0xFF1F6F60, small(a, "I am back", 0xFF2E9465, end));
+        if (st.equals("accepted") && until > now) return line(a, Leave.till(b.optLong("back", until)) + (b.optString("note").isEmpty() ? "" : "\n" + b.optString("note")), GREEN, 0xFF0F3A35, 0xFF1F6F60, small(a, "I am back", 0xFF2E9465, end));
         String s = st.equals("rejected") && now - b.optLong("asked") < 3600000L ? "The admin said no to your break" : "Duty till " + Ui.time(d.end);
         return line(a, s, st.equals("rejected") && s.startsWith("The") ? RED : 0xFFFFFFFF, 0xFF16233F, 0xFF2C4474, small(a, "Go offline", 0xFFD0466A, v -> ask(a, again)));
     }

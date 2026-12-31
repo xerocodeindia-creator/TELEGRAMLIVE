@@ -1,13 +1,13 @@
 import { findByColumn, upsertByClientId } from "@/lib/n8n";
 import { listAccounts } from "@/lib/accounts";
-import { breakOf, switches } from "@/lib/breaks";
+import { breakOf, getLate, lateMin, switches } from "@/lib/breaks";
 import { REVENUE_TABLE } from "@/lib/revenue";
 import { seenOf } from "@/lib/seen";
 import { isTraining } from "@/lib/training-name";
 
 // Ashish Team v6.2 (25 Dec 2026): who works on which day. On such a day the agent's phone rings at the start until he is in the app,
 // and again when the app is away for more than 5 minutes, until the end. Taking him off the day (day off) stops it.
-export type Duty = { from: string; to: string; days: Record<string, string[]> };
+export type Duty = { from: string; to: string; days: Record<string, string[]>; off?: Record<string, string[]> };
 const IST = 5.5 * 3600 * 1000, DAY = 86400000;
 const g = globalThis as unknown as { __duty?: Duty; __dutyLoad?: Promise<Duty> };
 const time = (v: unknown, d: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : d;
@@ -16,8 +16,10 @@ export const dayKey = (t: number) => new Date(t + IST).toISOString().slice(0, 10
 export function cleanDuty(v: any, now = Date.now()): Duty {
   const days: Record<string, string[]> = {}, old = dayKey(now - 14 * DAY);
   if (v?.days && typeof v.days === "object") for (const [d, l] of Object.entries(v.days)) if (/^20\d\d-\d\d-\d\d$/.test(d) && d >= old && Array.isArray(l)) days[d] = [...new Set(l.map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 100);
+  const off: Record<string, string[]> = {}; // v8.7: who has a day off, on days without a list
+  if (v?.off && typeof v.off === "object") for (const [d, l] of Object.entries(v.off)) if (/^20\d\d-\d\d-\d\d$/.test(d) && d >= old && Array.isArray(l) && l.length) off[d] = [...new Set(l.map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 100);
   const from = time(v?.from, "09:30"), to = time(v?.to, "15:30");
-  return from < to ? { from, to, days } : { from: "09:30", to: "15:30", days };
+  return { ...(from < to ? { from, to } : { from: "09:30", to: "15:30" }), days, ...(Object.keys(off).length ? { off } : {}) };
 }
 export async function getDuty(): Promise<Duty> {
   if (g.__duty) return g.__duty;
@@ -35,19 +37,20 @@ export async function dropFromDuty(name: string, by: string) {
   await saveDuty({ ...d, days: Object.fromEntries(Object.entries(d.days).map(([day, l]) => [day, l.filter(x => x.toLowerCase() !== k)])) }, by);
 }
 export const works = (d: Duty, day: string, name: string) => (d.days[day] || []).some(x => x.toLowerCase() === name.trim().toLowerCase());
-/** 30 Dec 2026: nobody keeps a duty list any more. On a day without one the rule for going offline counts from 10:00 to 15:30 (the hours in
- *  which trades are done) for every agent who was in the app since 9:30 that day. Who did not come at all has a free day: no alarm, no fine. */
+export const dayOff = (d: Duty, day: string, name: string) => (d.off?.[day] || []).some(x => x.toLowerCase() === name.trim().toLowerCase()) || (!!d.days[day]?.length && !works(d, day, name));
+/** Nobody keeps a duty list any more. On a day without one everybody who was in the app since the start of the work time works, except those
+ *  with a day off. Who did not come at all has a free day: no alarm, no fine. v8.7: the hours are always the admin's duty time (9:30 - 15:30),
+ *  and this counts also while the alarm is off, so that an agent can ask to go offline and the admin hears who is away. */
 export async function workDay(now = Date.now()): Promise<Duty> {
   const d = await getDuty(), day = dayKey(now);
-  const sw = await switches(now);
-  if (d.days[day]?.length || !(sw.alarm || sw.fine || sw.chats)) return d;
-  const hours = { from: "10:00", to: "15:30" }, came = shift({ from: "09:30", to: "15:30" }, now).start, [seen, accounts] = await Promise.all([seenOf(), listAccounts()]);
-  return { ...hours, days: { ...d.days, [day]: accounts.filter(a => a.active && !isTraining(a.name) && (seen.get(a.name.toLowerCase())?.last || 0) >= came).map(a => a.name) } };
+  if (d.days[day]?.length) return d;
+  const came = shift(d, now).start, [seen, accounts] = await Promise.all([seenOf(), listAccounts()]);
+  return { ...d, days: { ...d.days, [day]: accounts.filter(a => a.active && a.kind !== "caller" && !isTraining(a.name) && !dayOff(d, day, a.name) && (seen.get(a.name.toLowerCase())?.last || 0) >= came).map(a => a.name) } };
 }
 /** What one agent's phone needs: today and tomorrow. */
 export async function dutyFor(name: string, now = Date.now()) {
-  const sw = await switches(now), rule = sw.alarm, [d, kept, br] = await Promise.all([sw.alarm || sw.fine ? workDay(now) : getDuty(), getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
-  let brk = br ? { status: br.status as string, mins: br.mins, asked: br.asked, until: br.until } : null;
+  const sw = await switches(now), late = lateMin(await getLate(), name), rule = sw.alarm && late > 0, [d, kept, br] = await Promise.all([workDay(now), getDuty(), breakOf(name, now)]), a = dayKey(now), b = dayKey(now + DAY);
+  let brk: { status: string; mins: number; asked: number; until: number; back?: number; note?: string } | null = br ? { status: br.status as string, mins: br.mins, asked: br.asked, until: br.until, ...(br.note ? { note: br.note } : {}) } : null;
   // Alarm off: once he was in the app today his phone does not ring again. The phone counts an "ended" break as being there until its time,
   // so it gets one until the end of the work (no app update needed). Asking for a break and its answer show as before.
   // Without a kept duty list there is no start-of-day alarm either. A break asked for or refused does not count as being there, so the phone
@@ -58,10 +61,10 @@ export async function dutyFor(name: string, now = Date.now()) {
     if ((last >= t.start || !kept.days[a]?.length) && now < t.end) {
       from = d.to;
       if (!brk || brk.status === "ended" || brk.status === "cancelled" || (brk.status === "accepted" && brk.until <= now)) brk = { status: "ended", mins: brk?.mins || 0, asked: brk?.asked || 0, until: t.end };
-      else if (brk.status === "accepted") brk = { ...brk, until: t.end };
+      else if (brk.status === "accepted") brk = { ...brk, until: Math.max(t.end, brk.until), back: brk.until };
     }
   }
-  return { from, to: d.to, ...(brk ? { break: brk } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
+  return { from, to: d.to, late: late || 30, ...(brk ? { break: brk } : {}), days: { [a]: works(d, a, name), [b]: works(d, b, name) } };
 }
 /** Start and end of the work time of that moment's day. */
 export function shift(d: { from: string; to: string }, now: number) {

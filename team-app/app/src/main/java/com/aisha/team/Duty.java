@@ -16,9 +16,11 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 /** Ashish Team v6.2 (25 Dec 2026). An agent who works today: his phone rings at the start of the work time until he is in the app, and again
- *  when the app was put away for more than 5 minutes, until the end of the work time. A day off given by the admin stops it. */
+ *  when the app was put away for longer than the admin allows, until the end of the work time. A day off given by the admin stops it. */
 public final class Duty {
     static final long LIMIT = 5 * 60000L;
+    /** v8.7: how long this agent may be away before it rings; the admin sets it for everybody or for one. */
+    static long limit(Context c) { long m = saved(c).optLong("late", 30); return (m > 0 ? m : 30) * 60000L; }
     static volatile boolean front;
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences("aisha_team", Context.MODE_PRIVATE); }
     static boolean agent(Context c) { return BuildConfig.IS_AAROHI && !prefs(c).getString("duty_cookie", "").isEmpty(); }
@@ -109,10 +111,10 @@ public final class Duty {
         k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
         return k.getTimeInMillis();
     }
-    /** When it has to ring today: at the start, or 5 minutes after he left. 0 = not today any more. */
-    static long due(Day d, long left, boolean front, long now) {
+    /** When it has to ring today: at the start, or his minutes after he left. 0 = not today any more. */
+    static long due(Day d, long left, boolean front, long now, long limit) {
         if (!d.on || front || now >= d.end) return 0;
-        long t = left <= d.start ? d.start : left + LIMIT;
+        long t = left <= d.start ? d.start : left + limit;
         return t >= d.end ? 0 : t;
     }
     /** The same for this phone right now. A break the admin accepted counts as being there until its end. */
@@ -120,7 +122,9 @@ public final class Duty {
         if (netAlarm(c)) return d.on && now < d.end ? now : 0;
         JSONObject b = saved(c).optJSONObject("break"); String st = b == null ? "" : b.optString("status");
         long till = st.equals("accepted") || st.equals("ended") ? b.optLong("until") : 0, left = front && netLost > 0 ? netLost : prefs(c).getLong("duty_left", 0);
-        return due(d, Math.max(left, till), front && netLost == 0, now);
+        boolean here = front && netLost == 0;
+        if (st.equals("accepted") && till > left && till > d.start) return !d.on || here || now >= d.end || till >= d.end ? 0 : till; // v8.7: not back when his leave is over: at once
+        return due(d, Math.max(left, till), here, now, limit(c));
     }
     static JSONObject saved(Context c) { try { return new JSONObject(prefs(c).getString("duty", "{}")); } catch (Exception e) { return new JSONObject(); } }
     static void keep(Context c, JSONObject j) { if (j != null && j.optJSONObject("days") != null) prefs(c).edit().putString("duty", j.toString()).apply(); }
