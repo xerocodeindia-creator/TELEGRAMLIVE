@@ -18,11 +18,14 @@ export default function WatchPage() {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState("");
+  const [other, setOther] = useState(false); // logged in, but not with the admin password
+  const again = async () => { await fetch("/api/auth", { method: "DELETE" }).catch(() => undefined); location.replace("/login"); };
 
   const load = useCallback(async () => {
     try {
       const r = await fetch(`/api/watchdog?day=${day}`, { cache: "no-store" });
       if (r.status === 401) { location.href = "/login"; return; }
+      setOther(r.status === 403); if (r.status === 403) { setErr(""); return; }
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Load failed");
       setData(d); setErr("");
@@ -48,7 +51,7 @@ export default function WatchPage() {
             {(["today", "yesterday"] as const).map(d => (
               <button key={d} onClick={() => { setDay(d); setData(null); }} style={{ padding: "8px 14px", borderRadius: 10, border: "1px solid #d1d5db", background: day === d ? "#111827" : "#fff", color: day === d ? "#fff" : "#111827", fontWeight: 600, cursor: "pointer" }}>{d === "today" ? "Aaj" : "Kal"}</button>
             ))}
-            <button onClick={load} style={{ padding: "8px 12px", borderRadius: 10, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer" }}>↻</button>
+            <button onClick={load} style={{ color: "#111827", padding: "8px 12px", borderRadius: 10, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer" }}>↻</button>
           </div>
         </header>
 
@@ -68,12 +71,16 @@ export default function WatchPage() {
         )}
 
         {err && <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: "#fef2f2", color: "#991b1b" }}>{err}</div>}
-        {!data && !err && <div style={{ marginTop: 30, textAlign: "center", color: "#6b7280" }}>Load ho raha hai…</div>}
+        {other && <div style={{ marginTop: 18, padding: 16, borderRadius: 12, background: "#fff", border: "1px solid #e5e7eb", color: "#111827", fontSize: 15, lineHeight: 1.5 }}>
+          <b>Ye page sirf admin password se khulta hai.</b><div style={{ marginTop: 4 }}>Abhi aap website wale password se login ho. ASHISH TEAM app wala admin password dalo.</div>
+          <button onClick={again} style={{ marginTop: 12, padding: "11px 16px", borderRadius: 10, border: 0, background: "#111827", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Admin password se login karo</button>
+        </div>}
+        {!data && !err && !other && <div style={{ marginTop: 30, textAlign: "center", color: "#6b7280" }}>Load ho raha hai…</div>}
         {data && alerts.length === 0 && <div style={{ marginTop: 30, textAlign: "center", color: "#16a34a", fontWeight: 600 }}>✅ Koi galat reply nahi pakda gaya</div>}
 
         <section style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
           {alerts.map(a => (
-            <article key={a.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderLeft: `4px solid ${COLORS[a.type] || "#374151"}`, borderRadius: 12, padding: "12px 14px" }}>
+            <article key={a.id} style={{ background: "#fff", color: "#111827", border: "1px solid #e5e7eb", borderLeft: `4px solid ${COLORS[a.type] || "#374151"}`, borderRadius: 12, padding: "12px 14px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: COLORS[a.type] || "#374151" }}>{a.type}</span>
                 <span style={{ fontSize: 12, color: "#6b7280" }}>{t(a.at)} IST</span>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireMaster, jsonError, privateJsonHeaders } from "@/lib/auth";
+import { getSession, jsonError, privateJsonHeaders } from "@/lib/auth";
 import { n8nConfig, readRows } from "@/lib/n8n";
 
 // 8 Dec 2026: alerts written by the n8n "Aarohi Watchdog" workflow (table watchdog_alerts). Master login only.
@@ -7,7 +7,9 @@ const TABLE = process.env.N8N_WATCHDOG_TABLE_ID || "xlU6rHwmvaJ8LFnt";
 const IST = 5.5 * 3600 * 1000;
 
 export async function GET(req: Request) {
-  if (!(await requireMaster())) return jsonError("Unauthorized", 401);
+  const who = await getSession(); if (!who) return jsonError("Unauthorized", 401);
+  // 1 Jan 2027: logged in with another password is not "logged out": the page says so, it used to jump to the login and back without end.
+  if (who.role !== "master") return jsonError("This page needs the admin password", 403);
   if (!n8nConfig().configured) return jsonError("n8n API is not configured on the server.", 503);
   const day = new URL(req.url).searchParams.get("day") === "yesterday" ? 1 : 0;
   const istNow = new Date(Date.now() + IST);
