@@ -36,17 +36,18 @@ export function split(r: { trade: number; payer: number }, payer: string, closer
   return { payer: r.payer, closer: r.trade - r.payer };
 }
 
-/** Trade Done pressed by an agent: once per user and app. */
+/** Trade Done pressed by an agent. 1 Jan 2027, the admin: one user is paid once per app, to who did it first, however often he is reopened and by whom. */
 export function earnDone(chatId: string, user: string, apps: string[], closer: string) {
   if (IS_AISHA) return Promise.resolve();
   return line(async () => {
     const all = await rows(), r = await getRules();
-    const todo = apps.filter(app => all.filter(x => x.chatId === chatId && x.app === app && x.kind !== "fine").reduce((n, x) => n + x.amount, 0) <= 0);
+    const todo = apps.filter(app => !all.some(x => x.chatId === chatId && x.app === app && x.kind === "trade"));
     if (!todo.length || !r.trade) return;
     const eq = { type: "and", filters: [{ columnName: "client_id", condition: "eq", value: chatId }] };
     const [history, moves, members] = await Promise.all([readRows(TRADE_HISTORY_TABLE, { max: 200, filter: eq }), readRows(MOVES, { max: 200, filter: eq }), listMembers()]);
     const t = Date.now(), out: Earn[] = [];
     for (const app of todo) {
+      if (history.some(h => String(h.event) === "done" && String(h.campaign) === app && Date.parse(String(h.at)) < t - 60000)) { console.log(`[earn] ${chatId} ${app}: was Done before, not paid again`); continue; }
       const paid = history.filter(h => String(h.event) === "payment_sent" && String(h.campaign) === app).sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at)))[0];
       const payer = paid ? members.find(m => same(m.name, String(paid.by || "")))?.name || "" : "";
       const left = payer ? moves.filter(m => same(String(m.from_member || ""), payer) && Date.parse(String(m.at)) >= Date.parse(String(paid.at))).sort((a, b) => Date.parse(String(a.at)) - Date.parse(String(b.at)))[0] : undefined;
@@ -69,7 +70,7 @@ export function earnDirect(chatId: string, user: string, app: string, who: strin
     console.log(`[earn] ${chatId} ${who} +${r.trade} ${app}`);
   });
 }
-/** The admin put a finished user back: the money of that trade goes back too. */
+/** Only a telecaller's call that the admin reopens: the money of that trade goes back too. */
 export function earnUndo(chatId: string, apps: string[], by: string) {
   if (IS_AISHA) return Promise.resolve();
   return line(async () => {

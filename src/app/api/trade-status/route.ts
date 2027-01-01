@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession , reqHost } from "@/lib/auth";
 import { n8nConfig, upsertByClientId, findByColumn } from "@/lib/n8n";
 import { appsDone, logTradeEvent } from "@/lib/trade-history";
-import { earnDone, earnUndo } from "@/lib/earn";
+import { earnDone } from "@/lib/earn";
 import { IS_AISHA } from "@/lib/brand";
 import { waitUntil } from "@vercel/functions";
 import { TRADE_APPS_ON, accountsIn, normApp, parseTrades, tradesJson, overall, withAccounts, type TradeMap } from "@/lib/trade-apps";
@@ -50,7 +50,9 @@ export async function POST(req: Request) {
         const o = overall(m, app || campaign);
         finalStatus = o.status; campaign = o.campaign;
       } else if (status === "") {
-        if (app) m[app] = "pending"; else for (const k of Object.keys(m)) m[k] = "pending";
+        // 1 Jan 2027, the admin: back in Activate opens only what is still open. An app whose trade is Done stays Done, whoever brings him back.
+        if (app) m[app] = "pending"; else if (IS_AISHA) for (const k of Object.keys(m)) m[k] = "pending";
+        else { m = withAccounts(m, row.completed_tasks, await appsDone(chatId)); for (const k of Object.keys(m)) if (m[k] !== "done") m[k] = "pending"; }
       }
       trades = m;
       extra.trade_apps = tradesJson(m);
@@ -61,12 +63,11 @@ export async function POST(req: Request) {
     await upsertByClientId(cfg.tables.clients, chatId, now);
     // 27 Nov 2026: history row is written after the response (the app waited for it).
     waitUntil(logTradeEvent(chatId, String(row.first_name || ""), status || "back_to_tq", status ? (app || campaign) : app, by, at || new Date().toISOString(), now));
-    // v6.8 (Aarohi): the agent's pay for each app that became Done now; put back = taken back.
+    // v6.8 (Aarohi): the agent's pay for each app that became Done now. 1 Jan 2027: nothing is ever taken back, and one user pays once per app.
     if (!IS_AISHA && trades) {
-      const name = String(row.first_name || ""), done = Object.keys(trades).filter(k => trades![k] === "done" && before[k] !== "done"), back = Object.keys(before).filter(k => before[k] === "done" && trades![k] !== "done");
+      const name = String(row.first_name || ""), done = Object.keys(trades).filter(k => trades![k] === "done" && before[k] !== "done");
       const apps = done.length ? done : status === "done" && !Object.keys(before).length ? [campaign || "others"] : [];
       if (status === "done" && isMember) waitUntil(earnDone(chatId, name, apps, session.name).catch(() => undefined));
-      if (status === "" && back.length) waitUntil(earnUndo(chatId, back, session.name || "Admin").catch(() => undefined));
     }
     console.log(`[trade-status] ${chatId} -> "${status}"${app ? " app=" + app : ""} final="${finalStatus}" by "${by}" ${Date.now() - t0} ms`);
     return NextResponse.json({ ok: true, chatId, status: finalStatus, at, by: finalStatus || status ? by : "", campaign, ...(trades ? { trades } : {}) }, { headers: privateJsonHeaders });

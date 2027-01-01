@@ -1,0 +1,26 @@
+process.env.N8N_BASE_URL="http://fake"; process.env.N8N_API_KEY="k"; process.env.N8N_CLIENT_PROGRESS_TABLE_ID="clients"; process.env.N8N_TELEGRAM_IMAGE_PROXY_SECRET="zz";
+import assert from "node:assert/strict"; import Module from "node:module";
+const T: Record<string, any[]> = {}; const E = "HM8cLFtJ4PcDx3aH", H = "xxKDoB65wPW6JiEM";
+(globalThis as any).fetch = async (u: any, o: any = {}) => {
+  const url = new URL(String(u)), m = /data-tables\/([^/]+)\/rows(\/upsert)?/.exec(url.pathname), J = (x: any) => new Response(JSON.stringify(x), { status: 200 }); if (!m) return J({ ok: true });
+  const t = (T[m[1]] ||= []), one = (r: any, x: any) => x.condition === "eq" ? String(r[x.columnName] ?? "") === String(x.value) : x.condition === "isNotEmpty" ? !!r[x.columnName] : String(r[x.columnName] || "") >= String(x.value), test = (r: any, f: any): boolean => !f || (f.type === "or" ? f.filters.some((x: any) => one(r, x)) : f.filters.every((x: any) => one(r, x)));
+  if (o.method === "POST") { const b = JSON.parse(o.body); if (m[2]) { const h = t.find(r => test(r, b.filter)); if (h) Object.assign(h, b.data); else t.push({ id: t.length + 1, ...b.data }); } else t.push(...b.data.map((x: any) => ({ id: t.length + 1, ...x }))); return J({}); }
+  const f = url.searchParams.get("filter"); return J({ data: t.filter(r => test(r, f && JSON.parse(f))) });
+};
+let who = "Abhay Thakur"; const L = Module as any, old = L._load; L._load = function (n: string, p: any, x: any) { const r = old.call(this, n, p, x); if (/lib\/training$/.test(n)) return { ...r, training: async () => null }; return /lib\/auth/.test(n) ? { ...r, getSession: async () => ({ role: who === "Ashu" ? "master" : "member", name: who }) } : r; };
+(async () => {
+  const real = Date.now; let now = real(); Date.now = () => now;
+  T["q53thl9awsWn2Z9A"] = ["Abhay Thakur", "Ansh", "Rahul"].map((n, i) => ({ id: i, name: n })); T["IgtiCjriWFvu4FWc"] = []; T[E] = []; T[H] = []; T.clients = [{ client_id: "1", first_name: "Shaurya", bonus_status: "step2", trade_status: "", assigned_to: "Abhay Thakur", completed_tasks: '["task_1_angel_one","task_2_choice_finx"]', trade_apps: '{"choice":"pending","angel":"pending"}' }];
+  const R = await import("@/app/api/trade-status/route"), c = T.clients[0];
+  const press = async (n: string, status: string, app = "") => { who = n; const r: any = await R.POST(new Request("http://x/api/trade-status", { method: "POST", body: JSON.stringify({ chatId: "1", status, by: n, app }) })); await new Promise(z => setTimeout(z, 60)); return r.status; };
+  const sum = () => { const o: any = {}; for (const r of T[E]) o[r.member] = (o[r.member] || 0) + r.amount; return o; };
+  await press("Abhay Thakur", "done", "angel"); assert.deepEqual(sum(), { "Abhay Thakur": 25 }); assert.equal(c.trade_apps, '{"choice":"pending","angel":"done"}');
+  await press("Ansh", "not_interested"); await press("Ansh", ""); assert.equal(c.trade_apps, '{"choice":"pending","angel":"done"}', "Angel stays Done"); assert.equal(c.trade_status, ""); assert.deepEqual(sum(), { "Abhay Thakur": 25 }, "nothing is cut");
+  await press("Ansh", "done", "angel"); assert.deepEqual(sum(), { "Abhay Thakur": 25 }, "Angel again: nobody is paid");
+  await press("Ansh", "done", "choice"); assert.equal(c.trade_status, "done"); assert.deepEqual(sum(), { "Abhay Thakur": 25, Ansh: 25 }, "Choice belongs to Ansh");
+  assert.equal(await press("Abhay Thakur", ""), 403, "both Done: only the admin"); await press("Ashu", "", "angel"); assert.equal(c.trade_apps, '{"choice":"done","angel":"pending"}'); await press("Abhay Thakur", "done", "angel"); await press("Ashu", ""); await press("Ansh", "done", "choice"); assert.deepEqual(sum(), { "Abhay Thakur": 25, Ansh: 25 }); assert.ok(T[E].every(r => r.amount > 0));
+  // Done before the accounts of the earnings began: not paid now
+  T.clients.push({ ...c, client_id: "2", trade_status: "", trade_apps: '{"choice":"pending"}', completed_tasks: '["task_2_choice_finx"]' }); T[H].push({ client_id: "2", event: "done", campaign: "choice", by: "Rahul", at: "2026-12-10T05:00:00.000Z" });
+  who = "Ansh"; await R.POST(new Request("http://x/", { method: "POST", body: JSON.stringify({ chatId: "2", status: "done", by: "Ansh", app: "choice" }) })); await new Promise(z => setTimeout(z, 60)); assert.deepEqual(sum(), { "Abhay Thakur": 25, Ansh: 25 });
+  console.log("PAY ONCE OK"); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
