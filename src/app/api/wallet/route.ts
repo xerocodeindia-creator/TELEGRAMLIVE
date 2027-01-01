@@ -19,9 +19,9 @@ export async function GET(req: Request) {
   await loadPayMonths();
   const q = new URL(req.url).searchParams;
   if (q.get("range")) {
-    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), [w, x] = await Promise.all([walletOf(name), walletIn(name, r)]); return NextResponse.json({ name, ...w, pm: payButtons(), from: r.from, to: r.to, p: x.p, days: x.days, apps: x.apps, adds: x.list.filter(m => m.kind === "add").slice(0, 100), moves: x.list.slice(0, 300) }, { headers: privateJsonHeaders }); }
+    try { const r = rangeFor(q.get("range")!, q.get("from") || "", q.get("to") || ""), [w, x] = await Promise.all([walletOf(name), walletIn(name, r)]); return NextResponse.json({ name, ...w, pm: payButtons(), from: r.from, to: r.to, p: x.p, days: x.days, apps: x.apps, adds: x.list.filter(m => m.kind === "add").slice(0, 100), moves: x.list.slice(0, 2000) }, { headers: privateJsonHeaders }); }
     catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
   }
-  try { const [w, m, rates] = await Promise.all([walletOf(name), moves(name), payRates()]); return NextResponse.json({ name, ...w, rates, moves: m }, { headers: privateJsonHeaders }); }
+  try { const [w, m, rates] = await Promise.all([walletOf(name), moves(name, 1000), payRates()]); return NextResponse.json({ name, ...w, rates, moves: m }, { headers: privateJsonHeaders }); }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }
