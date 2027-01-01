@@ -43,6 +43,15 @@ async function photo(fileId: string): Promise<Buffer> {
   if (!r.ok || !String(r.headers.get("content-type")).startsWith("image/")) throw new Error("photo " + r.status);
   return Buffer.from(await r.arrayBuffer());
 }
+/** One photo read with other rules (account screenshots). Read a second time, twice as big, when the first try says nothing. */
+export async function readShot<T>(fileId: string, rules: (text: string) => T, enough: (x: T) => boolean): Promise<T> {
+  const img = await photo(fileId);
+  return slot(async () => {
+    const a = rules(await text(img)); if (enough(a)) return a;
+    const big = await run("convert", ["-", "-colorspace", "Gray", "-resize", "200%", "-depth", "8", "png:-"], img).catch(() => null);
+    return big ? rules(await text(big)) : a;
+  });
+}
 async function screenOf(id: number, fileId: string): Promise<Screen | null> {
   const m = shots(), had = m.get(id); if (had) return had;
   for (let i = 0; i < 2; i++) try {
