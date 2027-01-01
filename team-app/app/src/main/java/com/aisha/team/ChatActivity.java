@@ -415,9 +415,11 @@ public class ChatActivity extends Activity {
         try {
             JSONObject body = new JSONObject().put("chatId", chatId).put("status", status).put("by", Api.memberName(this));
             if (!app.isEmpty()) body.put("app", app);
+            final AlertDialog wait = BuildConfig.IS_AAROHI && status.equals("done") && Api.isMember(this) && (app.equals("angel") || app.equals("choice")) ? new AlertDialog.Builder(this).setMessage("Checking the " + Ui.appName(app) + " screenshot\u2026").setCancelable(false).show() : null;
             Api.post(this, "/api/trade-status", body, new Api.Done<JSONObject>() {
+                private void end() { actions.setAlpha(1f); if (wait != null && !isFinishing() && wait.isShowing()) wait.dismiss(); }
                 public void ok(JSONObject j) {
-                    actions.setAlpha(1f);
+                    end();
                     // The server decides the overall status: Done in one app keeps the user open if another app is still pending.
                     String fin = j.has("status") ? j.optString("status") : status;
                     tradeStatus = fin; tradeBy = j.optString("by"); tradeAt = Ui.parse(j.optString("at"));
@@ -432,12 +434,42 @@ public class ChatActivity extends Activity {
                     if (fin.equals("done") && Api.isMember(ChatActivity.this)) finish(); // Done chats are locked for members
                 }
                 public void fail(Exception e) {
-                    actions.setAlpha(1f);
+                    end();
                     if (e instanceof Api.Unauthorized) { startActivity(new Intent(ChatActivity.this, LoginActivity.class)); finish(); return; }
+                    if (e instanceof Api.Blocked) { if (!isFinishing()) blocked(((Api.Blocked) e).b); return; }
                     Toast.makeText(ChatActivity.this, Ui.t("Not saved: ", "Save nahi hua: ") + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         } catch (Exception ignored) { actions.setAlpha(1f); }
+    }
+
+    /** v8.9: the trade is not right yet: what is wrong, the steps, and the admin for everything that stays unclear. */
+    private void blocked(JSONObject b) {
+        final String app = b.optString("app"), other = b.optString("other"), why = b.optString("why");
+        int p = Ui.dp(this, 20); LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(p, Ui.dp(this, 18), p, Ui.dp(this, 4));
+        box.addView(Ui.text(this, b.optString("title"), 19, 0xFFFF8A8A, true));
+        TextView w = Ui.text(this, why, 15, Ui.TEXT, false); w.setPadding(0, Ui.dp(this, 8), 0, 0); box.addView(w);
+        TextView h = Ui.text(this, "How to complete it", 14, Ui.MUTED, true); h.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 2)); box.addView(h);
+        org.json.JSONArray st = b.optJSONArray("steps");
+        for (int i = 0; st != null && i < st.length(); i++) {
+            LinearLayout r = new LinearLayout(this); r.setPadding(0, Ui.dp(this, 8), 0, 0);
+            TextView n = Ui.text(this, String.valueOf(i + 1), 13, 0xFFFFFFFF, true); n.setGravity(android.view.Gravity.CENTER); n.setBackground(Ui.round(Ui.GREEN, Ui.dp(this, 12)));
+            r.addView(n, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+            TextView t = Ui.text(this, st.optString(i), 15, Ui.TEXT, false); t.setPadding(Ui.dp(this, 10), Ui.dp(this, 1), 0, 0); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1)); box.addView(r);
+        }
+        TextView c = Ui.text(this, "If you are confused, ask admin.", 14, Ui.MUTED, true); c.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 4)); box.addView(c);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this); sv.addView(box);
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setView(sv).setPositiveButton("OK", null).setNegativeButton("Ask admin", (x, y) -> askAdmin(app, why));
+        if (!other.isEmpty()) d.setNeutralButton("Done in " + Ui.appName(other), (x, y) -> saveStatus("done", other));
+        d.show();
+    }
+    private void askAdmin(String app, String why) {
+        try {
+            Api.post(this, "/api/trade-ask", new JSONObject().put("chatId", chatId).put("app", app).put("why", why), new Api.Done<JSONObject>() {
+                public void ok(JSONObject j) { Toast.makeText(ChatActivity.this, j.optBoolean("sent") ? "The admin has been told \u2713" : "You have already asked. The admin will look at it", Toast.LENGTH_LONG).show(); }
+                public void fail(Exception e) { Toast.makeText(ChatActivity.this, "Not sent: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            });
+        } catch (Exception ignored) { }
     }
 
     private void load() {

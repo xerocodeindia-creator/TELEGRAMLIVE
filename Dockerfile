@@ -17,6 +17,8 @@ RUN npm run build
 FROM node:20-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# v8.9 (1 Jan 2027): reads trade screenshots on the server itself (src/lib/done-check.ts).
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-eng imagemagick imagemagick-jpeg && convert -size 300x200 xc:white jpg:/tmp/a.jpg && convert - -colorspace Gray -resize 200% -depth 8 png:- < /tmp/a.jpg | tesseract - - -l eng --psm 11 > /dev/null && rm /tmp/a.jpg
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static

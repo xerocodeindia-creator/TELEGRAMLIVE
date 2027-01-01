@@ -71,7 +71,8 @@ android {
             // v8.6 (versionCode 51, 1 Jan 2027): new profile (today first, own pages), Customize at every date choice, hidden earnings on one ID, no moving backgrounds, Trade / Telecaller login with numbers and calls for telecallers.
             // v8.7 (versionCode 52, 1 Jan 2027): alarm minutes for everybody or one agent, leave with a time to be back, Accept on the notification, Auto transfer with its record, wallet without a limit; the same six dates (Today … Last month, Custom) over the page and over the leaderboard, always in step.
             // v8.8 (versionCode 53, 1 Jan 2027): the admin changes his own password, last card of Team IDs.
-            versionCode 53; versionName "8.8"
+            // v8.9 (versionCode 54, 1 Jan 2027): Done in Angel / Choice only with a finished order of that app; the steps to complete it, Ask admin.
+            versionCode 54; versionName "8.9"
             buildConfigField "String", "BASE_URL", '"https://dash.thetask.tech"'
             buildConfigField "String", "BOT_NAME", '"XeroCode"'
             buildConfigField "String", "APP_TITLE", '"ASHISH TEAM"'

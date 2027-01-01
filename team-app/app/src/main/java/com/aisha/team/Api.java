@@ -46,6 +46,8 @@ public final class Api {
     static volatile String revenueToken = "";
     public static class Unauthorized extends Exception { }
     public static class Locked extends Exception { Locked(String m) { super(m); } }
+    /** v8.9: Done was stopped; what is wrong and the steps to put it right. */
+    public static class Blocked extends Exception { final JSONObject b; Blocked(String m, JSONObject b) { super(m); this.b = b; } }
     public interface Done<T> { void ok(T value); void fail(Exception e); }
 
     private static SharedPreferences prefs(Context c) { return c.getApplicationContext().getSharedPreferences("aisha_team", Context.MODE_PRIVATE); }
@@ -204,6 +206,7 @@ public final class Api {
         // v2.7 (24 Dec 2026): an expired admin login used to come back as 403 "Admin only" — treat it as logged out, go to login.
         if (code == 403 && "Admin only".equals(json.optString("error"))) { clearSession(c); throw new Unauthorized(); }
         if (code == 423) throw new Locked(json.optString("error", "Locked"));
+        if (code == 409 && json.optJSONObject("block") != null) throw new Blocked(json.optString("error"), json.optJSONObject("block"));
         if (code >= 400) {
             String msg = english(json.optString("error", "Server error " + code));
             String detail = json.optString("detail", "");

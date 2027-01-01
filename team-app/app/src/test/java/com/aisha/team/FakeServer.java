@@ -22,6 +22,7 @@ import java.util.Map;
 
 /** Stand-in for the Aisha dashboard server, with the same routes and JSON shapes as production. */
 class FakeServer {
+    volatile JSONObject block; final java.util.List<JSONObject> askedAdmin = java.util.Collections.synchronizedList(new java.util.ArrayList<>()); // v8.9
     volatile JSONObject update; volatile byte[] updateFile = new byte[0]; volatile String revPin = "246810"; // v6.5
     static final String PASSWORD = "test-pass";
     static final String TOKEN = "tok123";
@@ -394,9 +395,11 @@ class FakeServer {
                     JSONObject tm = trades.computeIfAbsent(b.getString("chatId"), k -> new JSONObject()); tm.put(b.optString("template"), "payment_sent");
                     return send(200, new JSONObject().put("trades", tm).put("ok", true).put("status", "payment_sent").put("at", iso(now)).put("by", b.optString("by")).put("campaign", b.optString("template")).put("textSent", true));
                 }
+                case "/api/trade-ask": { askedAdmin.add(new JSONObject(body)); return send(200, new JSONObject().put("ok", true).put("sent", askedAdmin.size() == 1)); }
                 case "/api/trade-status": {
                     JSONObject b = new JSONObject(body);
                     statusCalls.add(b);
+                    if (block != null && b.optString("app").equals(block.optString("app"))) return send(409, new JSONObject().put("error", block.optString("title")).put("block", block));
                     String id = b.getString("chatId"), st = b.getString("status"), app = b.optString("app");
                     JSONObject res = new JSONObject().put("ok", true);
                     if (!app.isEmpty() && st.equals("done")) {

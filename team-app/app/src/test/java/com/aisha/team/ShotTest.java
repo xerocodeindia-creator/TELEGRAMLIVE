@@ -835,6 +835,26 @@ public class ShotTest {
         } finally { SetupActivity.skip = true; }
     }
 
+    /** v8.9: Done is stopped with the reason, the steps, Ask admin and the button of the right app. */
+    @Test public void doneStopped() throws Exception {
+        if (!BuildConfig.IS_AAROHI) return;
+        Context ctx = org.robolectric.RuntimeEnvironment.getApplication(); FakeServer server = new FakeServer(); member(server, ctx);
+        String out = System.getenv("SHOT_DIR");
+        try {
+            Intent in = new Intent(ctx, ChatActivity.class).putExtra("id", "7581773680").putExtra("name", "Sofiya").putExtra("phone", "+919000000000").putExtra("apps", "Choice, Angel").putExtra("tradeStatus", "");
+            org.robolectric.android.controller.ActivityController<ChatActivity> c = Robolectric.buildActivity(ChatActivity.class, in).setup(); View root = c.get().getWindow().getDecorView(); idle(3);
+            server.block = new JSONObject("{\"code\":\"pending\",\"app\":\"angel\",\"other\":\"\",\"title\":\"Angel trade is not complete\",\"why\":\"The screenshot shows 0/2. The first number is 0, so nothing was bought yet (photo of 31 Dec, 12:52 pm).\",\"steps\":[\"Client opens Angel One > Orders > Pending.\",\"Tap CONVERT TO MARKET on the order, then tap CONFIRM.\",\"Open the Executed tab. It must show 1/1, 2/2 or 1/2. The first number must not be 0.\",\"Get a new screenshot of that page in this chat, then press Done again.\"]}");
+            press(root, 1); AlertDialog d = dialog(); View v = d.getWindow().getDecorView();
+            assertNotNull(find(v, "Angel trade is not complete")); assertNotNull(find(v, "Tap CONVERT TO MARKET")); assertNotNull(find(v, "If you are confused, ask admin")); assertEquals(1, server.statusCalls.size());
+            if (out != null) v0(v, 1080, 1700, out + "/v89_pending.png");
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick(); idle(3); assertEquals("angel", server.askedAdmin.get(0).getString("app")); assertTrue(server.askedAdmin.get(0).getString("why").contains("0/2"));
+            server.block = new JSONObject("{\"code\":\"wrong_app\",\"app\":\"angel\",\"other\":\"choice\",\"title\":\"This trade is in Choice, not Angel\",\"why\":\"You did the trade in Choice, but you are pressing Done in Angel (photo of 1 Jan, 12:13 pm).\",\"steps\":[\"Press Done and choose Choice.\",\"Angel can be Done only after a separate trade in Angel.\",\"If the Angel trade is also done, get its screenshot in this chat, then press Done in Angel.\"]}");
+            press(root, 1); d = dialog(); v = d.getWindow().getDecorView(); if (out != null) v0(v, 1080, 1500, out + "/v89_wrong.png");
+            Button b = d.getButton(AlertDialog.BUTTON_NEUTRAL); assertEquals("Done in Choice", b.getText().toString()); b.performClick(); idle(3); assertEquals("choice", server.statusCalls.get(server.statusCalls.size() - 1).getString("app"));
+        } finally { server.stop(); }
+    }
+    private static void press(View root, int app) throws Exception { find(root, "\u2705 Done").performClick(); idle(1); dialog().getListView().performItemClick(null, app, 0); idle(1); dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick(); idle(3); }
+
     private static void v0(View v, int w, int h, String f) throws Exception {
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h);
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));

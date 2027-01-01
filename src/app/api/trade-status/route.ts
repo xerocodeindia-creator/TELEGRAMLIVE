@@ -5,6 +5,7 @@ import { n8nConfig, upsertByClientId, findByColumn } from "@/lib/n8n";
 import { appsDone, logTradeEvent } from "@/lib/trade-history";
 import { earnDone } from "@/lib/earn";
 import { IS_AISHA } from "@/lib/brand";
+import { CHECKED, askedBy, checkDone } from "@/lib/done-check";
 import { waitUntil } from "@vercel/functions";
 import { TRADE_APPS_ON, accountsIn, normApp, parseTrades, tradesJson, overall, withAccounts, type TradeMap } from "@/lib/trade-apps";
 
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const chatId = String(body.chatId || "").trim();
   const status = String(body.status ?? "").trim();
-  const by = String(body.by || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  let by = String(body.by || "").replace(/\s+/g, " ").trim().slice(0, 40);
   if (!/^\d{1,24}$/.test(chatId)) return jsonError("Invalid Telegram chat ID");
   if (!ALLOWED.has(status)) return jsonError("Invalid status");
   const cfg = n8nConfig();
@@ -40,6 +41,17 @@ export async function POST(req: Request) {
     // Done for one app while another app is still open keeps the user open (overall status from trade_apps).
     let finalStatus = status, campaign = status ? String(row.trade_campaign || "") : "", trades: TradeMap | null = null, before: TradeMap = {};
     const app = TRADE_APPS_ON ? normApp(body.app) : "";
+    // v8.9 (1 Jan 2027, the admin): Done in Angel or Choice only with a finished order of that same app in the chat. The admin himself is never stopped.
+    let asker = "";
+    if (!IS_AISHA && status === "done") {
+      if (isMember && !app) return jsonError("Choose the app of the trade");
+      if (isMember && CHECKED.includes(app) && parseTrades(row.trade_apps)[app] !== "done") {
+        const block = await checkDone(chatId, app);
+        if (block) return NextResponse.json({ error: `${block.title}. ${block.why}`, block }, { status: 409, headers: privateJsonHeaders });
+      }
+      if (app) asker = await askedBy(chatId, app).catch(() => "");
+      if (asker && !isMember) by = asker; else asker = "";
+    }
     if (TRADE_APPS_ON) {
       let m = parseTrades(row.trade_apps);
       // v8.3 (31 Dec 2026): an account in the other app (Choice / Angel) without a tag: it is still open, the user stays in Activate.
@@ -67,7 +79,7 @@ export async function POST(req: Request) {
     if (!IS_AISHA && trades) {
       const name = String(row.first_name || ""), done = Object.keys(trades).filter(k => trades![k] === "done" && before[k] !== "done");
       const apps = done.length ? done : status === "done" && !Object.keys(before).length ? [campaign || "others"] : [];
-      if (status === "done" && isMember) waitUntil(earnDone(chatId, name, apps, session.name).catch(() => undefined));
+      if (status === "done" && (isMember || asker)) waitUntil(earnDone(chatId, name, apps, asker || session.name).catch(() => undefined));
     }
     console.log(`[trade-status] ${chatId} -> "${status}"${app ? " app=" + app : ""} final="${finalStatus}" by "${by}" ${Date.now() - t0} ms`);
     return NextResponse.json({ ok: true, chatId, status: finalStatus, at, by: finalStatus || status ? by : "", campaign, ...(trades ? { trades } : {}) }, { headers: privateJsonHeaders });
