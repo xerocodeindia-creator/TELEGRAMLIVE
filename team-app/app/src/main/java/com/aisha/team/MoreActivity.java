@@ -498,15 +498,36 @@ public class MoreActivity extends Activity {
             Api.post(this, "/api/admin/wallet?" + dates(), body("rates", r), answer(x -> { toast("Rates save ✓"); showWallets(x); }));
         }).show();
     }
+    private int walletNow; // the balance on the report screen
+    /** v9.0: an amount the admin added is corrected; the balance follows. 0 = it was never given. */
+    private void editAdded(JSONObject o) {
+        String name = getIntent().getStringExtra("name"); int old = o.optInt("amount");
+        LinearLayout b = box(); b.addView(Ui.text(this, "Added on " + Ui.at("d MMM, h:mm a", o.optLong("t")) + ": " + rs(old), 14, Glass.INK2, false)); EditText e = number(b, "Correct amount ₹", String.valueOf(old)); e.setContentDescription("Correct amount"); e.setSelection(e.getText().length());
+        TextView after = Ui.text(this, "Wallet balance now " + rs(walletNow), 14, 0xFF5BE3A8, true); after.setContentDescription("After"); after.setPadding(0, dp(10), 0, 0); b.addView(after);
+        TextView hint = Ui.text(this, "Write 0 if this money was never given.", 12, Glass.INK2, false); hint.setPadding(0, dp(6), 0, 0); b.addView(hint);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int x, int y, int z) { } public void onTextChanged(CharSequence s, int x, int y, int z) { }
+            public void afterTextChanged(android.text.Editable s) { int d = value(e) - old; after.setText(s.toString().trim().isEmpty() ? "" : d == 0 ? "Wallet balance now " + rs(walletNow) : rs(walletNow) + (d > 0 ? "  +  " : "  −  ") + rs(Math.abs(d)) + "  =  " + rs(walletNow + d) + " new balance"); }
+        });
+        new AlertDialog.Builder(this).setTitle("Edit this amount").setView(b).setNegativeButton("Cancel", null).setPositiveButton("Done", (d, w) -> {
+            if (e.getText().toString().trim().isEmpty()) { toast("Enter the amount"); return; } int n = value(e); if (n == old) { toast("Nothing changed"); return; }
+            Api.post(this, "/api/admin/wallet", body("name", name, "edit", o.optLong("t"), "was", old, "amount", n), answer(x -> { toast("Wallet balance " + rs(x.optInt("balance")) + " ✓"); reload(); }));
+        }).show();
+    }
     private void moves(LinearLayout to, JSONArray m) {
         for (int i = 0; m != null && i < m.length(); i++) {
             JSONObject o = m.optJSONObject(i); int n = o.optInt("amount"); boolean pay = o.optString("kind").equals("pay");
             LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(9), 0, dp(9));
             LinearLayout t = new LinearLayout(this); t.setOrientation(LinearLayout.VERTICAL);
             TextView a = Ui.text(this, pay ? (o.optString("user").isEmpty() ? "#" + o.optString("chatId") : o.optString("user")) + "  ·  " + Ui.appName(o.optString("app")) : o.optString("kind").equals("fix") ? "Balance corrected" : "Added by admin", 14, Glass.INK, true); a.setSingleLine(true); a.setEllipsize(android.text.TextUtils.TruncateAt.END); t.addView(a);
-            t.addView(Ui.text(this, Ui.at("d MMM, h:mm a", o.optLong("t")), 12, Glass.INK2, false));
+            java.util.regex.Matcher was = java.util.regex.Pattern.compile("Edited, was (₹\\d+)$").matcher(o.optString("note"));
+            t.addView(Ui.text(this, Ui.at("d MMM, h:mm a", o.optLong("t")) + (was.find() ? "  ·  edited, was " + was.group(1) : ""), 12, Glass.INK2, false));
             r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-            r.addView(Ui.text(this, (n > 0 ? "+" : "") + rs(n), 17, n > 0 ? 0xFF5BE3A8 : 0xFFFF9DBB, true));
+            r.addView(Ui.text(this, (n > 0 ? "+" : "") + rs(n), 17, n > 0 ? 0xFF5BE3A8 : n == 0 ? Glass.INK2 : 0xFFFF9DBB, true));
+            if (mode.equals("walletof") && o.optString("kind").equals("add") && Api.isMaster(this)) { // v9.0
+                TextView ed = Ui.text(this, "Edit", 13, 0xFFFFFFFF, true); ed.setGravity(Gravity.CENTER); ed.setPadding(dp(15), 0, dp(15), 0); ed.setBackground(Ui.round(Glass.ACCENT, dp(13))); ed.setContentDescription("Edit " + rs(n) + " " + Ui.at("d MMM", o.optLong("t")));
+                LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-2, dp(38)); el.leftMargin = dp(11); ed.setOnClickListener(v -> editAdded(o)); r.addView(ed, el);
+            }
             to.addView(r);
             if (i < m.length() - 1) { View l = new View(this); l.setBackgroundColor(Skin.c(Glass.LINE)); to.addView(l, new LinearLayout.LayoutParams(-1, dp(1))); }
         }
@@ -557,12 +578,13 @@ public class MoreActivity extends Activity {
     }
     private void showWalletOf(JSONObject j) {
         list.removeAllViews(); String name = j.optString("name"); JSONObject p = j.optJSONObject("p"); if (p == null) p = new JSONObject(); JSONArray days = j.optJSONArray("days"), apps = j.optJSONArray("apps");
-        sub("Wallet balance now " + rs(j.optInt("balance"))); periods();
+        walletNow = j.optInt("balance"); sub("Wallet balance now " + rs(walletNow)); periods();
         total("Spent, " + when(), rs(p.optInt("spent")), "Given " + rs(p.optInt("given")), num(p.optInt("n")) + (p.optInt("n") == 1 ? " payment" : " payments"), () -> Glass.download(this, dates() + "&kind=wallet&member=" + Api.enc(name), name + " wallet, " + when()));
         LinearLayout c = card(); cells(c, Glass.INK2, false, "Date", "Given", "Payments", "Spent");
         for (int i = 0; days != null && i < days.length(); i++) { JSONObject d = days.optJSONObject(i); cells(c, Glass.INK, false, Glass.span(d.optString("day"), d.optString("day")), rs(d.optInt("given")), num(d.optInt("n")), rs(d.optInt("spent"))); }
         cells(c, 0xFF5BE3A8, true, "Total", rs(p.optInt("given")), num(p.optInt("n")), rs(p.optInt("spent")));
         if (apps != null && apps.length() > 0) { head("By app"); c = card(); for (int i = 0; i < apps.length(); i++) { JSONObject d = apps.optJSONObject(i); cells(c, Glass.INK, false, Ui.appName(d.optString("app")), num(d.optInt("n")) + (d.optInt("n") == 1 ? " payment" : " payments"), rs(d.optInt("rs"))); } }
+        JSONArray adds = j.optJSONArray("adds"); if (adds != null && adds.length() > 0 && Api.isMaster(this)) { head("Money you added"); moves(card(), adds); }
         head("Every payment"); moves(card(), j.optJSONArray("moves"));
     }
     /** 94 trades × ₹25 = ₹2,350, one line per amount. */

@@ -1,0 +1,15 @@
+import crypto from "node:crypto";const B="http://127.0.0.1:3055",ok=(n,x)=>{console.log((x?"ok   ":"FAIL ")+n);if(!x)process.exitCode=1};
+const tok=(role,name)=>{const p=Buffer.from(JSON.stringify({exp:Date.now()+9e6,n:"x",role,name})).toString("base64url");return p+"."+crypto.createHmac("sha256","s").update(p).digest("base64url")};
+const A=tok("master","Admin"),R=tok("member","Rahul");
+const q=async(w,u,b)=>{const r=await fetch(B+u,{method:b?"POST":"GET",body:b&&JSON.stringify(b),headers:{"Content-Type":"application/json",Cookie:"aarohi_admin_session="+w}});return{s:r.status,...(await r.json().catch(()=>({})))}};
+const W="/api/admin/wallet",own=()=>q(A,"/api/wallet?name=Rahul&range=today"),T=async t=>(await(await fetch("http://127.0.0.1:7001/api/v1/data-tables/"+t+"/rows")).json()).data;
+const b0=(await own()).balance;await q(A,W,{name:"Rahul",amount:2000,kind:"add"});await new Promise(r=>setTimeout(r,30));await q(A,"/api/payouts",{id:crypto.randomUUID(),name:"Rahul",kind:"funds",amount:200,note:""});await q(A,W,{name:"Rahul",amount:-50,kind:"fix"});
+let j=await own();ok("two entries listed, no correction",j.adds.length===2&&j.balance===b0+2150);const big=j.adds.find(x=>x.amount===2000),sm=j.adds.find(x=>x.amount===200),n=(await T("x5sonr3FeS2PLhLO")).length;
+const ed=(x,amount,was=x.amount)=>({name:"Rahul",edit:x.t,was,amount});
+ok("agent cannot",(await q(R,W,ed(big,9000))).s===403);for(const v of ["",null,-5,"x",200000])ok("wrong "+v,(await q(A,W,ed(big,v))).s===400);
+j=await q(A,W,ed(big,1610));ok("2000 -> 1610",j.ok&&j.balance===b0+1760);ok("old screen is refused",(await q(A,W,ed(big,5))).s===409);ok("unknown entry",(await q(A,W,{name:"Rahul",edit:5,was:1,amount:2})).s===409);
+j=await q(A,W,ed(big,1700,1610));ok("again, up",j.balance===b0+1850);j=await own();ok("first amount is remembered",j.adds.find(x=>x.t===big.t).note==="Edited, was ₹2000"&&j.adds.find(x=>x.t===big.t).amount===1700);
+j=await q(A,W,ed(sm,350));ok("funds 200 -> 350",j.balance===b0+2000);ok("payment record too",(await q(A,"/api/payouts?name=Rahul")).month.funds===350);ok("note kept",(await own()).adds.find(x=>x.t===sm.t).note==="Funds sent by the admin · Edited, was ₹200");
+const t=await T("x5sonr3FeS2PLhLO");ok("no new row in the table",t.length===n);ok("table = screen",t.filter(x=>x.member==="Rahul").reduce((a,x)=>a+x.amount,0)===(await own()).balance);
+j=await q(A,W,ed(sm,0,350));ok("0 = never given",j.balance===b0+1650&&(await q(A,"/api/payouts?name=Rahul")).month.funds===0);ok("day sum follows",(await own()).p.given>=1650);
+ok("agent sees it",(await q(R,"/api/wallet")).balance===b0+1650);

@@ -101,6 +101,19 @@ export async function upsertByClientId(tableId: string, clientId: string, data: 
   try { return JSON.parse(text); } catch { return {}; }
 }
 
+/** Writes over the one row these columns point to. The caller has read it before, so this never adds a row. */
+export async function overwriteRow(tableId: string, where: Record<string, string>, data: Row) {
+  const { baseUrl, apiKey } = n8nConfig();
+  const response = await fetch(new URL(`/api/v1/data-tables/${encodeURIComponent(tableId)}/rows/upsert`, baseUrl), {
+    method: "POST",
+    headers: { "X-N8N-API-KEY": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ filter: { type: "and", filters: Object.entries(where).map(([columnName, value]) => ({ columnName, condition: "eq", value })) }, data, returnData: true }),
+    cache: "no-store",
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`n8n returned ${response.status}: ${text.slice(0, 200)}`);
+}
+
 /** Sends a plain-text Telegram message through the n8n proxy (uses the live bot credential). */
 export async function sendTelegram(chatId: string, text: string) {
   const { baseUrl, proxySecret } = n8nConfig();

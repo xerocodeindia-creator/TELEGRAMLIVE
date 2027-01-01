@@ -3,7 +3,7 @@ import { IS_AISHA } from "@/lib/brand";
 import type { Range } from "@/lib/admin-data";
 import { earnedIn } from "@/lib/earn";
 import { loadPayMonths, payMonth, payNow, type PayMonth } from "@/lib/pay-month";
-import { addMoney } from "@/lib/wallet";
+import { addMoney, editAdd, type Edit } from "@/lib/wallet";
 
 // ASHISH TEAM v8.4 (31 Dec 2026): what the admin sent to an agent on his UPI ID or bank account, with the screenshot.
 // "funds" = money for the users: it is added to his wallet at once. "advance" = his own money: his total earning stays as it is, the advance
@@ -83,6 +83,16 @@ export function dropPayout(id: string, by: string): Promise<Payout | null> {
     }
     all.splice(all.indexOf(p), 1);
     return p;
+  });
+}
+/** v9.0: an amount the admin added to a wallet is corrected. When it came from a payment record (funds), that record gets the same amount. */
+export function editFunds(member: string, t: number, was: number, to: number): Promise<Edit> {
+  return line(async () => {
+    const all = await rows(), p = all.find(x => x.kind === "funds" && same(x.member, member) && x.amount === was && Math.abs(x.t - t) < 15000), e = await editAdd(member, t, was, to);
+    if (!e.ok || !p || to === was) return e;
+    await upsertByClientId(TABLE, p.id, to ? { amount: to } : { gone: "1" }).catch(() => console.log(`[payout] ${p.id}: the wallet is changed, this record is not`));
+    if (to) p.amount = to; else all.splice(all.indexOf(p), 1);
+    return e;
   });
 }
 /** The screenshot; for an agent only his own. */

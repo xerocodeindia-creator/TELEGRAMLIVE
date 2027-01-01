@@ -1,4 +1,4 @@
-import { findByColumn, insertRows, readRows, upsertByClientId } from "@/lib/n8n";
+import { findByColumn, insertRows, overwriteRow, readRows, upsertByClientId } from "@/lib/n8n";
 import { IS_AISHA } from "@/lib/brand";
 import { REVENUE_TABLE } from "@/lib/revenue";
 
@@ -81,6 +81,24 @@ export async function addMoney(member: string, amount: number, kind: "add" | "fi
   await insertRows(TABLE, [row(m)]);
   s.rows.push(m);
   return sumUp(mine(s, member));
+}
+
+export type Edit = { ok: true; was: number; move: Move; wallet: Wallet } | { ok: false; error: string };
+/** v9.0: the admin corrects an amount he added (0 = it was never given). The entry keeps its day; the balance is the sum, so it follows at once.
+ *  `was` is the amount his screen showed: when somebody changed it meanwhile, nothing is written. */
+export async function editAdd(member: string, t: number, was: number, to: number): Promise<Edit> {
+  const s = await state(), m = mine(s, member).find(x => x.t === t && x.kind === "add");
+  if (!m) return { ok: false, error: "This entry was not found. Refresh and try again" };
+  if (m.amount !== was) return { ok: false, error: `This entry is already ₹${m.amount}. Refresh and try again` };
+  if (to !== was) {
+    const where = { at: new Date(m.t).toISOString(), member: m.member, kind: "add" };
+    const there = await readRows(TABLE, { max: 5, pageSize: 5, filter: { type: "and", filters: Object.entries(where).map(([columnName, value]) => ({ columnName, condition: "eq", value })) } });
+    if (there.length !== 1) return { ok: false, error: "This entry cannot be changed. Use Set balance" };
+    const first = /was ₹(\d+)$/.exec(m.note)?.[1] || String(was), note = `${m.note.replace(/(^| · )Edited, was ₹\d+$/, "")}${m.note.replace(/(^| · )Edited, was ₹\d+$/, "") ? " · " : ""}Edited, was ₹${first}`;
+    await overwriteRow(TABLE, where, row({ ...m, amount: to, note }));
+    m.amount = to; m.note = note;
+  }
+  return { ok: true, was, move: m, wallet: sumUp(mine(s, member)) };
 }
 
 /** v7.0: the balance becomes exactly this. The difference is written down, so the history stays whole. */

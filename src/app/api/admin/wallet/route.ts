@@ -6,6 +6,7 @@ import { listMembers } from "@/lib/team";
 import { TRADE_TEMPLATES } from "@/lib/trade-templates";
 import { rangeFor, type Range } from "@/lib/admin-data";
 import { loadPayMonths, payButtons } from "@/lib/pay-month";
+import { editFunds } from "@/lib/payouts";
 import { addMoney, minusLimit, payRates, saveMinusLimit, savePayRates, setBalance, walletIn, walletOf } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   try { return NextResponse.json(await answer(asked(req)), { headers: privateJsonHeaders }); }
   catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "error" }, { status: 502, headers: privateJsonHeaders }); }
 }
-/** { name, set: 0 } the balance becomes this · { name, amount, kind: "add" | "fix", note } · { limit: 500 } · { rates: { choice: 20, … } } (0 or empty = not fixed) */
+/** { name, set: 0 } the balance becomes this · { name, amount, kind: "add" | "fix", note } · { name, edit: t, was: 200, amount: 350 } an amount he added is corrected (v9.0) · { limit: 500 } · { rates: { choice: 20, … } } (0 or empty = not fixed) */
 export async function POST(req: Request) {
   if (IS_AISHA) return jsonError("Not available", 404);
   const s = await master();
@@ -47,6 +48,12 @@ export async function POST(req: Request) {
         if (b.set === "" || b.set === null || !Number.isFinite(to) || to < 0 || to > 100000) return jsonError("Enter a valid balance");
         await setBalance(m.name, to, by); console.log(`[wallet] ${m.name} = ${to} by ${by}`);
         return NextResponse.json(await answer(asked(req)), { headers: privateJsonHeaders });
+      }
+      if (b.edit !== undefined) {
+        if (b.amount === "" || b.amount === null || !Number.isFinite(n) || n < 0 || n > 100000) return jsonError("Enter a valid amount");
+        const e = await editFunds(m.name, Number(b.edit), Math.round(Number(b.was)), n); if (!e.ok) return jsonError(e.error, 409);
+        console.log(`[wallet] ${m.name} entry of ${new Date(e.move.t).toISOString()}: ${e.was} -> ${n} by ${by}, balance ${e.wallet.balance}`);
+        return NextResponse.json({ ok: true, balance: e.wallet.balance }, { headers: privateJsonHeaders });
       }
       if (!Number.isFinite(n) || !n || Math.abs(n) > 100000 || (b.kind !== "fix" && n < 0)) return jsonError("Enter a valid amount");
       await addMoney(m.name, n, b.kind === "fix" ? "fix" : "add", String(b.note || "").trim(), by);
