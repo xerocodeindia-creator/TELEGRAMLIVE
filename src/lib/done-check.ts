@@ -101,13 +101,15 @@ async function look(app: string, pics: Pic[]): Promise<{ res: Block | null; n: n
   return { res, n: list.length };
 }
 const newest = (l: ReturnType<typeof mapMessage>[]): Pic[] => l.filter(m => m.direction === "in" && m.fileId && m.type === "photo").sort((a, b) => b.id - a.id).slice(0, AT_MOST);
-export async function checkDone(chatId: string, app: string): Promise<Block | null> {
+/** since: after a rejection only newer screenshots count. */
+export async function checkDone(chatId: string, app: string, since = 0): Promise<Block | null> {
+  const fresh = (l: Pic[]) => since ? l.filter(p => Date.parse(p.time) > since) : l;
   const t0 = Date.now(); await upToDate().catch(() => undefined);
-  let pics = newest(await history(chatId, 150)), r = await look(app, pics);
+  let pics = fresh(newest(await history(chatId, 150))), r = await look(app, pics);
   if (r.res) { // never stop anybody because of an old copy: the table itself is asked too
     const f = (columnName: string, value: string) => ({ columnName, condition: "eq", value });
     const rows = await readRows(n8nConfig().tables.messages, { max: AT_MOST, pageSize: AT_MOST, sortBy: "id:desc", filter: { type: "and", filters: [f("chat_id", chatId), f("message_type", "photo"), f("direction", "inbound")] } }).catch(() => []);
-    const now = newest(rows.map(mapMessage)); if (now.length && (now[0].id > (pics[0]?.id || 0) || now.length > pics.length)) { pics = now; r = await look(app, pics); }
+    const now = fresh(newest(rows.map(mapMessage))); if (now.length && (now[0].id > (pics[0]?.id || 0) || now.length > pics.length)) { pics = now; r = await look(app, pics); }
   }
   console.log(`[done-check] ${chatId} ${app}: ${r.res ? r.res.code : "ok"} photos=${r.n}/${pics.length} ${Date.now() - t0} ms`);
   return r.res;

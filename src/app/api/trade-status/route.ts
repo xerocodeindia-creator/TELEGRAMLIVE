@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin, jsonError, privateJsonHeaders, getSession , reqHost } from "@/lib/auth";
 import { n8nConfig, upsertByClientId, findByColumn } from "@/lib/n8n";
 import { appsDone, logTradeEvent } from "@/lib/trade-history";
-import { earnDone } from "@/lib/earn";
+import { earnDone, rejectedAt } from "@/lib/earn";
 import { IS_AISHA } from "@/lib/brand";
 import { CHECKED, askedBy, checkDone } from "@/lib/done-check";
 import { waitUntil } from "@vercel/functions";
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     if (!IS_AISHA && status === "done") {
       if (isMember && !app) return jsonError("Choose the app of the trade");
       if (isMember && CHECKED.includes(app) && parseTrades(row.trade_apps)[app] !== "done") {
-        const block = await checkDone(chatId, app);
+        const block = await checkDone(chatId, app, await rejectedAt(chatId, app).catch(() => 0));
         if (block) return NextResponse.json({ error: `${block.title}. ${block.why}`, block }, { status: 409, headers: privateJsonHeaders });
       }
       if (app) asker = await askedBy(chatId, app).catch(() => "");

@@ -36,18 +36,31 @@ export function split(r: { trade: number; payer: number }, payer: string, closer
   return { payer: r.payer, closer: r.trade - r.payer };
 }
 
+// 2 Jan 2027: a trade the admin rejected. Its money is gone, and a right trade after that is paid like a new one.
+const REJECTED = "Rejected by the admin";
+const lastReject = (all: Earn[], chatId: string, app: string) => all.reduce((t, x) => x.kind === "undo" && x.chatId === chatId && x.app === app && x.note.startsWith(REJECTED) && x.t > t ? x.t : t, 0);
+export async function rejectedAt(chatId: string, app: string) { return IS_AISHA ? 0 : lastReject(await rows(), chatId, app); }
+export function earnReject(chatId: string, app: string, by: string): Promise<{ member: string; amount: number }[]> {
+  return line(async () => {
+    const all = await rows(), t = Date.now(), sum = new Map<string, Earn & { total: number }>();
+    for (const x of all) if (x.chatId === chatId && x.app === app && x.kind !== "fine") { const k = x.member.toLowerCase(), o = sum.get(k); sum.set(k, { ...x, total: (o?.total || 0) + x.amount }); }
+    const out = [...sum.values()].filter(x => x.total > 0).map((x): Earn => ({ t, member: x.member, kind: "undo", amount: -x.total, app, chatId, user: x.user, note: `${REJECTED}: the trade was not complete`, by }));
+    await add(out); return out.map(x => ({ member: x.member, amount: -x.amount }));
+  });
+}
+
 /** Trade Done pressed by an agent. 1 Jan 2027, the admin: one user is paid once per app, to who did it first, however often he is reopened and by whom. */
 export function earnDone(chatId: string, user: string, apps: string[], closer: string) {
   if (IS_AISHA) return Promise.resolve();
   return line(async () => {
     const all = await rows(), r = await getRules();
-    const todo = apps.filter(app => !all.some(x => x.chatId === chatId && x.app === app && x.kind === "trade"));
+    const todo = apps.filter(app => !all.some(x => x.chatId === chatId && x.app === app && x.kind === "trade" && x.t > lastReject(all, chatId, app)));
     if (!todo.length || !r.trade) return;
     const eq = { type: "and", filters: [{ columnName: "client_id", condition: "eq", value: chatId }] };
     const [history, moves, members] = await Promise.all([readRows(TRADE_HISTORY_TABLE, { max: 200, filter: eq }), readRows(MOVES, { max: 200, filter: eq }), listMembers()]);
     const t = Date.now(), out: Earn[] = [];
     for (const app of todo) {
-      if (history.some(h => String(h.event) === "done" && String(h.campaign) === app && Date.parse(String(h.at)) < t - 60000)) { console.log(`[earn] ${chatId} ${app}: was Done before, not paid again`); continue; }
+      if (history.some(h => String(h.event) === "done" && String(h.campaign) === app && Date.parse(String(h.at)) < t - 60000 && Date.parse(String(h.at)) > lastReject(all, chatId, app))) { console.log(`[earn] ${chatId} ${app}: was Done before, not paid again`); continue; }
       const paid = history.filter(h => String(h.event) === "payment_sent" && String(h.campaign) === app).sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at)))[0];
       const payer = paid ? members.find(m => same(m.name, String(paid.by || "")))?.name || "" : "";
       const left = payer ? moves.filter(m => same(String(m.from_member || ""), payer) && Date.parse(String(m.at)) >= Date.parse(String(paid.at))).sort((a, b) => Date.parse(String(a.at)) - Date.parse(String(b.at)))[0] : undefined;
